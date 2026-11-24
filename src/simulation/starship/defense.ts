@@ -1,3 +1,4 @@
+import {restoreLife} from '../combat/evolution-combat';
 import {equipmentRecoveryPresentation} from './presentation';
 import type {World} from '../world';
 import type {Entity,Point} from '../types';
@@ -25,7 +26,7 @@ export function equipmentProtect(w:World,u:Entity){if(!permanentEquipmentBody(w,
  if(u.hp>0||!ordinary(w,u))return;const e=activeEquipmentEffects(w).find(e=>e.key==='insurance');if(!e||u.rank<e.values[0])return;const key='insurance:'+stage+':'+u.id;if(w.starship.numbers.has(key))return;
  w.starship.numbers.set(key,1);if(e.values[1])refreshEquipmentMember(w,u,()=>{u.rank=Math.max(1,u.rank-e.values[1]);});u.hp=u.maxHp*e.values[2];if(e.values[3])giveEquipmentBarrier(w,u,'insurance',u.maxHp*e.values[3],e.values[4]);w.visual('support-pulse',u);
 }
-export function equipmentWeaponLeech(w:World,u:Entity,actual:number){if(actual<=0||u.hp<=0||(w.starship.numbers.get('rage-until:'+u.id)??0)<=w.time)return;const gain=Math.min(u.maxHp-u.hp,actual*equipmentValue(w,'last_stand',2)*equipmentRecoveryFactor(w,u));if(gain>0){u.hp+=gain;w.stats.healed+=gain;observeRecovery(w,u,u,gain);equipmentRecoveryPresentation(w,u,gain);}}
+export function equipmentWeaponLeech(w:World,u:Entity,actual:number){if(actual<=0||u.hp<=0||(w.starship.numbers.get('rage-until:'+u.id)??0)<=w.time)return;const gain=restoreLife(w,u,actual*equipmentValue(w,'last_stand',2)*equipmentRecoveryFactor(w,u),u);if(gain>0){equipmentRecoveryPresentation(w,u,gain);}}
 export function equipmentDamageTaken(w:World,u:Entity,actual:number){if(actual<=0||!permanentEquipmentBody(w,u))return;for(const e of activeEquipmentEffects(w).filter(e=>e.key==='iron_counter'||e.key==='wall_counter')){const prefix=e.key+':'+u.id,progress=(w.starship.numbers.get(prefix)??0)+actual;w.starship.numbers.set(prefix,progress);if(w.time<(w.starship.numbers.get(prefix+':ready')??0)||progress<u.maxHp*e.values[0])continue;
  w.starship.numbers.set(prefix,0);w.starship.numbers.set(prefix+':ready',w.time+(e.key==='iron_counter'?e.values[5]:e.values[2]));
  for(const enemy of [...w.entities.values()]){if(enemy.owner!=='zerg'||enemy.hp<=0||distance(enemy,u)>e.values[1]+enemy.unitRadius)continue;if(e.key==='iron_counter')w.hit(enemy,u.maxHp*e.values[2],[],1,'terran',.5,0,u.id);else if(!enemy.enemyTier&&!enemy.heroId&&!enemy.attributes.includes('Structure')){const d=Math.max(.01,distance(enemy,u));translate(enemy,{x:(enemy.x-u.x)/d,z:(enemy.z-u.z)/d},enemy.unitRadius,enemy.flying,w.obstacles,w.mapHalf,w.terrain);}}

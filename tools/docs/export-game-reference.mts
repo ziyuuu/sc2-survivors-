@@ -1,3 +1,4 @@
+import {EVOLUTION_CARDS} from '../../src/data/zerg-evolution';
 import {DOOMSDAY_CARDS,DOOMSDAY_RULES} from '../../src/data/terran-doomsday';
 import {BIO_CARDS} from '../../src/data/terran-bio';
 import {DOOMSDAY_BRIEF,DOOMSDAY_DETAIL} from '../../src/data/terran-doomsday-copy';
@@ -185,6 +186,7 @@ text.push('## 当前地图',
  '## 版本边界',
  `当前战局schema${RUN_SCHEMA}，永久档案v6。当前新局只运行 mvp-1.0 的三族18关、165节点和单套关间经济。只接收当前格式；旧战局、旧永久档案和旧地图配方直接拒绝，不转换、不提取旧资源。当前档案的导入导出、备份轮换和原子恢复保留。`,
  '## 核对命令','```sh\nnpm run docs:data\nnpm run docs:check\nnode tools/build-expansion-unit-data.mjs --check\nnode tools/build-campaign-science-vessel.mjs --check\n```');
+text.push('## 虫族 · 基因进化',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','时机'],EVOLUTION_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
 const output=text.join('\n\n')+'\n',path=new URL('../../docs/GAME_DATA_REFERENCE.md',import.meta.url);
 if(process.argv.includes('--check')){if((await fs.readFile(path,'utf8')).replace(/\r\n/g,'\n')!==output)throw Error('数据参考过期，请运行 npm run docs:data');console.log('Game reference matches runtime data.');}
 else {await fs.writeFile(path,output);console.log(`Generated runtime reference: ${ALL_FAMILIES.length} units, ${ALL_HERO_IDS.length} heroes, ${Object.keys(ELITES).length} elites, ${MVP_TALENTS.length} current talents, ${CAMPAIGN18_STAGES.length} stages.`);}

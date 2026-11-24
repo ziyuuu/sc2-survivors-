@@ -1,3 +1,6 @@
+import {chooseDonor} from './presentation/evolution-donor';
+import {isEvoId} from '../data/zerg-evolution';
+import {needsDonor} from '../simulation/progression/evolution-acquisition';
 import {guided} from '../simulation/tutorial/guided';
 import {productionGroupJob} from '../simulation/production-queries';
 import {quitSpecialStage} from '../simulation/special-stages/runtime';
@@ -215,6 +218,7 @@ export class HUD {
    else if(action==='production-output'){const line=button.dataset.line as ProductionLineId,family=button.dataset.family as FamilyId,plan=world.expedition.production[line];if(plan)world.setProductionOutputs(line,plan.outputs.includes(family)?plan.outputs.filter(id=>id!==family):[...plan.outputs,family]);}
    else if(action==='production-enable'){const family=button.dataset.family as FamilyId,plan=Object.values(world.expedition.production).find(plan=>plan?.outputs.includes(family));if(plan)world.setProductionEnabled(family,!plan.enabled[family]);}
    else if(action==='tactical-bind'){const family=button.dataset.family as FamilyId,field=button.closest<HTMLElement>('[data-tactical-family]'),target=Number(field?.querySelector<HTMLSelectElement>('[data-tactical-target]')?.value),direction=field?.querySelector<HTMLSelectElement>('[data-tactical-direction]')?.value as 'assault'|'guard'|'mobility';world.setTacticalEvolutionPlan(family,target,direction);}
+   else if(action==='evolution-feed-toggle'){const family=button.dataset.family as FamilyId,s=world.expedition.evolution;if(s?.ranks['EVO-N02']&&world.expedition.familySlots.includes(family)&&family!=='evolution_queen'){s.feedOff[family]=!s.feedOff[family];world.changed();}}
    else if(action==='tactical-toggle'){const family=button.dataset.family as FamilyId,plan=world.expedition.tacticalPlans[family];if(plan)world.setTacticalEvolutionEnabled(family,!plan.enabled);}
    else if(action==='tactical-cancel')world.cancelTacticalEvolutionPlan(button.dataset.family as FamilyId,Number(button.dataset.revision));
    else if(action==='family-replace'){this.inputReset();world.commitFamilyReplacement(button.dataset.request!,button.dataset.old as FamilyId,Number(button.dataset.revision));}
@@ -229,14 +233,18 @@ export class HUD {
    else if(action==='elite-replace'){const elite=ELITES[button.dataset.elite as EliteId];if(elite&&this.view.gpu.has(elite.model)&&this.view.assetsPending===0){this.inputReset();world.replaceWithElite(elite.id,Number(button.dataset.id));}}
    else if(action==='elite-assets-retry')this.onPrepareReinforcement();
    else if(action==='armed-node'){
-    const id=button.dataset.node as BuildCardId,face=button.closest('.im-card');
+    const id=button.dataset.node as BuildCardId;
+    if(isEvoId(id)&&needsDonor(id)&&!button.dataset.evolutionConfirmed){chooseDonor(world,id,()=>{button.dataset.evolutionConfirmed='1';button.click();delete button.dataset.evolutionConfirmed;});return;}
+    const face=button.closest('.im-card');
     const art=face?.querySelector('.imx-art > .painted-art,.imx-art > .imx-object,.im-card-art')?.cloneNode(true) as Element|undefined;
     if(world.claimBuildChoice(button.dataset.milestone!,Number(button.dataset.revision),id,(this.root.querySelector<HTMLSelectElement>('[data-swarm-hero]')?.value||undefined) as HeroId|undefined)){
      const card=buildCard(id);
      this.arrivalCards.showNode({kind:'node',identity:id,name:card.name,quality:card.purchase==='orange'?'orange':'purple',art:art??null});
      this.finishPurchase(e);
     }
-   }else if(action==='shop-supply-cancel')world.cancelShopSupply();else if(action==='shop-supply-confirm'){if(world.confirmShopSupply(button.dataset.family as FamilyId))this.finishPurchase(e);}else if(action==='shop-elite-cancel')world.cancelShopElite();else if(action==='shop-elite-confirm'){if(world.confirmShopElite(Number(button.dataset.id)))this.finishPurchase(e);}else if(action==='development-direction'){const panel=button.closest('details');if(panel)panel.open=false;if(world.setDevelopmentDirection(button.dataset.line as ProductionLineId))this.intermission.reset();}else if(action==='reroll')world.reroll();else if(action==='reward'){this.inputReset();if(world.choose(button.dataset.id!,button.dataset.variant as EliteId|undefined)&&!world.expedition.pendingShopElite&&!world.expedition.pendingShopSupply)this.finishPurchase(e);}else if(action==='skip'){
+   }else if(action==='shop-supply-cancel')world.cancelShopSupply();else if(action==='shop-supply-confirm'){if(world.confirmShopSupply(button.dataset.family as FamilyId))this.finishPurchase(e);}else if(action==='shop-elite-cancel')world.cancelShopElite();else if(action==='shop-elite-confirm'){if(world.confirmShopElite(Number(button.dataset.id)))this.finishPurchase(e);}else if(action==='development-direction'){const panel=button.closest('details');if(panel)panel.open=false;if(world.setDevelopmentDirection(button.dataset.line as ProductionLineId))this.intermission.reset();}else if(action==='reroll')world.reroll();else if(action==='reward'){const card=(world.rewards.find(r=>r.offerId===button.dataset.id) as import('../simulation/progression/expedition-drafts').ExpeditionReward|undefined)?.expeditionEffect;
+    if(card?.kind==='evolution'&&needsDonor(card.cardId)&&!button.dataset.evolutionConfirmed){chooseDonor(world,card.cardId,()=>{button.dataset.evolutionConfirmed='1';button.click();delete button.dataset.evolutionConfirmed;});return;}
+    this.inputReset();if(world.choose(button.dataset.id!,button.dataset.variant as EliteId|undefined)&&!world.expedition.pendingShopElite&&!world.expedition.pendingShopSupply)this.finishPurchase(e);}else if(action==='skip'){
     this.inputReset();
     if(world.phase==='reward'&&world.rewardRound==='random'&&!world.endlessEntry){this.pendingStageAdvance=true;this.onPrepareReinforcement();}
     else world.skipReward();

@@ -1,3 +1,5 @@
+import {observeArc} from './evolution-combat';
+import type {FamilyId} from '../../data/races';
 import {resolveZergSixFlight,snapshotInfestorDamage} from './zerg-six';
 import {isZergSixFamily,ZERG_SIX_PROJECTILE_SPEED} from '../../data/zerg-six';
 import {resolveSixMissile,type SixMissile} from './terran-six';
@@ -20,6 +22,7 @@ import {expeditionWeaponScale,expeditionWeaponUpgrade,talentModifiers,unitData} 
 type Bonus={attribute:string;amount:number};
 /** Immutable attack payload. Entity is a plain DTO, never a live reference or Three object. */
 export interface WeaponFlight {
+ arc?:number;evolutionAmmo?:FamilyId;
  sixSkill?:SixMissile;
  zergVolley?:boolean;zergDotDamage?:number;zergDerived?:boolean;zergLanding?:{point:Point;at:number};
  doomsdayDerived?:{penetration:number;kind?:'repeat'|'split'|'turret'|'node'|'vikingAssist'|'barrage';round?:string;};
@@ -40,7 +43,7 @@ export function weaponFlightSpeed(u:Pick<Entity,'unitType'|'heroId'|'nativeMode'
  if(u.unitType==='thor')return u.activeWeapon==='JavelinMissileLaunchers'?28:0;
  if(u.unitType==='viking')return u.nativeMode==='viking_assault'?0:39.2;
  if(u.unitType==='marauder')return 28;
- if(['hydralisk','queen','phoenix'].includes(u.unitType))return 56;
+ if(['hydralisk','evolution_xenomorph','queen','phoenix'].includes(u.unitType))return 56;
  if(u.unitType==='banshee')return 70;
  return ['roach','ravager','mutalisk','corruptor','adept','stalker','high_templar'].includes(u.unitType)?26.25:0;
 }
@@ -55,7 +58,7 @@ export function launchWeaponFlight(w:World,u:Entity,target:Body,bonuses:Bonus[],
   if(u.zergSix)u.zergSix.warning=undefined;
  }
  if(u.unitType==='infestor'&&!u.zergSix?.temp)p.zergDotDamage=snapshotInfestorDamage(w,u);
- if(isZergSixFamily(u.unitType)&&!u.zergSix?.temp)p.zergDerived=w.starship.combat.derivedDepth>0;
+ if((isZergSixFamily(u.unitType)&&!u.zergSix?.temp)||u.unitType==='evolution_xenomorph')p.zergDerived=w.starship.combat.derivedDepth>0;
  if(!u.heroId&&u.unitType==='thor')p.hits=SOURCE_WEAPON_PATTERNS.thorExplosive.shots;
  if(!u.heroId&&u.unitType==='mutalisk'){
   const pattern=SOURCE_WEAPON_PATTERNS.mutalisk,scale=expeditionWeaponScale(w,u);
@@ -67,9 +70,13 @@ export function launchWeaponFlight(w:World,u:Entity,target:Body,bonuses:Bonus[],
 }
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 function resolve(w:World,p:WeaponFlight,target:Body){
+ if(p.evolutionAmmo){w.hit(target,p.damage,p.bonuses,1,p.source.owner,.5,0,p.source.id,false,false,p.shieldBonus,false,false,false,{derived:true});w.visual('projectile-impact',{...p.source,unitType:p.evolutionAmmo,eliteId:undefined} as Entity,target,p.id);return;}
  if(resolveSixMissile(w,p,target)||resolveMechanicalDerived(w,p,target)||resolveZergSixFlight(w,p,target))return;
  const u=p.source;if(eliteFlightImpact(w,p,target)||zergEliteFlightImpact(w,p,target)||protossEliteFlightImpact(w,p,target))return;
- w.attackHit(u,target,p.damage,p.bonuses,p.hits,p.shieldBonus,(p.primary??true)&&p.hop===0,p.hop===0?p.crit:1,{enemyFactor:p.enemyFactor,apm:p.apm,direct:true});
+ const derivedAlien=u.unitType==='evolution_xenomorph'&&p.zergDerived;
+ if(derivedAlien)w.starship.combat.derivedDepth++;
+ try{w.attackHit(u,target,p.damage,p.bonuses,p.hits,p.shieldBonus,(p.primary??true)&&p.hop===0,p.hop===0?p.crit:1,{enemyFactor:p.enemyFactor,apm:p.apm,direct:true});}
+ finally{if(derivedAlien)w.starship.combat.derivedDepth--;}
  w.visual('projectile-impact',u,target,p.id,undefined,{weaponHop:p.hop});
  if(u.unitType==='widow_mine'||u.unitType==='liberator'&&u.nativeMode!=='liberator_ag'){
   const mine=u.unitType==='widow_mine',radius=mine?TERRAN_SIX_NATIVE.mine.splashRadius:SOURCE_WEAPONS.LiberatorMissileLaunchers.splash[0].radius;
@@ -108,10 +115,10 @@ export function tickWeaponFlights(w:World,dt:number){
    continue;
   }
   if(!live||!target||w.terrain&&!w.terrain.lineOfFire(p.from,target,p.source.flying,target.flying)){
-   if(!w.terrain||w.terrain.lineOfFire(p.from,p.lastSeen,p.source.flying,!!p.targetFlying))resolveZergSixFlight(w,p,undefined);
+   if(!w.terrain||w.terrain.lineOfFire(p.from,p.lastSeen,p.source.flying,!!p.targetFlying)&&!p.evolutionAmmo)resolveZergSixFlight(w,p,undefined);
    continue;
   }
-  const previous=w.missions.packetSource;w.missions.packetSource=p.source;try{resolve(w,p,target);}finally{w.missions.packetSource=previous;}
+  const previous=w.missions.packetSource;w.missions.packetSource=p.source;try{const a=p.arc===undefined?undefined:w.expedition.evolution?.arcs?.find(a=>a.source===p.source.id&&a.seq===p.arc);if(a)observeArc(w,a,()=>resolve(w,p,target));else resolve(w,p,target);}finally{w.missions.packetSource=previous;}
   if(p.bounceDamage&&p.hop+1<(p.bounceLimit??SOURCE_WEAPON_PATTERNS.mutalisk.maxTargets)){
    p.seen.push(target.id);const candidates:Body[]=[];
    const radius=p.bounceRadius??SOURCE_WEAPON_PATTERNS.mutalisk.bounceRadius;w.hash.query(target,radius+3,b=>{if(b.hp>0&&!b.heldBy&&(funRelation(w,p.source,b)??b.owner!==p.source.owner)&&!p.seen.includes(b.id)&&w.visibleTo(b,p.source.owner)&&distance(b,target)<=radius+b.unitRadius&&(!w.terrain||w.terrain.lineOfFire(target,b,p.source.flying,b.flying)))candidates.push(b);});
@@ -124,7 +131,7 @@ export function tickWeaponFlights(w:World,dt:number){
 export function validateWeaponFlights(flights:WeaponFlight[]){
  for(const p of flights){
   if(p?.zergLanding&&(!p.source?.enemySix||p.source.unitType!=='brood_lord'||![p.zergLanding.at,p.zergLanding.point?.x,p.zergLanding.point?.z].every(Number.isFinite)))throw Error('敌方巢虫炮击落点无效');
-  if(p?.zergVolley&&(p.source?.unitType!=='devourer'||p.primary!==false||p.hits!==1)||p?.zergDotDamage!==undefined&&(p.source?.unitType!=='infestor'||!Number.isFinite(p.zergDotDamage)||p.zergDotDamage<0)||p?.zergDerived!==undefined&&(typeof p.zergDerived!=='boolean'||!isZergSixFamily(p.source?.unitType??'')))throw Error('虫群武器弹体无效');
+  if(p?.zergVolley&&(p.source?.unitType!=='devourer'||p.primary!==false||p.hits!==1)||p?.zergDotDamage!==undefined&&(p.source?.unitType!=='infestor'||!Number.isFinite(p.zergDotDamage)||p.zergDotDamage<0)||p?.zergDerived!==undefined&&(typeof p.zergDerived!=='boolean'||(!isZergSixFamily(p.source?.unitType??'')&&p.source?.unitType!=='evolution_xenomorph')))throw Error('虫群武器弹体无效');
   if(p?.sixSkill&&({weak:'ghost',yamato:'battlecruiser',shredder:'raven'}[p.sixSkill]!==p.source?.unitType||p.primary!==false||p.hits!==1||p.doomsdayDerived))throw Error('单位技能弹体无效');
   const extended=p?.bounceLimit!==undefined||p?.bounceRadius!==undefined;
   if(extended){const id=p.source?.eliteId,allowed=p.source?.team==='player'&&!p.source.heroId&&isZergEliteId(id)&&p.source.unitType==='mutalisk';const fractions=id==='mutalisk.1'?[1,.8,.65,.5,.4,.3]:id==='mutalisk.2'?[1,.35,.15]:[1,1/3,1/9];

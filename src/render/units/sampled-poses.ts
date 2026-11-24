@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {sc2BodyBounds,sc2ModelScale} from '../loaders/sc2-materials';
 import {mapAnimations,weaponAttachmentNames} from '../loaders/animations';
+import {limbRoot,limbTip} from './evolution-limb';
 import {bodyOutline} from './body-outline';
 import {withDoomsdayClips} from './doomsday-clips';
 import {bioRig,bioSkinSocket,leftArmorWeight} from '../materials/bio-armor';
@@ -42,6 +43,13 @@ function* samples(gltf:GLTF,height:number,normalization?:THREE.Matrix4,unitScale
   for(const node of nodes){const key=posePaletteKey(node.skeleton);if(palettes.has(key))continue;const bones=node.skeleton.bones.length;boneCount=Math.max(boneCount,bones);palettes.set(key,{bones,packed:new Uint16Array(total*bones*16)});skeletons.set(key,node.skeleton);}
   const weaponTracks=new Map<string,THREE.Vector3[]>();let done=0;
   const anatomy:{key:string;attachment:THREE.Object3D;offset:THREE.Vector3}[]=[];
+  if(profile&&/^(?:elite\.)?(?:ultralisk|hydralisk|zergling|roach|mutalisk|baneling|corruptor|lurker|queen|aberration|infestor|viper|devourer|brood_lord|swarm_host|ravager|evolution_)|^hero\.(?:kerrigan|zagara|stukov|niadra|dehaka|hots_leviathan)/.test(profile)){
+   const joint=limbRoot(nodes[0].skeleton.bones);
+   if(joint){
+    anatomy.push({key:'SeveredLimb',attachment:joint,offset:new THREE.Vector3()});
+    const tip=limbTip(nodes,joint);if(tip)anatomy.push({key:'SeveredTip',...tip});
+   }
+  }
   if(bioRig(profile)){
    const bones=nodes[0].skeleton.bones;
    const shoulder=bones.find(b=>leftArmorWeight(b.name)===1)??bones.find(b=>leftArmorWeight(b.name)>0);

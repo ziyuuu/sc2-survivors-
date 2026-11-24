@@ -12,7 +12,8 @@ export function combatFxProfile(u:Identity|undefined):CombatFxProfile|undefined{
  if(!u||u.heroId||u.summonKind&&u.rewardSourceKind==='hero')return undefined;
  if(u.summonKind==='interceptor')return COMBAT_FX_PROFILES.get('interceptor');
  let key:string=u.unitType??'';
- if(key==='battlecruiser')key=u.targetFlying||u.activeWeapon==='ATALaserBattery'?'battlecruiser-air':'battlecruiser-ground';
+ if(key==='evolution_xenomorph')key='hydralisk';
+ else if(key==='battlecruiser')key=u.targetFlying||u.activeWeapon==='ATALaserBattery'?'battlecruiser-air':'battlecruiser-ground';
  else if(key==='liberator'&&u.nativeMode==='liberator_ag')key='liberator-ag';
  else if(key==='widow_mine'&&u.targetFlying)key='widow_mine-air';
  else if(key==='science_vessel')key='science-vessel';
@@ -24,6 +25,10 @@ export function combatFxProfile(u:Identity|undefined):CombatFxProfile|undefined{
  else if(key==='high_templar')key='high-templar';
  else if(key==='void_ray')key='void-ray';
  return COMBAT_FX_PROFILES.get(key);
+}
+export function flightWeaponIdentity(f:{source:Identity;evolutionAmmo?:Entity['unitType'];targetFlying?:boolean}):Identity{
+ if(!f.evolutionAmmo)return f.source;
+ return {unitType:f.evolutionAmmo,targetFlying:f.targetFlying,activeWeapon:f.evolutionAmmo==='queen'&&f.targetFlying?'AcidSpines':undefined};
 }
 export const sourceOwnsWeapon=(u:Identity|undefined)=>{const p=combatFxProfile(u);return !!p&&!['repair','healing'].includes(p.kind);};
 export const sourceOwnsFlight=(u:Identity|undefined)=>!!combatFxProfile(u)?.models.flight?.length;

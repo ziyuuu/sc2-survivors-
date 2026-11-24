@@ -1,3 +1,5 @@
+import {restoreLife} from './evolution-combat';
+import {maturity} from './evolution-state';
 import {bioHealingFactor} from './bio-runtime';
 import {refreshHeroArmor} from './doomsday-orange';
 import {applyDoomsdayStats,refreshDoomsdayPools} from './doomsday-passives';
@@ -40,11 +42,13 @@ type ControlledEntity=Entity&{cloaked?:boolean;stoppedUntil?:number;attackSlowUn
 export const heroModelReady=(id:HeroId)=>RUNTIME_ASSETS.some(asset=>asset.id===`model.${HEROES[id].model}`&&asset.status==='available');
 export function heroAtSlot(w:Pick<World,'heroes'>,slot:number):HeroId|undefined{return Number.isInteger(slot)&&slot>=0&&slot<3?[...w.heroes.keys()][slot]:undefined;}
 export function canAcquireExpeditionHero(w:World,id:HeroId,available=heroModelReady):boolean{
+ if(w.expedition?.evolution?.hero&&id!==w.expedition.evolution.hero)return false;
  if(identityReserved(w,'hero',id)||!w.expedition||!Object.hasOwn(HEROES,id)||HEROES[id].race!==w.expedition.race)return false;
  const owned=w.heroes.get(id);return owned?owned.rank<Math.max(5,equipmentValue(w,'hero_cap')):w.heroes.size+equipmentReservedHeroSeats(w)+reservedHeroSeats(w)<3&&available(id);
 }
 export function refreshExpeditionHero(w:World,u:Entity,fill=false):boolean{
  if(!w.expedition||!u.heroId)return false;
+ const previousFraction=u.hp/Math.max(1,u.maxHp);
  detachEquipmentStats(w,u);detachBioStats(u);
  const oldPools={hp:u.hp,maxHp:u.maxHp,shield:u.shield??0,maxShield:u.maxShield??0,factor:u.teamAuraFactors},ground=groundHeroBuff(w,u);const ea=eliteFriendlyAura(w,u),za=zergEliteFriendlyAura(w,u),oldEliteHp=(u.eliteHpAuraFactor??1)*(u.zergEliteHpAuraFactor??1);const data=HEROES[u.heroId],modern=isProtossHero(u.heroId)?protossHeroGrowth(u.rank):isZergHero(u.heroId)?zergHeroGrowth(u.rank):terranHeroGrowth(u.rank),growth={health:modern.health,armor:modern.armor,damage:modern.damage,attackSpeed:1/modern.period},adapt=isProtossHero(u.heroId)?protossStats(w,u):dehakaStats(u),aura=heroAura(w,u),lostHp=(u.maxHp-u.hp)/oldEliteHp,lostShield=(u.maxShield??0)-(u.shield??0),lostTalentShield=(u.maxTalentShield??0)-(u.talentShield??0);
  u.race=data.race;u.team='player';u.owner='terran';u.attributes=[...data.attributes];if(u.flying!==!!data.flying)w.hash.invalidatePlanes();u.flying=!!data.flying;
@@ -61,6 +65,7 @@ export function refreshExpeditionHero(w:World,u:Entity,fill=false):boolean{
  if(isProtossHero(u.heroId)){protossState(u);u.cloaked=data.innateCloak||(u.protossCombat!.veilUntil>w.time);}
  u.unitRadius=(data.flying?SC2_UNITS[data.baseFamily].unitRadius:.45)*TUNING.unitScale;u.movementRadius=u.unitRadius;
  heroState(u);u.cloaked??=false;bioStats(w,u,fill);applyDoomsdayStats(w,u);applyEquipmentStats(w,u,fill);refreshHeroArmor(w,u);refreshDoomsdayPools(w,u);
+ if(w.expedition.evolution?.hero===u.heroId){const n=maturity(w.expedition.evolution);u.maxHp*=1.5+.5*n;u.hp=u.maxHp*(fill?1:previousFraction);u.weaponDamage*=1.25+.25*n;u.healRate*=1.2+.2*n;}
  return true;
 }
 export function deployExpeditionHero(w:World,record:HeroRecord,revival:boolean):boolean{
@@ -151,7 +156,7 @@ export function castEquipmentHero(w:World,source:Entity,record:HeroRecord,target
 function castHeroSource(w:World,source:Entity,record:HeroRecord,battleView?:BattleView,selected?:Body,unique=true):boolean{
  const id=record.id,target=selected??(id==='tosh'?toshTargets(w,source,battleView!)[0]:castTarget(w,id,source)),data=HEROES[id];if(!target)return false;const serial=w.nextId++;
  const talents=talentModifiers(w,source,'hero');record.skillReady=w.time+data.cooldown*(1-(talents.abilityCooldownReductionPct??0));source.lastSkillAt=w.time;
- const base:ExtendedCast={beganAt:w.time,rank:record.rank,id:serial,hero:id,source:source.id,target:target.id,origin:{x:source.x,z:source.z},point:{x:target.x,z:target.z},at:w.time+data.delay,damage:data.skillDamage*(isProtossHero(id)?protossHeroGrowth(record.rank).skill/9200:isZergHero(id)?zergHeroGrowth(record.rank).skill/9200:terranHeroGrowth(record.rank).skill/9200)*(1+(talents.abilityDamagePct??0))*equipmentOutputFactor(w,source.id)*equipmentNativeFactor(w,source),phase:'impact'};
+ const base:ExtendedCast={beganAt:w.time,rank:record.rank,id:serial,hero:id,source:source.id,target:target.id,origin:{x:source.x,z:source.z},point:{x:target.x,z:target.z},at:w.time+data.delay,damage:data.skillDamage*(w.expedition.evolution?.hero===id?1.2+.2*maturity(w.expedition.evolution):1)*(isProtossHero(id)?protossHeroGrowth(record.rank).skill/9200:isZergHero(id)?zergHeroGrowth(record.rank).skill/9200:terranHeroGrowth(record.rank).skill/9200)*(1+(talents.abilityDamagePct??0))*equipmentOutputFactor(w,source.id)*equipmentNativeFactor(w,source),phase:'impact'};
  source.attackFacing=Math.atan2(target.x-source.x,target.z-source.z);source.action='skill';
  if(id==='artanis'){registerShieldReconstruction(w,source,serial,record.rank,alliesFor(w,id,source).slice(0,7));base.frozenTargets=alliesFor(w,id,source).slice(0,7).map(a=>({id:a.id,maxHp:a.maxShield!}));}
  if(id==='niadra'){if(unique)registerZergRevival(w,source,serial,record.rank);base.frozenTargets=alliesFor(w,id,source).slice(0,7).map(a=>({id:a.id,maxHp:a.maxHp}));base.at=w.time+.3;}
@@ -170,8 +175,8 @@ function castHeroSource(w:World,source:Entity,record:HeroRecord,battleView?:Batt
 }
 function restoreHealth(w:World,source:Entity,target:Entity,amount:number,castId?:number){
  const suppression=1-bioHealingFactor(w,target);
- const restored=Math.min(target.maxHp-target.hp,amount*(1-suppression)*equipmentRecoveryFactor(w,target)*equipmentHealingOutput(w,source));if(restored<=0)return;
- target.hp+=restored;w.stats.healed+=restored;observeRecovery(w,source,target,restored);w.effect('heal',source,target,.3,.35);if(source.heroId==='swann'||source.heroId==='niadra')w.visual('skill-impact',source,target,castId);else if(source.heroId==='dehaka')w.visual('skill-heal',source,target,castId);
+ const restored=restoreLife(w,target,amount*(1-suppression)*equipmentRecoveryFactor(w,target)*equipmentHealingOutput(w,source),source);if(restored<=0)return;
+ w.effect('heal',source,target,.3,.35);if(source.heroId==='swann'||source.heroId==='niadra')w.visual('skill-impact',source,target,castId);else if(source.heroId==='dehaka')w.visual('skill-heal',source,target,castId);
 }
 function slow(w:World,target:Body,amount:number,seconds:number){
  const entity=w.entities.get(target.id);if(!entity)return;

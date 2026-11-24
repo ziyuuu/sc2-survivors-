@@ -457,7 +457,7 @@ test('26 archives migrate without initializing cards or consuming randomness',()
  const w=world(),snapshot=w.captureRun();
  (snapshot as {schema:number}).schema=26;
  const migrated=readArchive(writeArchive({profile:w.permanentProfile.exportJSON(),run:snapshot,equipment:w.starship.account})).bundle.run!;
- assert.equal(migrated.schema,27);assert.equal(migrated.state.rngState,snapshot.state.rngState);
+ assert.equal(migrated.schema,w.captureRun().schema);assert.equal(migrated.state.rngState,snapshot.state.rngState);
  assert.equal(migrated.state.expedition.zergSwarm,undefined);assert.deepEqual({...migrated.state.wallet},{...snapshot.state.wallet});
 });
 

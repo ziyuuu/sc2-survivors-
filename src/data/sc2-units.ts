@@ -30,6 +30,8 @@ import {VERIFIED_EXPANSION_UNITS} from './expansion-units';
 import {CAMPAIGN_SCIENCE_VESSEL} from './campaign-science-vessel';
 export const SC2_UNITS:Record<CombatUnitType,UnitData> = {
  ...ZERG_SIX_UNITS,
+ evolution_queen:unit('Evolution Queen','女王近卫',14400,14,4.5/FASTER,1440,.25*FASTER,1.8,['Biological','Armored'],90,0,0,.5),
+ evolution_xenomorph:{...unit('Xenomorph','异形',80,4,4/FASTER,12,FASTER,7,['Biological','Armored'],60,0,0,.5),targetType:'both'},
  ...VERIFIED_EXPANSION_UNITS,
  science_vessel:CAMPAIGN_SCIENCE_VESSEL,
  // Pinned Battlecruiser / BattlecruiserWeaponSwitch / ATSLaserBatteryU / ATALaserBatteryU.
