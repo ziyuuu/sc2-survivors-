@@ -1,3 +1,5 @@
+import {evolutionCardArt} from '../presentation/evolution-art';
+import {isEvoId} from '../../data/zerg-evolution';
 import {BIO_BY_ID} from '../../data/terran-bio';
 import {DOOMSDAY_CARD_ART} from '../../data/doomsday-card-art';
 import {DOOMSDAY_CARD_BY_ID} from '../../data/terran-doomsday';
@@ -28,6 +30,7 @@ export function mountIntermissionSkin(root:HTMLElement,getWorld:()=>World,option
  const query=<T extends Element=HTMLElement>(s:string)=>root.querySelectorAll<T>(s);
  const asset=(id:string)=>options.assets.resolve(id)??'';
  function art(c:CardView,r?:ExpeditionReward){
+  const evo=c.evolutionId??(isEvoId(c.id)?c.id:undefined);if(evo)return evolutionCardArt(evo);
   if(c.bioId){
    const bio=BIO_BY_ID[c.bioId],bodies=bio.art.split(',');
    const art=bio.art.startsWith('#')?`<div class="imx-object" role="img" aria-label="${esc(c.name)}" style="background-image:url('${asset('objects-zerg')}');background-position:${(Number(bio.art.slice(1))%4)/3*100}% ${Math.floor(Number(bio.art.slice(1))/4)/3*100}%"></div>`:paintedArt(bodies[0],c.name,bodies.length,c.id,bodies);
@@ -75,7 +78,7 @@ export function mountIntermissionSkin(root:HTMLElement,getWorld:()=>World,option
      const body=document.createElement('div');body.className='imx-card-body';
      body.innerHTML=`<div class="imx-art">${c?art(c,v?.reward):face.querySelector('.im-card-art')?.outerHTML??''}<div class="imx-badges"><b>${esc(p?.current??'')}</b><strong>${esc(p?.gain??'')}</strong></div></div><h2 class="imx-name">${esc(name)}</h2><p class="imx-kind">${esc(c?.kicker??el.querySelector('.im-card-meta>span')?.textContent??'')}</p><button class="imx-copy" type="button" data-imx-flip="${esc(id)}" aria-label="${esc(name)}：${flipped.has(id)?'切回简略':'查看详情'}" aria-expanded="${flipped.has(id)}"><span>${esc(flipped.has(id)?detail:simple)}</span><i aria-hidden="true">${glyph('refresh')}</i></button>`;
      body.querySelector<HTMLButtonElement>('.imx-copy')!.dataset.simple=simple;body.querySelector<HTMLButtonElement>('.imx-copy')!.dataset.detail=detail;
-     if(c?.ordinaryBranch&&c.ordinaryBranch!=='zerg-swarm'&&el.closest('#reward-cards')){
+     if(c?.ordinaryBranch&&c.ordinaryBranch!=='zerg-swarm'&&c.ordinaryBranch!=='zerg-evolution'&&el.closest('#reward-cards')){
       body.querySelector('.imx-art')!.insertAdjacentHTML('beforeend',branchMark(c.ordinaryBranch));
      }
      face.replaceWith(body);el.dataset.imxCard='true';

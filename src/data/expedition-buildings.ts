@@ -2,12 +2,12 @@ import {SOURCE_PRODUCTION_RECIPES} from './expansion-units';
 import {CAMPAIGN_SCIENCE_VESSEL_RECIPE} from './campaign-science-vessel';
 import {SC2_UNITS} from './sc2-units';
 import {isZergSixFamily,ZERG_SIX_PRODUCTION,ZERG_SIX_SOURCE_COST} from './zerg-six';
-import type {FamilyId,Race} from './races';
+import {isEvolvedFamily,type FamilyId,type Race} from './races';
 export type ProductionLineId='barracks'|'factory'|'starport'|'zerg.basic'|'zerg.evolution'|'zerg.air'|'gateway'|'robotics'|'stargate';
 export interface DevelopmentDefinition {id:string;name:string;race:Race;kind:'facility'|'technology'|'research'|'evolution';minerals:number;gas:number;requires:string[];afterStage:number;families:FamilyId[];line?:ProductionLineId;maxLevel:number;unlock?:'family'|'skill'|'system';batch?:number;direction?:'ground'|'air';}
 export const PRODUCTION_LINES:Record<ProductionLineId,{race:Race;name:string;families:FamilyId[]}>= {
  barracks:{race:'terran',name:'兵营',families:['marine','reaper','marauder','ghost']},factory:{race:'terran',name:'重工厂',families:['hellion','tank','thor','widow_mine','cyclone']},starport:{race:'terran',name:'星港',families:['medivac','science_vessel','viking','banshee','raven','liberator','battlecruiser']},
- 'zerg.basic':{race:'zerg',name:'基础虫群',families:['zergling','baneling','roach','queen']},'zerg.evolution':{race:'zerg',name:'地面进化',families:['hydralisk','ravager','aberration','ultralisk','lurker','infestor','swarm_host']},'zerg.air':{race:'zerg',name:'飞行虫群',families:['mutalisk','corruptor','devourer','viper','brood_lord']},
+ 'zerg.basic':{race:'zerg',name:'基础虫群',families:['zergling','baneling','roach','queen']},'zerg.evolution':{race:'zerg',name:'地面进化',families:['hydralisk','ravager','aberration','ultralisk','lurker','infestor','swarm_host','evolution_queen','evolution_xenomorph']},'zerg.air':{race:'zerg',name:'飞行虫群',families:['mutalisk','corruptor','devourer','viper','brood_lord']},
  gateway:{race:'protoss',name:'传送门',families:['zealot','adept','stalker','sentry','high_templar']},robotics:{race:'protoss',name:'机械台',families:['immortal','colossus']},stargate:{race:'protoss',name:'星门',families:['phoenix','void_ray','carrier']},
 };
 /** Same-tier siblings are separately unlocked; any preceding sibling opens the next tier. */
@@ -22,6 +22,7 @@ export const lineSystem=(line:ProductionLineId)=>`system.${line}`;
 export const lineResearch=(line:ProductionLineId,kind:'weapon'|'defense')=>`research.${line}.${kind}`;
 export const freeDevelopmentAndProduction=(race:Race,scriptedLesson=false)=>race==='terran'||race==='zerg'&&!scriptedLesson;
 export function productionRecipe(family:FamilyId){
+ if(isEvolvedFamily(family))return {mineralCost:0,gasCost:0,productionTime:SC2_UNITS[family].productionTime};
  if(isZergSixFamily(family)){
   const [mineralCost,gasCost]=ZERG_SIX_SOURCE_COST[family];
   return {mineralCost,gasCost,productionTime:ZERG_SIX_PRODUCTION[family].trainingSeconds};
@@ -48,7 +49,7 @@ DEVELOPMENT.push({id:'crystal',name:'折跃水晶 ×2',race:'protoss',kind:'faci
 for(const direction of ['ground','air'] as const)DEVELOPMENT.push({id:'evolve-'+(direction==='ground'?'zerg.evolution':'zerg.air'),name:direction==='ground'?'地面进化':'天空进化',race:'zerg',kind:'evolution',minerals:direction==='ground'?150:100,gas:direction==='ground'?100:150,requires:[],afterStage:0,families:[direction==='ground'?'hydralisk':'mutalisk'],line:direction==='ground'?'zerg.evolution':'zerg.air',maxLevel:1,direction});
 for(const [id,route] of Object.entries(PRODUCTION_LINES)){
  const line=id as ProductionLineId,base={race:route.race,line,afterStage:0,maxLevel:1};
- for(const f of route.families)DEVELOPMENT.push({...base,id:familyUnlock(f),name:`解锁${SC2_UNITS[f].zh}`,afterStage:isZergSixFamily(f)?firstProductionBattle(f)-1:0,kind:'technology',unlock:'family',...seatRecipe(f),requires:[],families:[f]});
+ for(const f of route.families)if(!isEvolvedFamily(f))DEVELOPMENT.push({...base,id:familyUnlock(f),name:`解锁${SC2_UNITS[f].zh}`,afterStage:isZergSixFamily(f)?firstProductionBattle(f)-1:0,kind:'technology',unlock:'family',...seatRecipe(f),requires:[],families:[f]});
  for(const [skill,name,family] of LINE_SKILLS[line]??[])DEVELOPMENT.push({...base,id:skill,name,kind:'technology',unlock:'skill',minerals:125,gas:75,requires:[familyUnlock(family)],families:[family]});
  DEVELOPMENT.push({...base,id:lineSystem(line),name:`${route.name}攻防系统`,kind:'technology',unlock:'system',minerals:100,gas:50,requires:[],families:[...route.families]});
  for(const kind of ['weapon','defense'] as const)DEVELOPMENT.push({...base,id:lineResearch(line,kind),name:`${route.name}${kind==='weapon'?'武器':'防护'}`,kind:'research',minerals:125,gas:50,requires:[lineSystem(line)],maxLevel:3,families:[...route.families]});

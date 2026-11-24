@@ -84,7 +84,7 @@ export class NonHeroEffects {
    this.contact(end,e.race??w.expedition.race,big?3:r,fade,age);this.counts.contacts++;
    for(let i=0;i<Math.ceil((big?14:4)*density);i++){const a=i*2.399,dist=Math.min(r,age*r*2),q={x:end.x+Math.sin(a)*dist,y:end.y+.1+age*(i%3),z:end.z+Math.cos(a)*dist};if(e.race==='zerg'||!e.race&&w.expedition.race==='zerg')this.organic.sprite('venom',q,.28,color,fade*.6,Math.floor(age*24));else this.terran.sprite('spark',q,.24,color,fade,Math.floor(age*24));this.counts.decorations++;}
   }
-  for(const f of w.weaponFlights){const u=f.source;if(sourceOwnsFlight(u)||doomsdayOwnsFlight(w,f)||!ordinaryActor(u,w)||w.time<f.start||!visible(f.point))continue;
+  for(const f of w.weaponFlights){const u=f.source;if(f.evolutionAmmo||sourceOwnsFlight(u)||doomsdayOwnsFlight(w,f)||!ordinaryActor(u,w)||w.time<f.start||!visible(f.point))continue;
    if(f.hop===0&&!this.fx.sculptures.mounts.has(f.attackId)){
     // Reconstruct a frozen socket after save/load from the saved launch body and pose.
     const at=p({...f.from,flying:u.flying}),end=p({...f.lastSeen,flying:w.body(f.target)?.flying});

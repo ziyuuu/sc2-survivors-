@@ -121,6 +121,9 @@ import {loadUnitMaterialGltf,unitMaterialDependencies,unitMaterialTextures} from
 import {sceneMaterialTextures} from '../materials/scene-textures';
 import {environmentAssetIds} from '../terrain/map-visual-profile';
 import {bioSurface,type BioMounts} from '../materials/bio-armor';
+import {evolutionPigment,evolutionSkin,evolutionVessels,evolutionOrganDye,evolutionWound} from '../materials/evolution-metal';
+import {limbFallEnd} from '../../simulation/combat/evolution-presentation';
+import {EvolutionViews} from '../effects/evolution-views';
 import {displayModelKey,displayActiveModelKey,displayDeathModelKey,displayAssetModelKey,displayLoadModelKey,unitMaterialIdentity} from '../materials/elite-visual';
 import {BarrierMaterialTimeline} from '../materials/source-tracks';
 import {heroFeedbackEvent,weaponWorldPoint} from '../effects/hero-feedback';
@@ -134,7 +137,7 @@ import {restoreMaterialUploads,materialUploadTotals} from '../materials/unit-mat
 // Presentation owns its geometry, textures and sampled poses. Keep clip metadata,
 // not the loader parser/decoded scene, after creating the animated batches.
 type UnitBatch={gltf:Pick<GLTF,'animations'>;meshes:THREE.InstancedMesh[];data:THREE.InstancedBufferAttribute[];scale:number;center:THREE.Vector3;minY:number;clips:ReturnType<typeof mapAnimations>};
-const heights:Record<UnitType,number>={aberration:2.1,devourer:2.1,infestor:1.3,swarm_host:1.6,viper:1.9,brood_lord:2,zerg_locust:.55,zerg_broodling:.55,ghost:1.4,widow_mine:.85,cyclone:1.35,raven:1.45,liberator:1.9,battlecruiser:3.2,science_vessel:1.8,reaper:1.4,thor:3.2,viking:1.4,banshee:1.3,queen:1.6,lurker:1.5,mutalisk:1.6,corruptor:1.7,ultralisk:3,zealot:1.6,adept:1.6,stalker:1.8,sentry:1.2,high_templar:1.6,immortal:2,colossus:3.5,phoenix:1.4,void_ray:2,carrier:3.5,marine:1.35,marauder:1.6,hydralisk:1.55,hellion:.9,tank:1.25,medivac:1.05,zergling:.68,roach:1,baneling:.7,ravager:1.45,yamato_battlecruiser:4.5,hots_leviathan:4.5,purifier_flagship:3.5};
+const heights:Record<UnitType,number>={evolution_queen:1,evolution_xenomorph:1.55,aberration:2.1,devourer:2.1,infestor:1.3,swarm_host:1.6,viper:1.9,brood_lord:2,zerg_locust:.55,zerg_broodling:.55,ghost:1.4,widow_mine:.85,cyclone:1.35,raven:1.45,liberator:1.9,battlecruiser:3.2,science_vessel:1.8,reaper:1.4,thor:3.2,viking:1.4,banshee:1.3,queen:1.6,lurker:1.5,mutalisk:1.6,corruptor:1.7,ultralisk:3,zealot:1.6,adept:1.6,stalker:1.8,sentry:1.2,high_templar:1.6,immortal:2,colossus:3.5,phoenix:1.4,void_ray:2,carrier:3.5,marine:1.35,marauder:1.6,hydralisk:1.55,hellion:.9,tank:1.25,medivac:1.05,zergling:.68,roach:1,baneling:.7,ravager:1.45,yamato_battlecruiser:4.5,hots_leviathan:4.5,purifier_flagship:3.5};
 const ordinaryLodKeys=new Set<string>(EXPANSION_FAMILIES.flatMap(family=>[family,family+'.death']));
 for(const key of ['tank.siege','tank.morph','hellion.hellbat','viking.assault'])ordinaryLodKeys.add(key);
 const _obj=new THREE.Object3D(),_color=new THREE.Color(),_vec=new THREE.Vector3();
@@ -153,9 +156,12 @@ export class BattleRenderer {
  private animationStates=new Map<number,{action:string;since:number;modeDuration:number;playback:AttackPlaybackState;poseClock:PoseClockState;sampled?:{at:number;action:keyof ReturnType<typeof mapAnimations>;seconds:number;once:boolean;attackSeconds:number;attackKey:keyof ReturnType<typeof mapAnimations>}}>();
  private friendlyLabels:FriendlyLabels;
  private enemyLabels=new Map<number,HTMLElement>();
- private corpses=new Map<number,{scale:number;type:string;x:number;z:number;y:number;facing:number;at:number;revealed:boolean;refit?:readonly [number,number,number,number];apparition?:ReturnType<typeof equipmentApparition>;teamColor?:readonly [number,number,number]}>();
+ private corpses=new Map<number,{scale:number;type:string;x:number;z:number;y:number;facing:number;at:number;revealed:boolean;evolutionFinish?:number;evolutionVessels?:number;evolutionDye?:number;metalShell?:boolean;refit?:readonly [number,number,number,number];apparition?:ReturnType<typeof equipmentApparition>;teamColor?:readonly [number,number,number]}>();
  /** Shorter hit feedback for friendly units during the six-unit trial. */
  restrainedFriendlyFeedback=false;
+ private evolutionViews?:EvolutionViews;
+ private drawnLimbs=0;
+ evolutionPresentation(){return this.evolutionViews?{...this.evolutionViews.report(),detachedLimbs:this.drawnLimbs}:undefined;}
  private hitTimes=new Map<number,number>();private lastVisual=0;
  private barrierMaterials=new BarrierMaterialTimeline();
  private hiveDeathTemplate?:GLTF;private hiveDeathBounds?:THREE.Box3;private hiveWasAlive=false;
@@ -218,7 +224,7 @@ export class BattleRenderer {
   canvas.addEventListener('webglcontextrestored',()=>{restoreMaterialUploads();this.adaptiveTimer?.restore();this.adaptive.reset();this.resize();this.sceneShadows.restore();this.contact.restore();world.announce('画面连接已恢复，请准备画面后继续');});
  }
  /** Retain GPU programs, original map and decoded models when starting a fresh run. */
- resetRun(){this.lowSince=this.combatDetail==='low'?this.world.time:null;this.lowDanger.reset();this.stillPresentation=null;this.adaptiveTimer?.clear();this.adaptive.reset();this.resize();this.sourceCombatEffects.reset();this.distress.reset();this.distressLayer.hidden=true;this.nonHeroEffects.reset();this.protossEliteEffects.reset();this.zergEliteEffects.reset();this.eliteSupportEffects.reset();this.terranEliteEffects.reset();
+ resetRun(){this.evolutionViews?.reset();this.lowSince=this.combatDetail==='low'?this.world.time:null;this.lowDanger.reset();this.stillPresentation=null;this.adaptiveTimer?.clear();this.adaptive.reset();this.resize();this.sourceCombatEffects.reset();this.distress.reset();this.distressLayer.hidden=true;this.nonHeroEffects.reset();this.protossEliteEffects.reset();this.zergEliteEffects.reset();this.eliteSupportEffects.reset();this.terranEliteEffects.reset();
   for(const v of this.missionViews.values())releaseBuildingView(v.root,v.mixer);this.missionViews.clear();
   for(const v of this.missionDeaths.values())releaseBuildingView(v.root,v.mixer);this.missionDeaths.clear();
   for(const prop of this.missionProps.values())releaseFunVisual(prop);this.missionProps.clear();
@@ -834,7 +840,7 @@ export class BattleRenderer {
   return [...families];
  }
  private raceModels(race:Race){const models=new Map([...racePreloadModels(race)].map(([key,type])=>[displayLoadModelKey(key,type),type] as const));if(race==='protoss')models.set(ELITES['carrier.1'].model,'carrier');return models;}
- private unitScale(u:Entity){return modelPresentationScale(u)*swarmSize(this.world,u);}
+ private unitScale(u:Entity){return modelPresentationScale(u)*swarmSize(this.world,u)*(u.unitType==='ultralisk'&&u.team==='player'&&this.world.expedition.evolution?.ranks['EVO-P01']?heights.zergling/heights.ultralisk:1);}
  private modelKey(u:Entity):string{return displayActiveModelKey(u);}
  prepareRosterAssets(){if(!this.initialAssetsLoaded)return;this.syncMap();for(const family of this.requiredFamilies())if(!this.gpu.has(family))void this.ensureUnitVariant(family,family);
   for(const u of this.world.entities.values()){for(const key of [displayModelKey(u),this.modelKey(u)])if(key&&!this.gpu.has(key))void this.ensureUnitVariant(key,u.unitType);if(!u.heroId&&u.desiredNativeMode==='hellbat')void this.ensureUnitVariant('hellion.hellbat',u.unitType);if(!u.heroId&&u.desiredNativeMode==='viking_assault')void this.ensureUnitVariant('viking.assault',u.unitType);}
@@ -1151,8 +1157,16 @@ export class BattleRenderer {
   const counts=new Map<UnitType,number>();let line=0,shadows=0;this.healthBars.begin(world.runId??'',world.time,world.visualEvents);
   for(const [key,b] of this.gpu){b.animationMode=this.animationMode;b.setLod(ordinaryLodKeys.has(key)&&((this.quality!=='native'&&this.quality!=='adaptive')||heights[key.split('.')[0] as UnitType]*this.viewportHeight/this.cameraController.verticalSpan<28));b.begin();}
   const poseTime=world.time-(world.phase==='battle'&&!world.paused&&!world.requiresPlayerDecision?(1-alpha)/60:0);
+  if(world.expedition.evolution&&!this.evolutionViews)this.sourceCombatEffects.evolution=this.evolutionViews=new EvolutionViews(this.scene);
+  const evolution=world.expedition.evolution;
+  this.drawnLimbs=0;
+  const armyPigment=evolutionPigment(evolution);
+  const pooledReserve=!!(evolution?.hero&&evolution.ranks['EVO-N09']&&world.allies().some(u=>!u.temporary&&u.evolution?.reserve&&(!u.heroId||u.heroId===evolution.hero)));
+  this.evolutionViews?.begin(evolution,world.time,low,pooledReserve,this.fx.bloodTexture);
   for(const event of world.visualEvents){
    if(event.serial<=this.lastVisual)continue;this.lastVisual=event.serial;
+   if(event.evolutionCue)this.evolutionViews?.observe(event);
+   else if(event.kind==='hit'&&event.hitSourceId!==undefined&&evolution?.ranks['EVO-N09'])this.evolutionViews?.weaponHit(event,world.entities.get(event.hitSourceId));
    if(event.kind==='hit')this.hitTimes.set(event.entityId,event.time);
    if(event.kind==='death'&&event.missionDeath&&event.missionDeath!=='egg'&&!low)this.playMissionDeath(event);
    if(event.kind!=='death'||!event.unitType||event.modelKey==='fun-cocoon'||sourceHologramDeath(event))continue;
@@ -1186,7 +1200,7 @@ export class BattleRenderer {
    if(!this.sceneShadows.enabled&&u.hp>0&&shadows<1400)this.shadows.setMatrixAt(shadows++,this.matrix(x,this.ground({x,z})+.012,z,u.unitRadius*1.9,1,u.unitRadius*1.7));
    if(this.gpu.has(displayModelKey(u))){
     const baseKey=displayModelKey(u);if(u.modelKey&&!this.gpu.has(baseKey)){void this.ensureUnitVariant(baseKey,u.unitType);continue;}
-    if(dying){if(u.modelKey==='fun-cocoon'||sourceHologramDeath(u))continue;if(!this.corpses.has(u.id))this.corpses.set(u.id,{...doomsdayMaterial(world,u),apparition:unitMaterialIdentity(u,world.time).apparition??equipmentApparition(world,u.id),revealed:world.visibleTo(u,'terran'),scale:presentationScale,type:displayDeathModelKey(u),teamColor:unitMaterialIdentity(u,world.time).teamColor,x,z,y,facing:u.facing,at:u.deadAt??world.time});continue;}
+    if(dying){if(u.modelKey==='fun-cocoon'||sourceHologramDeath(u))continue;if(!this.corpses.has(u.id))this.corpses.set(u.id,{...doomsdayMaterial(world,u),evolutionFinish:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u),evolutionVessels:evolutionVessels(evolution,u,world.time),metalShell:u.unitType==='evolution_xenomorph',apparition:unitMaterialIdentity(u,world.time).apparition??equipmentApparition(world,u.id),revealed:world.visibleTo(u,'terran'),scale:presentationScale,type:displayDeathModelKey(u),teamColor:unitMaterialIdentity(u,world.time).teamColor,x,z,y,facing:u.facing,at:u.deadAt??world.time});continue;}
     const key=fleetPose&&world.entities.get(u.summonOwnerId??-1)?.heroId==='purifier_flagship'?'hero.purifier_flagship':fleetPose?.modelKey??this.modelKey(u);if(!this.gpu.has(key)){void this.ensureUnitVariant(key,u.unitType);continue;}
     const model=this.gpu.get(key)??this.gpu.get(baseKey)!;let state=this.animationStates.get(u.id);const signature=key+':'+(u.zergSix?.burrow??'')+':'+(u.zergEliteCombat?.burrowPhase??0)+':'+u.nativeMode+':'+u.desiredNativeMode+':'+u.nativeModeUntil+':'+u.action+(u.action==='attack'?':'+u.lastShotAt:'');
     if(!state||state.action!==signature){state={...state,action:signature,since:world.time,modeDuration:u.nativeModeUntil?u.nativeModeUntil-world.time:u.modeTimer,playback:state?.playback??{},poseClock:state?.poseClock??{}};this.animationStates.set(u.id,state);}
@@ -1218,8 +1232,33 @@ export class BattleRenderer {
     const hitAge=world.time-(this.hitTimes.get(u.id)??-100);
     const softHit=this.restrainedFriendlyFeedback&&u.team==='player';
     const hit=low||hitAge<0?0:Math.max(0,1-hitAge/(softHit?.12:.2))*(softHit?.28:1);
-    const mounts=model.add(x,y,z,sword?.facing??fleetPose?.facing??(u.unitType==='tank'?u.facing:redirect??u.facing),sampled.action,sampled.seconds,sampled.once,hit,presentationScale*recoveryScale,this.animationMode==='complete',sampled.attackSeconds,u.unitType==='tank'&&u.modeTimer<=0?(redirect??u.attackFacing)-u.facing:0,modelPresentationAccent(u)||(u.enemyTier==='boss'||u.enemyTier==='lord'?2:u.enemyTier==='elite'?1:0),sampled.attackKey,true,skin!==undefined||model.materialSurfaces.length||world.starship.projections.has(u.id)?{bioSurface:skin,entityId:u.id,runId:world.runId??'',time:world.time,barrier:low?undefined:this.barrierMaterials.get(u.id),apparition:equipmentApparition(world,u.id),...unitMaterialIdentity(u,world.time),...doomsdayMaterial(world,u)}:undefined);
+    if(!held)this.evolutionViews?.body(u,x,y,z,redirect??u.facing,model.bodyHeight*presentationScale,model.bodyRadius*presentationScale);
+    const mounts=model.add(x,y,z,sword?.facing??fleetPose?.facing??(u.unitType==='tank'?u.facing:redirect??u.facing),sampled.action,sampled.seconds,sampled.once,hit,presentationScale*recoveryScale,this.animationMode==='complete',sampled.attackSeconds,u.unitType==='tank'&&u.modeTimer<=0?(redirect??u.attackFacing)-u.facing:0,modelPresentationAccent(u)||(u.enemyTier==='boss'||u.enemyTier==='lord'?2:u.enemyTier==='elite'?1:0),sampled.attackKey,true,evolution&&u.team==='player'&&u.race==='zerg'||u.unitType==='evolution_xenomorph'||skin!==undefined||model.materialSurfaces.length||world.starship.projections.has(u.id)?{bioSurface:skin,evolutionWound:evolutionWound(evolution,u,world.time),evolutionFinish:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u),evolutionVessels:evolutionVessels(evolution,u,world.time),entityId:u.id,runId:world.runId??'',time:world.time,barrier:low?undefined:this.barrierMaterials.get(u.id),apparition:equipmentApparition(world,u.id),...unitMaterialIdentity(u,world.time),...doomsdayMaterial(world,u)}:undefined);
     if(mounts)bioMounts?.set(u.id,mounts);
+    const sever=u.evolutionInjury?.sever;
+    if(sever&&u.hp>0&&!held){
+     const age=world.time-sever.at;
+     if(age>=0&&age<limbFallEnd&&model.weaponTracks.has(model.actions[sever.action]?.name+':SeveredLimb')){
+      this.drawnLimbs++;
+      const scale=presentationScale*recoveryScale;
+      const joint=model.weaponAt(sever.action,sever.seconds,'SeveredLimb').multiplyScalar(scale);
+      const side=Math.sign(joint.x)||1,flight=Math.min(1,age/(sever.air?.9:.55));
+      const tip=model.weaponAt(sever.action,sever.seconds,'SeveredTip').multiplyScalar(scale).sub(joint);
+      let roll=Math.atan2(-tip.y,tip.x);
+      if(roll>Math.PI/2)roll-=Math.PI;else if(roll< -Math.PI/2)roll+=Math.PI;
+      const slide=1-(1-flight)*(1-flight),twist=slide*roll;
+      const clearance=.07*model.bodyHeight*scale+Math.max(0,-tip.x*Math.sin(twist)-tip.y*Math.cos(twist));
+      const sin=Math.sin(sever.facing),cos=Math.cos(sever.facing);
+      const dx=side*slide*(.56+model.bodyRadius*scale*1.32),dz=slide*.36;
+      const land={x:sever.x+(joint.x+dx)*cos+(joint.z+dz)*sin,z:sever.z-(joint.x+dx)*sin+(joint.z+dz)*cos};
+      const jointY=(1-flight)*(joint.y+(sever.air?Math.max(0,y-this.ground(u)):0))+clearance*flight+4*flight*(1-flight)*(.26+scale*.18);
+      const fade=Math.min(1,(limbFallEnd-age)/.5),pieceScale=scale*fade;
+      const rx=(joint.x*Math.cos(twist)-joint.y*Math.sin(twist))*fade,ry=(joint.x*Math.sin(twist)+joint.y*Math.cos(twist))*fade;
+      model.add(land.x-rx*cos-joint.z*fade*sin,this.ground(land)+jointY-ry,land.z+rx*sin-joint.z*fade*cos,sever.facing,sever.action,sever.seconds,true,0,pieceScale,true,-1,0,0,'attack',true,{
+       entityId:u.id,runId:world.runId??'',time:world.time,evolutionWound:-2,limbRoll:twist,evolutionFinish:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u),...unitMaterialIdentity(u,world.time)
+      });
+     }
+    }
 
    }else{
     _obj.position.set(x,y,z);_obj.rotation.set(dying?Math.PI/2*(1-death):u.unitType==='baneling'?u.distanceWalked*2:0,u.facing,0);_obj.scale.setScalar(Math.max(.01,death)*presentationScale*recoveryScale);_obj.updateMatrix();
@@ -1232,9 +1271,10 @@ export class BattleRenderer {
    if(!dying&&!held){const key=fleetPose&&world.entities.get(u.summonOwnerId??-1)?.heroId==='purifier_flagship'?'hero.purifier_flagship':fleetPose?.modelKey??this.modelKey(u),model=this.gpu.get(key),scale=presentationScale*recoveryScale;health({...u,x,z},y+(model?.bodyHeight??heights[u.unitType]*TUNING.unitScale)*scale,model?this.transformOutline(model.bodyOutline,this.matrix(x,y,z,scale,scale,scale,u.facing)):undefined);}
 
   }
+  this.evolutionViews?.end(p=>this.ground(p),p=>this.visible(p));
   this.funVisuals.update(world,this.camera,this.viewportWidth,this.viewportHeight,p=>this.ground(p),u=>{const b=this.gpu.get(this.modelKey(u)),s=funPoses.get(u.id)?.scale??this.unitScale(u);return {height:(b?.bodyHeight??1)*s,radius:(b?.bodyRadius??u.unitRadius)*s};},u=>this.bodyVisible(u)&&world.visibleTo(u,'terran'),u=>funPoses.get(u.id));
   for(const [type,b] of this.batches){b.meshes.forEach((m,i)=>{const count=counts.get(type)??0;commitInstances(m,count);uploadActive(b.data[i],count);});}
-  for(const [id,c] of this.corpses){const model=this.gpu.get(c.type+'.death')??this.gpu.get(c.type);const age=world.time-c.at,life=c.type.startsWith('fun-')?Math.max(1.5,model?.pose('dead')?.duration??1.5):Math.min(5,Math.max(1.5,model?.pose('dead')?.duration??1.5));if(age>life+.4){this.corpses.delete(id);continue;}if(model&&c.revealed&&(!world.entities.has(id)||world.visibleTo(world.entities.get(id)!,'terran'))&&this.bodyVisible(c)){const hologram=c.type==='elite.science_vessel.1'&&!model.actions.dead;model.add(c.x,c.y,c.z,c.facing,hologram?'idle':'dead',hologram?0:deathPoseTime(age,model.pose('dead')?.duration??life,life),true,0,(age>life?Math.max(.01,1-(age-life)/.4):1)*c.scale,true,-1,0,hologram?-1-Math.min(1,age/life):0,'attack',false,model.materialSurfaces.length||c.apparition?{entityId:id,runId:world.runId??'',time:world.time,deathAt:c.at,teamColor:c.teamColor,apparition:c.apparition,refit:c.refit}:undefined);}}
+  for(const [id,c] of this.corpses){const model=this.gpu.get(c.type+'.death')??this.gpu.get(c.type);const age=world.time-c.at,life=c.type.startsWith('fun-')?Math.max(1.5,model?.pose('dead')?.duration??1.5):Math.min(5,Math.max(1.5,model?.pose('dead')?.duration??1.5));if(age>life+.4){this.corpses.delete(id);continue;}if(model&&c.revealed&&(!world.entities.has(id)||world.visibleTo(world.entities.get(id)!,'terran'))&&this.bodyVisible(c)){const hologram=c.type==='elite.science_vessel.1'&&!model.actions.dead;model.add(c.x,c.y,c.z,c.facing,hologram?'idle':'dead',hologram?0:deathPoseTime(age,model.pose('dead')?.duration??life,life),true,0,(age>life?Math.max(.01,1-(age-life)/.4):1)*c.scale,true,-1,0,hologram?-1-Math.min(1,age/life):0,'attack',false,c.evolutionFinish||c.metalShell||model.materialSurfaces.length||c.apparition?{entityId:id,runId:world.runId??'',time:world.time,deathAt:c.at,evolutionFinish:c.evolutionFinish,evolutionVessels:c.evolutionVessels,evolutionDye:c.evolutionDye,metalShell:c.metalShell,teamColor:c.teamColor,apparition:c.apparition,refit:c.refit}:undefined);}}
   for(const [id] of this.animationStates)if(!world.entities.has(id)){this.animationStates.delete(id);this.hitTimes.delete(id);}
   for(const [id,at] of this.hitTimes)if(world.time-at>.25)this.hitTimes.delete(id);
   const taskProps=new Set<number>(),taskViews=new Set<number>();

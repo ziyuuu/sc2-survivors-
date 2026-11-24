@@ -49,6 +49,12 @@ export interface UnitMaterialContext {
  /** Nano plates, dark phase seams, body paint (1 Gundam / 2 fortress / 3 mechanized), repair reinforcement. */
  refit?:readonly [number,number,number,number];
  /** Per-instance presentation, independent of team colour and authored opacity. */
+ metalShell?:boolean;
+ evolutionFinish?:number;
+ evolutionVessels?:number;
+ evolutionDye?:number;
+ evolutionWound?:number;
+ limbRoll?:number;
  apparition?:{tint:readonly [number,number,number];opacity:number};
 }
 export interface UnitMaterialPose {clip:string;seconds:number;attackClip?:string;attackSeconds?:number}

@@ -34,6 +34,7 @@ export const SOURCE_UPGRADE_PROFILE={
   ]
 } as const;
 export const SOURCE_PRIMARY_DAMAGE_EFFECT:Partial<Record<FamilyId,string|null>> & Record<Exclude<FamilyId,ZergSixFamily>,string|null>={
+  evolution_queen:null,evolution_xenomorph:null,
   "ghost": "C10CanisterRifle",
   "widow_mine": "WidowMineExplodeDirect",
   "cyclone": "CycloneAttackWeaponDamage",

@@ -1,5 +1,6 @@
 import {doomsdayFlameWidth} from '../../simulation/combat/doomsday-passives';
 import {doomsdayShotStyle,customDoomsdayShot,doomsdayOwnsFlight} from '../../simulation/combat/doomsday-presentation';
+import type {EvolutionViews} from './evolution-views';
 import {SourceEventIndex,sourceEventIndex} from './source/event-index';
 import {StimPresentation,type StimCue} from './stim-presentation';
 import {SourceWeaponChannels} from './source/weapon-channels';
@@ -12,7 +13,7 @@ import type {Entity,Point,VisualEvent} from '../../simulation/types';
 import {BILE} from '../../data/sc2-units';
 import {SOURCE_ABILITIES} from '../../data/expansion-units';
 import {weaponFlightSpeed,type WeaponFlight} from '../../simulation/combat/weapon-flight';
-import {COMBAT_FX_PROFILES,combatFxProfile,sourceOwnsEvent,sourceOwnsWeapon,sourceHologramDeath,type CombatFxProfile} from './combat-fx-profile';
+import {COMBAT_FX_PROFILES,combatFxProfile,flightWeaponIdentity,sourceOwnsEvent,sourceHologramDeath,type CombatFxProfile} from './combat-fx-profile';
 import {SourceEffectPlayer,SOURCE_EFFECTS} from './source/player';
 import {sourceFieldScale,sourceLife,sourceSeed} from './source/timeline';
 import type {SourceEffectRequest,SourcePlacement} from './source/types';
@@ -41,6 +42,7 @@ const compactImpacts:Record<string,{scale:number;maxTailLength:number}>={
 /** One route owns each core weapon layer. All receipts and trajectories below are
  * read-only native state; this renderer has no World mutation or random calls. */
 export class SourceCombatEffects {
+ evolution?:EvolutionViews;
  readonly player:SourceEffectPlayer;private equipment:EquipmentEffects;private serial=0;private time=0;private run='';private echoes:Echo[]=[];
  private mounts=new Map<string,P[]>();private launched=new Set<number>();private routes=new Set<string>();private flights=0;private events=0;
  private hologramDeaths=new Map<number,VisualEvent>();
@@ -177,7 +179,10 @@ export class SourceCombatEffects {
      const direction={x:end.x-from.x,y:end.y-from.y,z:end.z-from.z};
      this.request(model,'six-flight:'+f.id,w.time-f.start,{...head,from,facing:Math.atan2(direction.x,direction.z),direction,age:(w.time-f.start)*rate},ground,{loop:true});
     }
-   }else if(!doomsdayOwnsFlight(w,f)&&sourceOwnsWeapon(f.source))this.flight(w,f,muzzle,ground);
+   }else if(!doomsdayOwnsFlight(w,f)){
+    const profile=combatFxProfile(flightWeaponIdentity(f));
+    if(profile?.models.flight?.length)this.flight(w,f,profile,muzzle,ground);
+   }
   }
   for(const f of w.effects){const u=w.entities.get(f.source);if(u?.heroId||f.until<=w.time)continue;
    if(f.kind==='bile'&&(!u||u.unitType==='ravager')){const age=BILE.delay-(f.until-w.time),t=Math.max(0,Math.min(1,age/BILE.delay)),from=point(w,f,1.3),end=point(w,f.end,.15),head=mix(from,end,t);head.y+=Math.sin(t*Math.PI)*7;this.request('RavagerCorrosiveBileMissile','bile:'+f.id,age,{...head,facing:Math.atan2(end.x-from.x,end.z-from.z),from,age:age*rate},ground,{loop:true});}
@@ -212,6 +217,7 @@ export class SourceCombatEffects {
    this.player.add({key:'lifecycle:'+serial,model,mesh:model==='BlinkOriginModel'?false:undefined,clip:e.kind==='death'?'Death':e.race==='zerg'?'Burrow':undefined,age,clockRate:1,seed:sourceSeed(String(serial)),placement:{x:e.x,y:e.flying?5.6:ground(e),z:e.z,facing:e.facing,scale:e.kind==='death'?(e.visualScale??1)*.65:1}},ground);
   }
   this.enemySpecials.render(w,this.player,ground,this.fx.sourceEventIds);
+  this.evolution?.renderSources(ground,request=>this.player.add(request,ground),muzzle);
   this.player.end();
  }
  private echo(w:World,echo:Echo,ground:(p:Point)=>number,muzzle:Mount,bodyPose:BodyPose,indexedEvents:()=>SourceEventIndex){
@@ -251,14 +257,14 @@ export class SourceCombatEffects {
   }
   for(const model of new Set(models.filter(Boolean)))this.request(model,key+':impact:'+model,age,{...end,y:p.key==='lurker'?ground(end):end.y,facing,scale:e.eliteId==='ravager.2'&&e.kind==='bile-impact'?1.5:1},ground,{mesh:model==='BanelingDeath'?false:undefined});
  }
- private flight(w:World,f:WeaponFlight,muzzle:Mount,ground:(p:Point)=>number){
-  const p=combatFxProfile(f.source)!;if(!p.models.flight?.length)return;this.routes.add(p.key);this.flights++;const u=f.source,target=f.lost?undefined:w.body(f.target),from=point(w,{...f.from,flying:f.hop?!!w.body(f.seen.at(-1)!)?.flying:u.flying},.8),to=point(w,{...f.point,flying:!!target?.flying}),travel=Math.hypot(f.point.x-f.from.x,f.point.z-f.from.z),total=Math.max(.01,Math.hypot(f.lastSeen.x-f.from.x,f.lastSeen.z-f.from.z)),t=Math.min(1,travel/total),angle=Math.atan2(f.lastSeen.x-f.point.x,f.lastSeen.z-f.point.z),age=w.time-f.start;
+ private flight(w:World,f:WeaponFlight,p:CombatFxProfile,muzzle:Mount,ground:(p:Point)=>number){
+  this.routes.add(p.key);this.flights++;const u=f.source,target=f.lost?undefined:w.body(f.target),from=point(w,{...f.from,flying:f.hop?!!w.body(f.seen.at(-1)!)?.flying:u.flying},.8),to=point(w,{...f.point,flying:!!target?.flying}),travel=Math.hypot(f.point.x-f.from.x,f.point.z-f.from.z),total=Math.max(.01,Math.hypot(f.lastSeen.x-f.from.x,f.lastSeen.z-f.from.z)),t=Math.min(1,travel/total),angle=Math.atan2(f.lastSeen.x-f.point.x,f.lastSeen.z-f.point.z),age=w.time-f.start;
   let mounts=this.mounts.get(f.attackId);if(!mounts){const event=this.event(w,{...u,x:f.from.x,z:f.from.z},f.start,'attack',{...f.lastSeen,flying:target?.flying});mounts=combatMuzzleSides(p,u.shotSequence).map(side=>muzzle(event,side));this.mounts.set(f.attackId,mounts);}
   for(const [side,mount]of (f.hop?[from]:mounts).entries()){
    const blend=f.hop?0:Math.max(0,1-travel/2),head={x:f.point.x+(mount.x-f.from.x)*blend,y:from.y+(to.y-from.y)*t+(mount.y-from.y)*blend,z:f.point.z+(mount.z-f.from.z)*blend},scale=u.eliteId==='roach.2'&&u.zergEliteCombat?.stacks===0?1.9:u.eliteId==='corruptor.1'?1+.6*Math.min(1,((u.zergEliteCombat?.lastFire??0)-(u.zergEliteCombat?.lockAt??0))/4):1;
    const airborneRoach=u.unitType==='roach'&&u.flying,endpoint=point(w,{...f.lastSeen,flying:!!target?.flying});
    if(airborneRoach)head.y=mount.y+(endpoint.y-mount.y)*t;
-   const direction=airborneRoach?{x:f.lastSeen.x-mount.x,y:endpoint.y-mount.y,z:f.lastSeen.z-mount.z}:undefined;
+   const direction=airborneRoach||p.key==='hydralisk'&&u.unitType==='evolution_xenomorph'?{x:f.lastSeen.x-mount.x,y:endpoint.y-mount.y,z:f.lastSeen.z-mount.z}:undefined;
    for(const model of p.models.flight)this.request(model,'flight:'+f.id+':'+f.hop+':'+side+':'+model,age,{...head,facing:angle,from:f.hop?from:mount,age:age*rate,scale,direction},ground,{loop:true});
   }
  }

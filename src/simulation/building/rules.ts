@@ -45,9 +45,10 @@ export function groupFamilies(g:ProductionGroup):FamilyId[] {
  return [...TREE_STEPS['zerg.basic'].flat(),...(g.directions.includes('ground')?TREE_STEPS['zerg.evolution'].flat():[]),...(g.directions.includes('air')?TREE_STEPS['zerg.air'].flat():[])];
 }
 export function canProduce(s:BuildingState,g:ProductionGroup,f:FamilyId,stage=s.stage+1) {
- return groupFamilies(g).includes(f)&&familyUnlocked(s,f)&&stage>=firstProductionBattle(f);
+ return !s.tech['evolution.banned.'+f]&&((f==='evolution_queen'||f==='evolution_xenomorph')?g.kind==='hatchery':groupFamilies(g).includes(f))&&familyUnlocked(s,f)&&stage>=firstProductionBattle(f);
 }
 export function canUnlock(s:BuildingState,f:FamilyId) {
+ if(f==='evolution_queen'||f==='evolution_xenomorph'||s.tech['evolution.banned.'+f])return false;
  const line=familyLine(f),groups=TREE_STEPS[line],at=groups.findIndex(g=>g.includes(f));
  if(familyUnlocked(s,f)||!ownsLine(s,line)||isZergSixFamily(f)&&s.stage+1<firstProductionBattle(f))return false;
  // Direction evolution supplies these first qualifications; never sell a duplicate unlock.

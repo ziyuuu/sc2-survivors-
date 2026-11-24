@@ -73,6 +73,10 @@ export class BattleEffects {
    this.emit({asset:'fx.muzzle.1',x:from.x+dx*t,y:from.y+dy*t,z:from.z+dz*t,vx:0,vy:0,vz:0,start:e.time,life:nova?.09:.06,size:nova?.1:.065,growth:0,color:tint,ground:false,angle:e.facing,priority:'trail'});
   }
  }
+ get bloodTexture():THREE.Texture|undefined{
+  const material=this.batches.get('fx.blood.0')?.mesh.material;
+  return material instanceof THREE.ShaderMaterial?material.uniforms.map.value:undefined;
+ }
  private viperSpray(e:VisualEvent,mount:{x:number;y:number;z:number}|null){
   const from=mount??{x:e.x+Math.sin(e.facing)*.55,y:e.y,z:e.z+Math.cos(e.facing)*.55};
   const dx=e.end.x-from.x,dy=e.endY-from.y,dz=e.end.z-from.z,length=Math.hypot(dx,dz);
@@ -210,7 +214,7 @@ export class BattleEffects {
   for(const b of this.batches.values())b.count=0;this.stats.culledByClass=counters();this.stats.projectileCulled=0;
   this.stats.pending=0;
   for(const p of w.weaponFlights){
-   const family=p.source.unitType,asset=family==='devourer'?'fx.zsix.devourer.flight.0':family==='infestor'?'fx.zsix.infestor.flight.3':family==='zerg_locust'?'fx.zsix.locust.impact.0':null;
+   const family=p.evolutionAmmo??p.source.unitType,asset=family==='devourer'?'fx.zsix.devourer.flight.0':family==='infestor'?'fx.zsix.infestor.flight.3':family==='zerg_locust'?'fx.zsix.locust.impact.0':null;
    if(!asset||w.time<p.start||!visible(p.point))continue;
    const batch=this.batches.get(asset);
    if(!batch||batch.count>=CAPACITY)continue;

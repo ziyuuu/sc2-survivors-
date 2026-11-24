@@ -7,7 +7,7 @@ const colors=new Map<number,readonly [number,number,number]>();
 const linearColor=(hex:number)=>{let rgb=colors.get(hex);if(!rgb){const c=new THREE.Color(hex);rgb=[c.r,c.g,c.b];colors.set(hex,rgb);}return rgb;};
 export function eliteVisualProfile(unit:{eliteId?:EliteId;heroId?:string}){return unit.eliteId&&!unit.heroId?ELITE_VISUAL_PROFILES[unit.eliteId]:undefined;}
 /** The flagship shares original art with elite Carriers but keeps its own original normalization. */
-export function displayAssetModelKey(key:string){return key.replace(/^hero\.purifier_flagship(?=\.|$)/,'elite.carrier.1');}
+export function displayAssetModelKey(key:string){return key.replace(/^evolution_queen(?=\.|$)/,'hero.kerrigan').replace(/^evolution_xenomorph(?=\.|$)/,'hydralisk').replace(/^hero\.purifier_flagship(?=\.|$)/,'elite.carrier.1');}
 export function displayLoadModelKey(key:string,type:string){return type==='purifier_flagship'&&key==='elite.carrier.1'?'hero.purifier_flagship':key;}
 /** Bodies, weapon attachments, corpses and diagnostic inspection share this resolver. */
 export function displayModelKey(unit:{eliteId?:EliteId;heroId?:string;modelKey?:string;unitType:string;doomsdayArmor?:boolean;doomsday?:{heroArmor?:unknown}}){
@@ -35,6 +35,7 @@ export function displayActiveModelKey(unit:DisplayUnit){
 export function displayDeathModelKey(unit:DisplayUnit){return unit.unitType==='tank'&&!unit.heroId?displayModelKey(unit):displayActiveModelKey(unit);}
 /** Observe existing state only. Never call the gameplay accessors which initialize combat records. */
 export function unitMaterialIdentity(unit:Entity,time:number){
+ if(unit.unitType==='evolution_xenomorph')return {teamColor:linearColor(0x536c79),activity:0,metalShell:true};
  if(unit.zergSix?.temp?.kind==='converted')return {teamColor:linearColor(0xa5fb81),activity:.25,apparition:{tint:[.72,1.4,.8] as const,opacity:1}};
  if((unit.zergSix?.shellUntil??0)>time)return {teamColor:linearColor(0xefb574),activity:.8};
  if(unit.doomsday?.heroArmor&&unit.heroId){const colors:Record<string,number>={raynor:0x5282b4,tychus:0xd29b45,nova:0x72cde0,swann:0xc47740,tosh:0xa171c9};return {teamColor:linearColor(colors[unit.heroId]??0x5282b4),activity:0};}
@@ -66,5 +67,5 @@ export function unitMaterialIdentity(unit:Entity,time:number){
   case 'beam-lock':activity=p&&p.lastFire>=time-2&&p.target!==null?Math.min(1,Math.max(0,p.lastFire-p.lockAt)/5):0;break;
   case 'carrier-overdrive':activity=(p?.overdriveUntil??0)>time?1:0;break;
  }
- return {teamColor:linearColor(profile?.teamColor??(unit.race==='zerg'?0x8aa278:unit.race==='protoss'?0x74b5d1:0x5282b4)),activity};
+ return {teamColor:linearColor(profile?.teamColor??(unit.team==='player'&&unit.evolution?.bloodTint?0xab3333:unit.race==='zerg'?0x8aa278:unit.race==='protoss'?0x74b5d1:0x5282b4)),activity};
 }

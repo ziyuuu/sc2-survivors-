@@ -43,7 +43,7 @@ export function tickBroods(w:World){
   if(!p.birthPending&&p.regrowAt===null)p.regrowAt=w.tick+900;
   if(!p.birthPending&&w.tick<p.regrowAt!)continue;
   const anchor=alive[0],position=w.freePosition('zergling',anchor,.65,3);if(!position)continue;
-  if(w.starship.members.get(anchor.id)?.cannotRevive&&!p.birthPending)continue;const u=w.addUnit('zergling','terran',position.x,position.z,p.rank);inheritEquipmentMember(w,u,anchor);p.members=pairBodies(w,p).map(v=>v.id);joinPair(w,u,p.id);
+  if(w.starship.members.get(anchor.id)?.cannotRevive&&!p.birthPending)continue;const u=w.addUnit('zergling','terran',position.x,position.z,p.rank);inheritEquipmentMember(w,u,anchor);if(anchor.evolution){u.evolution=structuredClone(anchor.evolution);u.evolution.wound=0;u.evolution.reserve=0;}p.members=pairBodies(w,p).map(v=>v.id);joinPair(w,u,p.id);
   u.eliteId=anchor.eliteId;u.modelKey=anchor.modelKey;u.tacticalTier=anchor.tacticalTier;u.tacticalDirection=anchor.tacticalDirection;u.freeConscript=anchor.freeConscript;w.refreshStats(u,true);if(u.eliteId==='zergling.3'&&!p.birthPending)u.hp=u.maxHp*.6;if(!p.birthPending){observeAmount(w,u,'revivals',1);onSwarmFormalRevived(w,u);}p.regrowAt=null;p.birthPending=false;w.changed();
  }
 }

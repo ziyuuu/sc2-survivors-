@@ -1,3 +1,4 @@
+import {value as evoValue} from './evolution-state';
 import {swarmDirectFactor} from './zerg-swarm';
 import {ZERG_SIX_CAPS as CAP,ZERG_SIX_UNITS,ZERG_SIX_WEAPON_RESEARCH,isZergSixFamily} from '../../data/zerg-six';
 import {familyResearchLevel} from '../../data/expedition-buildings';
@@ -208,6 +209,9 @@ function breed(w:World,parent:Entity,type:ZergSixChild,center:Point,target?:numb
  Object.assign(u,{hp:d.maxHp*hpFactor,maxHp:d.maxHp*hpFactor,weaponDamage:(d.attackDamage+(locust?1:.5)*research)*weaponFactor,
   attackPeriod:d.attackPeriod/cadence,shotInterval:d.attackPeriod/cadence,armor:d.armor,temporary:true,
   rewardOwnerId:parent.id,rewardOwnerGeneration:parent.bornAt,rewardSourceKind:'ordinary'});
+ if(locust&&parent.team==='player'&&parent.evolution)u.weaponDamage+=parent.weaponDamage;
+ if(!locust&&parent.team==='player'){const s=w.expedition.evolution;
+  u.maxHp*=1+evoValue(s,'P03',1,1.5,2);u.hp=u.maxHp;u.moveSpeed*=1+evoValue(s,'P03',.2,.3,.4);u.weaponDamage*=1+evoValue(s,'P03',.25,.4,.6);}
  state(u).temp={kind:locust?'locust':'broodling',parent:parent.id,until:w.time+(locust?8:5),target};
  u.attackTarget=target??null;
  state(parent).lastSpawn=w.time;

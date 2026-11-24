@@ -1,3 +1,4 @@
+import {inheritEvolution} from '../combat/evolution-members';
 import {supplyPlan} from './supply-plan';
 import {ownsLine} from '../building/rules';
 import type {World} from '../world';
@@ -20,7 +21,7 @@ export function directPositions(w:World,f:FamilyId,count:number){const points:Po
 }
 export function supplyEligibility(w:World,f:FamilyId,count:number,mode:SupplyMode){
  const s=w.expedition,line=familyLine(f),alive=w.familySeatCount(f),pending=pendingBodies(w,f),capacity=w.availableCapacity(f);
- const reasons:string[]=[];
+ const reasons:string[]=[];if(s.evolution?.banned.includes(f))reasons.push('禁产');
  if(!FAMILIES_BY_RACE[s.race].includes(f as never))reasons.push('race');
  if(!s.building||!ownsLine(s.building,line))reasons.push('facility');
  if(isZergSixFamily(f)&&!w.isFamilyAvailable(f))reasons.push('unlock');
@@ -37,7 +38,7 @@ export function applySupply(w:World,f:FamilyId,count:number,mode:SupplyMode,paid
  if(needsReplacement&&(!old||old===f||!s.familySlots.includes(old)))return false;
  const plan=supplyPlan(w,f,count,mode),positions=mode==='direct'&&plan.added?directPositions(w,f,plan.added):[];if(mode==='direct'&&!positions)return false;
  if(needsReplacement)retireFamily(w,old!,f);
- if(mode==='direct'){if(!s.familySlots.includes(f))s.familySlots.push(f);let offset=0;for(let seat=0;seat<plan.amount;seat++){if(seat>=plan.added){w.reinforce(f,w.anchor);continue;}const rank=(s.credits[f]??[]).shift()?.rank??1,p=positions![offset++],u=w.addUnit(f,'terran',p.x,p.z,rank);if(f==='zergling'){const pair=joinPair(w,u),q=positions![offset++],other=w.addUnit(f,'terran',q.x,q.z,rank);joinPair(w,other,pair.id);}}return true;}
+ if(mode==='direct'){if(!s.familySlots.includes(f))s.familySlots.push(f);let offset=0;for(let seat=0;seat<plan.amount;seat++){if(seat>=plan.added){w.reinforce(f,w.anchor);continue;}const rank=(s.credits[f]??[]).shift()?.rank??1,p=positions![offset++],u=w.addUnit(f,'terran',p.x,p.z,rank);if(f==='zergling'){const pair=joinPair(w,u),q=positions![offset++],other=w.addUnit(f,'terran',q.x,q.z,rank);joinPair(w,other,pair.id);inheritEvolution(w,other);}inheritEvolution(w,u);}return true;}
  const id=w.nextJob++,width=f==='zergling'?2:1,n=plan.amount*width;
  const share=(total:number,i:number)=>Math.floor(total/n)+(i<total%n?1:0);
  s.ledger.push({id,family:f,line:familyLine(f),facilityIds:[],remaining:0,state:'awaiting',podId:null,passengers:Array.from({length:n},(_,i)=>({source:'shop-supply' as const,paid:{minerals:share(paid.minerals,i),gas:share(paid.gas,i)},status:'waiting' as const,entityId:null,purpose:Math.floor(i/width)<plan.added?'body' as const:'rankTraining' as const,...(width===2?{pairId:`paid:${id}:${Math.floor(i/2)}`,pairHalf:i%2 as 0|1}:{})}))});return true;

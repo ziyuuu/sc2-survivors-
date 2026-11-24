@@ -1,3 +1,5 @@
+import {validateEvolutionInjury} from '../combat/evolution-presentation';
+import {validateEvolutionBody} from '../combat/evolution-state';
 import {validContentPlan} from '../progression/run-content';
 import {validateDoomsdayCombat} from '../combat/doomsday-state';
 import {ARMED_CARD_BY_ID} from '../../data/terran-armed-support';
@@ -137,13 +139,13 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
   // Their corpses also remain in the intermission checkpoint until normal cleanup.
   const bodies=equipment?.runtime?.advancedBodies,members=equipment?.runtime?.members,body=bodies instanceof Map?bodies.get(id):undefined,member=members instanceof Map?members.get(id):undefined;
   const equipmentLeviathan=u.unitType==='hots_leviathan'&&u.owner==='terran'&&u.temporary===true&&u.heroId===undefined&&!u.attributes.includes('Heroic')&&Number.isFinite(u.temporaryUntil)&&body&&['plague','behemoth'].includes(body.kind)&&member?.origin===body.kind&&member.independent===true&&member.cannotGrow===true&&member.cannotRevive===true;
-  validateSixState(u);validateZergSixState(u);validateSwarmBody(u);
+  validateSixState(u);validateZergSixState(u);validateSwarmBody(u);validateEvolutionBody(u);validateEvolutionInjury(u.evolutionInjury);
   const sixBody=isZergSixBody(u.unitType),child=u.zergSix?.temp;
   const validSix=sixBody&&(isZergSixFamily(u.unitType)?u.owner==='terran'||u.owner==='zerg'&&!!u.enemySix
    :child?.kind===(u.unitType==='zerg_locust'?'locust':'broodling'));
   const combatBody=sixBody?validSix:isAirHeroType(u.unitType)?u.owner==='terran'&&(u.heroId===u.unitType||equipmentLeviathan)
    :isSupportCombatType(u.unitType)&&u.temporary?u.owner==='terran'&&u.temporaryKind==='armed'&&['B06','O02'].includes(u.armed?.cardId??'')
-   :ALL_FAMILIES.includes(u.unitType as FamilyId);
+   :u.unitType==='evolution_queen'||u.unitType==='evolution_xenomorph'?u.owner==='terran'&&!!data.expedition.evolution?.ranks[u.unitType==='evolution_queen'?'EVO-O01':'EVO-O03']:ALL_FAMILIES.includes(u.unitType as FamilyId);
   if(!Number.isSafeInteger(id)||u?.id!==id||!combatBody||u.race!==combatRace(u.unitType)||u.team!==(u.owner==='terran'?'player':'enemy')
    ||![u.x,u.z,u.hp,u.maxHp,u.weaponCooldown,u.nextShotAt,u.lastShotAt].every(n=>typeof n==='number'&&!Number.isNaN(n))||u.maxHp<=0)throw Error('续局单位无效');
  }

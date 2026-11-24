@@ -1,3 +1,4 @@
+import {EVOLUTION_BY_ID,isEvoId} from '../../data/zerg-evolution';
 import {ZERG_SWARM_BY_ID,isZswId} from '../../data/zerg-swarm';
 import {swarmCardCopy} from '../../data/zerg-swarm-copy';
 import {BIO_BY_ID,isBioId} from '../../data/terran-bio';
@@ -20,6 +21,10 @@ export function doomsdayWorldDetail(w:World,c:DoomsdayCard){
 }
 
 export function armedNodeViews(w:World):CardView[]{const m=pendingBuildChoice(w);if(!m)return [];return m.offers.map(id=>{
+ if(isEvoId(id)){
+  const c=EVOLUTION_BY_ID[id],rank=(w.expedition.evolution?.ranks[id]??0)+1,copy=c;
+  return {id:m.id+':'+id,evolutionId:id,race:'zerg',rarity:c.quality,name:c.name,kicker:'基因进化',flavour:'',stat:copy.brief,detail:copy.detail,rank:c.purchase==='node'?rank:undefined,art:'support',icon:'tech.attack',minerals:0,gas:0,free:true,locked:id==='EVO-O02'&&!w.heroes.size,action:'armed-node',attrs:`data-milestone="${esc(m.id)}" data-node="${id}" data-revision="${w.expedition.shopRevision}"`,detailAction:'ui-info',detailAttrs:`data-title="${esc(c.name)}" data-copy="${esc(copy.detail)}"`};
+ }
  if(isZswId(id)){
   const c=ZERG_SWARM_BY_ID[id],rank=(w.expedition.zergSwarm?.ranks[id]??0)+1,copy=swarmCardCopy(c.short);
   return {id:m.id+':'+id,zergSwarmId:id,race:'zerg',rarity:c.quality,name:c.name,kicker:'虫群增殖',flavour:'',stat:copy.brief,detail:copy.detail,rank:c.purchase==='node'?rank:undefined,art:'support',icon:'tech.attack',minerals:0,gas:0,free:true,action:'armed-node',attrs:`data-milestone="${esc(m.id)}" data-node="${id}" data-revision="${w.expedition.shopRevision}"`,detailAction:'ui-info',detailAttrs:`data-title="${esc(c.name)}" data-copy="${esc(copy.detail)}"`};

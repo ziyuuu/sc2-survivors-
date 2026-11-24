@@ -25,6 +25,8 @@ export const UNIT_SPECTACLE:Record<FamilyId,UnitSpectacle>={
  queen:{core:'shard',color:0xbc8a5f,edge:0xe6c19b,size:.16,contact:'spine',death:'bio',debris:7},
  ravager:{core:'spore',color:0xb08d32,edge:0xedce71,size:.23,contact:'acid',death:'bio',debris:8},
  hydralisk:{core:'shard',color:0xbfc68d,edge:0xf3edba,size:.15,contact:'spine',death:'bio',debris:6},
+ evolution_xenomorph:{core:'shard',color:0xbfc68d,edge:0xf3edba,size:.15,contact:'spine',death:'bio',debris:6},
+ evolution_queen:{core:'blade',color:0xa9a770,edge:0xd4d39e,size:.12,contact:'claw',death:'bio',debris:4},
  lurker:{core:'shard',color:0x9c805c,edge:0xdacc91,size:.24,contact:'spine',death:'bio',debris:8},
  ultralisk:{core:'blade',color:0xa09b70,edge:0xd8d4a1,size:.34,contact:'claw',death:'bio',debris:12},
  mutalisk:{core:'blade',color:0xb6c365,edge:0xdce38b,size:.22,contact:'acid',death:'bio',debris:7},

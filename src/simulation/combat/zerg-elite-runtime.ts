@@ -1,3 +1,4 @@
+import {restoreLife} from './evolution-combat';
 import {PLAYER_BANELING} from '../../data/player-unit-adaptations';
 import {missionSupportAllowed} from '../missions/combat';
 import {missionDamage} from '../missions/combat';
@@ -64,7 +65,7 @@ export function zergEliteMainFactor(u:Entity,b:Body){if(!revisedZergElite(u))ret
  if(id==='corruptor.1')f*=1+3*Math.min(1,Math.max(0,(s?.lastFire??0)-(s?.lockAt??0))/4);
  return f;
 }
-function heal(w:World,b:Entity,n:number){const gain=Math.min(Math.max(0,b.maxHp-b.hp),Math.max(0,n)*teamHealingFactor(w,b,false));b.hp+=gain;w.stats.healed+=gain;observeRecovery(w,b,b,gain);return gain;}
+function heal(w:World,b:Entity,n:number){return restoreLife(w,b,Math.max(0,n)*teamHealingFactor(w,b,false),b);}
 function area(w:World,u:Entity,p:Point,kind:ZergEliteArea['kind'],radius:number,damage:number,seconds:number){w.zergElites.areas.push({id:w.nextId++,source:cloneCombatSource(w,u),point:{x:p.x,z:p.z},kind,radius,damage,nativeFactor:equipmentNativeFactor(w,u),next:w.time+1,until:w.time+seconds});}
 function poison(w:World,u:Entity,b:Body,kind:ZergElitePoison['kind'],seconds:number,layers=1,spread=true){if(b.hp<=0)return;let p=w.zergElites.poisons.find(p=>p.source.id===u.id&&p.target===b.id&&p.kind===kind&&p.until>w.time);
  if(p){p.layers=Math.min(kind==='hydra'?4:1,p.layers+layers);p.until=w.time+seconds;p.source=cloneCombatSource(w,u);p.spread=p.spread||spread;}
@@ -109,7 +110,7 @@ export function fireZergElite(w:World,u:Entity,target:Body,bonuses:Bonus[],shiel
   const structure=SOURCE_WEAPON_PATTERNS.baneling,upgrade=expeditionWeaponUpgrade(w,u,'VolatileBurstU2');
   for(const b of zergEliteEnemies(w,u,u,r,'ground')){const building=b.attributes.includes('Structure'),damage=building?(structure.structureDamage+upgrade.damage)*expeditionWeaponScale(w,u)*f+extra:packet.weaponDamage*f+extra;
    equipmentAreaHit(w,packet,b,damage,building?[]:bonus.map(a=>({...a,amount:a.amount*f})),1,0,b.id===target.id,1,{enemyFactor:w.enemyDamageFactor(u),apm:false,ordinary:false,armorPen:building?1-structure.structureArmorReduction:0});}
-  equipmentCluster(w,packet,u,nativeRadius,packet.weaponDamage*f+extra,bonus.map(a=>({...a,amount:a.amount*f})),1,1,'ground');if(id==='baneling.2')area(w,u,u,'acid',4,420*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u)),5);
+  equipmentCluster(w,packet,u,nativeRadius,packet.weaponDamage*f+extra,bonus.map(a=>({...a,amount:a.amount*f})),1,1,'ground');if(id==='baneling.2')area(w,u,u,'acid',4,420*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u))*(u.evolution?.fAttack??1),5);
   if(id==='baneling.3')heal(w,u,u.maxHp*.35);
   u.recoveryUntil=w.time+PLAYER_BANELING.recoverySeconds;u.velocity={x:0,z:0};u.action='idle';u.windup=0;u.pendingTarget=null;u.attackTarget=null;w.effect('explosion',u,u,r,.55);w.visual('baneling-recover',u);return true;
  }
@@ -152,12 +153,12 @@ export function zergEliteModeCompleted(w:World,u:Entity,previous:string){if(!rev
 export function zergEliteQueenAbility(w:World,u:Entity){if(!revisedZergElite(u)||u.unitType!=='queen')return false;if(u.eliteId!=='queen.2')return false;const s=zergEliteCombat(u),cost=SOURCE_ABILITIES.transfusion.energy*(1-(talentModifiers(w,u,'transfusion').abilityEnergyReductionPct??0));
  if(w.time<s.ready||u.energy<cost||u.nativeModeUntil||(u.stoppedUntil??0)>w.time)return true;
  const targets=w.allies().filter(p=>eligible(p)&&missionSupportAllowed(u,p)&&p.attributes.includes('Biological')&&p.hp<p.maxHp&&dist(u,p)<=8+p.unitRadius&&w.hasAttackLine(u,p)).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id-b.id).slice(0,5);if(!targets.length)return true;
- u.energy-=cost;s.ready=w.time+12;u.abilityReady=s.ready;u.lastSkillAt=w.time;w.zergElites.heals.push({id:w.nextId++,source:cloneCombatSource(w,u),targets:targets.map(p=>p.id),nativeFactor:equipmentNativeFactor(w,u),amount:240*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u))*(1+(talentModifiers(w,u,'transfusion').healingPct??0)),next:w.time+.25,until:w.time+4});w.visual('skill-heal',u,targets[0]);return true;
+ u.energy-=cost;s.ready=w.time+12;u.abilityReady=s.ready;u.lastSkillAt=w.time;w.zergElites.heals.push({id:w.nextId++,source:cloneCombatSource(w,u),targets:targets.map(p=>p.id),nativeFactor:equipmentNativeFactor(w,u),amount:240*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u))*(.5*((u.evolution?.fAttack??1)+(u.evolution?.fHealth??1)))*(1+(talentModifiers(w,u,'transfusion').healingPct??0)),next:w.time+.25,until:w.time+4});w.visual('skill-heal',u,targets[0]);return true;
 }
 export function zergEliteBile(w:World,u:Entity,dt:number){if(!revisedZergElite(u)||u.unitType!=='ravager')return false;u.bileCooldown=Math.max(0,u.bileCooldown-dt);if(!w.expedition.tech.bile||u.bileCooldown>0)return true;
  const targets=zergEliteEnemies(w,u,u,BILE.range,'both').sort((a,b)=>dist(u,a)-dist(u,b)||a.id-b.id),target=targets[0];if(!target){u.bileCooldown=.12;return true;}
  const id=u.eliteId,t=talentModifiers(w,u,'bile'),n=id==='ravager.1'?3:1;u.bileCooldown=(id==='ravager.1'?9:12)*(1-(t.abilityCooldownReductionPct??0));u.lastSkillAt=w.time;
- for(let i=0;i<n;i++)w.zergElites.biles.push({id:w.nextId++,source:cloneCombatSource(w,u),point:{x:target.x,z:target.z},launchAt:w.time+i*.3,impactAt:w.time+i*.3+BILE.delay,nativeFactor:equipmentNativeFactor(w,u),damage:1200*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u))*(id==='ravager.2'?4:1)*(1+(t.abilityDamagePct??0)),radius:BILE.radius*(id==='ravager.2'?1.5:1),launched:false});return true;
+ for(let i=0;i<n;i++)w.zergElites.biles.push({id:w.nextId++,source:cloneCombatSource(w,u),point:{x:target.x,z:target.z},launchAt:w.time+i*.3,impactAt:w.time+i*.3+BILE.delay,nativeFactor:equipmentNativeFactor(w,u),damage:1200*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u))*(u.evolution?.fAttack??1)*(id==='ravager.2'?4:1)*(1+(t.abilityDamagePct??0)),radius:BILE.radius*(id==='ravager.2'?1.5:1),launched:false});return true;
 }
 /** Burrow and physical charge are bounded state machines. World orders remain intact. */
 export function tickZergElite(w:World,u:Entity,dt:number){if(!revisedZergElite(u))return false;const s=zergEliteCombat(u),id=u.eliteId!;
@@ -176,14 +177,14 @@ export function tickZergElite(w:World,u:Entity,dt:number){if(!revisedZergElite(u
   if(!s.dash&&w.time>=s.ready&&!(u.stoppedUntil!>w.time)){const target=zergEliteEnemies(w,u,u,6+u.unitRadius,'ground').filter(b=>!b.attributes.includes('Structure')&&w.hasAttackLine(u,b)).sort((a,b)=>dist(u,a)-dist(u,b)||a.id-b.id)[0];if(target){const length=Math.min(6,Math.max(0,dist(u,target)-u.unitRadius-target.unitRadius)),d=dist(u,target)||1;s.ready=w.time+12;s.dash={from:{x:u.x,z:u.z},to:{x:u.x+(target.x-u.x)*length/d,z:u.z+(target.z-u.z)*length/d},target:target.id,travel:0,distance:length};u.windup=0;u.pendingTarget=null;}}
   if(s.dash){const dash=s.dash,before={x:u.x,z:u.z},remaining=dist(u,dash.to),travel=Math.min(remaining,Math.max(8,u.moveSpeed*2.5)*dt),d=remaining||1;const next={x:u.x+(dash.to.x-u.x)*travel/d,z:u.z+(dash.to.z-u.z)*travel/d};const blocked=!clearLine(u,next,u.unitRadius,w.obstacles,w.terrain)||[...w.entities.values()].some(b=>b.id!==u.id&&b.hp>0&&!b.flying&&dist(b,next)<u.unitRadius+b.unitRadius-.03);
    if(!blocked)translate(u,{x:next.x-u.x,z:next.z-u.z},u.unitRadius,false,w.obstacles,w.mapHalf,w.terrain);dash.travel+=dist(before,u);u.prev=before;u.velocity={x:(u.x-before.x)/dt,z:(u.z-before.z)/dt};u.action='move';u.attackFacing=u.facing=Math.atan2(dash.to.x-u.x,dash.to.z-u.z);
-   if(blocked||remaining<=travel+1e-8||dist(before,u)<travel*.5){s.dash=null;s.boostUntil=w.time+6;for(const b of zergEliteEnemies(w,u,u,4,'ground'))w.hit(b,2200*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u)),[],1,u.owner,0,0,u.id);w.visual('strategic-impact',u);w.refreshStats(u);}return true;
+   if(blocked||remaining<=travel+1e-8||dist(before,u)<travel*.5){s.dash=null;s.boostUntil=w.time+6;for(const b of zergEliteEnemies(w,u,u,4,'ground'))w.hit(b,2200*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u))*(u.evolution?.fAttack??1),[],1,u.owner,0,0,u.id);w.visual('strategic-impact',u);w.refreshStats(u);}return true;
   }
  }return false;
 }
 /** Death propagation consumes a saved source capsule once. Derived capsules cannot propagate again. */
 export function zergEliteDeath(w:World,b:Entity){const capsules=w.zergElites.poisons.filter(p=>p.target===b.id&&p.until>w.time);w.zergElites.poisons=w.zergElites.poisons.filter(p=>p.target!==b.id);
  for(const p of capsules){if(!p.spread||boss(b))continue;const u=p.source,remaining=Math.max(0,p.until-w.time);if(remaining<=0)continue;
-  if(p.kind==='air'){for(const t of zergEliteEnemies(w,u,b,4.5,'air'))w.hit(t,1800*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u)),[],1,u.owner,0,0,u.id);w.visual('strategic-impact',u,b);}
+  if(p.kind==='air'){for(const t of zergEliteEnemies(w,u,b,4.5,'air'))w.hit(t,1800*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u))*(u.evolution?.fAttack??1),[],1,u.owner,0,0,u.id);w.visual('strategic-impact',u,b);}
   const targets=zergEliteEnemies(w,u,b,p.kind==='air'?4.5:4,p.kind==='air'?'air':b.flying?'air':'ground').filter(t=>!boss(t)).sort((a,b)=>dist(a,p.source)-dist(b,p.source)||a.id-b.id).slice(0,p.kind==='air'?3:4);
   for(const t of targets){poison(w,u,t,p.kind,remaining,1,false);w.visual('support-flight',{...u,x:b.x,z:b.z,flying:b.flying},t,p.id);}
  }
@@ -203,7 +204,7 @@ export function tickZergEliteState(w:World,dt=1/60){const s=w.zergElites;
  }}s.lines=s.lines.filter(l=>l.progress<l.length);
  for(const p of [...s.poisons]){const b=w.body(p.target);if(!b||b.hp<=0)continue;while(p.next<=w.time+1e-8&&p.next<=p.until+1e-8&&b.hp>0){missionDamage(w,p.source,b,(p.kind==='hydra'?120:260)*(eliteFixedGrowth(p.source.rank)*equipmentNativeFactor(w,p.source))*p.layers,[],1,p.source.owner,0,1,p.source.id);w.visual('skill-dot',p.source,b,p.id);p.next+=1;}}
  s.poisons=s.poisons.filter(p=>p.until>w.time+1e-8&&(w.body(p.target)?.hp??0)>0);
- for(const h of s.heals){const live=w.entities.get(h.source.id);if(!live||live.hp<=0){h.until=-1;continue;}while(h.next<=w.time+1e-8&&h.next<=h.until+1e-8){for(const id of h.targets){const b=w.entities.get(id);if(b&&eligible(b)&&missionSupportAllowed(live,b)&&b.attributes.includes('Biological')&&dist(live,b)<=8+b.unitRadius&&w.hasAttackLine(live,b)){const gain=Math.min(b.maxHp-b.hp,h.amount*.25*teamHealingFactor(w,b)*equipmentHealingOutput(w,live,false));b.hp+=gain;w.stats.healed+=gain;observeRecovery(w,live,b,gain);recordTeamTransfusion(w,live,b,gain);if(gain>0)w.visual('skill-heal',live,b,h.id);}}h.next+=.25;}}s.heals=s.heals.filter(h=>h.until>w.time+1e-8);
+ for(const h of s.heals){const live=w.entities.get(h.source.id);if(!live||live.hp<=0){h.until=-1;continue;}while(h.next<=w.time+1e-8&&h.next<=h.until+1e-8){for(const id of h.targets){const b=w.entities.get(id);if(b&&eligible(b)&&missionSupportAllowed(live,b)&&b.attributes.includes('Biological')&&dist(live,b)<=8+b.unitRadius&&w.hasAttackLine(live,b)){const gain=restoreLife(w,b,h.amount*.25*teamHealingFactor(w,b)*equipmentHealingOutput(w,live,false),live);recordTeamTransfusion(w,live,b,gain);if(gain>0)w.visual('skill-heal',live,b,h.id);}}h.next+=.25;}}s.heals=s.heals.filter(h=>h.until>w.time+1e-8);
 }
 /** Explicit retirement/expiry is not a combat death and cannot propagate a capsule. */
 export function pruneZergEliteState(w:World){w.zergElites.poisons=w.zergElites.poisons.filter(p=>(w.body(p.target)?.hp??0)>0);w.zergElites.debuffs=w.zergElites.debuffs.filter(d=>(w.body(d.target)?.hp??0)>0);}

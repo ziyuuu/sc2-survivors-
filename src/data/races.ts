@@ -17,9 +17,12 @@ export const FAMILIES_BY_RACE = {
  zerg:['zergling','baneling','roach','ravager','hydralisk','queen','lurker','mutalisk','corruptor','ultralisk',...ZERG_SIX],
  protoss:['zealot','adept','stalker','sentry','immortal','colossus','high_templar','phoenix','void_ray','carrier'],
 } as const;
-export type FamilyId = typeof FAMILIES_BY_RACE[Race][number];
+export const EVOLVED_FAMILIES=['evolution_queen','evolution_xenomorph'] as const;
+export type EvolvedFamily=typeof EVOLVED_FAMILIES[number];
+export const isEvolvedFamily=(type:string):type is EvolvedFamily=>type==='evolution_queen'||type==='evolution_xenomorph';
+export type FamilyId = typeof FAMILIES_BY_RACE[Race][number]|EvolvedFamily;
 export const ALL_FAMILIES = Object.values(FAMILIES_BY_RACE).flat() as FamilyId[];
-export function familyRace(id:FamilyId):Race {return RACES.find(r=>(FAMILIES_BY_RACE[r] as readonly string[]).includes(id))!;}
+export function familyRace(id:FamilyId):Race {if(isEvolvedFamily(id))return "zerg";return RACES.find(r=>(FAMILIES_BY_RACE[r] as readonly string[]).includes(id))!;}
 /** Hero-only combat bodies do not enter ordinary family slots or production. */
 export const AIR_HERO_TYPES={yamato_battlecruiser:'terran',hots_leviathan:'zerg',purifier_flagship:'protoss'} as const;
 export type AirHeroType=keyof typeof AIR_HERO_TYPES;

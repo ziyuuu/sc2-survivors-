@@ -1,3 +1,7 @@
+import {consumeFeed} from './progression/evolution-acquisition';
+import {value as evoValue} from './combat/evolution-state';
+import {maturity} from './combat/evolution-state';
+import {inheritEvolution} from './combat/evolution-members';
 import {reconcileDoomsdayRefits,completeDoomsdayRefit,bindDoomsdayBodyOrder} from './combat/doomsday-refits';
 import {isExperience} from './zerg-encounters';
 import {rememberZergSixSeat} from './combat/zerg-six';
@@ -27,11 +31,11 @@ import {deliveryJobs,deliveryJob,deliveryChanged,productionGroupJob,facilityTrai
 
 export function availableFamily(w:World,f:FamilyId):f is UnitType {
  const s=w.expedition,productionStage=w.phase==='reward'?w.stage+1:w.stage,b=s?.building;if(b)b.tech=s.tech;
- return !!b&&f in SC2_UNITS&&familyRace(f)===s.race&&FAMILY_REQUIREMENTS[f].every(id=>(s.tech[id]??0)>0)&&productionGroups(s).some(g=>canProduce(b,g,f,productionStage));
+ return !s?.evolution?.banned.includes(f)&&!!b&&f in SC2_UNITS&&familyRace(f)===s.race&&FAMILY_REQUIREMENTS[f].every(id=>(s.tech[id]??0)>0)&&productionGroups(s).some(g=>canProduce(b,g,f,productionStage));
 }
 export function setOutputs(w:World,line:ProductionLineId,outputs:FamilyId[]){
  const s=w.expedition,b=worldBuildingContext(w),group=productionGroups(s).find(g=>g.kind!=='hatchery'&&g.kind!=='crystal'&&g.line===line);
- if(!b||!group||!['menu','reward'].includes(w.phase)||!setGroupOutputs(b,group.id,outputs).ok)return false;
+ if(outputs.some(f=>s.evolution?.banned.includes(f))||!b||!group||!['menu','reward'].includes(w.phase)||!setGroupOutputs(b,group.id,outputs).ok)return false;
  for(const f of outputs){group.enabledFamilies??={};group.enabledFamilies[f]??=true;}
  syncBuildingWindow(s,b);w.changed();return true;
 }
@@ -62,6 +66,7 @@ function reconcileTacticalPlans(w:World){const s=w.expedition;
  for(const [f,plan] of Object.entries(s.tacticalPlans) as [FamilyId,TacticalPlan][])if(!validTacticalTarget(w,f,plan))cancelTacticalPlan(w,f,w.revision);
 }
 export function productionQuote(w:World,f:UnitType,purpose:DeliveryPassenger['purpose']='body'){
+ if(f==='evolution_queen'||f==='evolution_xenomorph'){const stage=w.expedition.evolution?maturity(w.expedition.evolution):1;return {seconds:(f==='evolution_queen'?100:70)-10*stage,baseSeconds:(f==='evolution_queen'?100:70)-10*stage,minerals:0,gas:0};}
  const recipe=productionRecipe(f),s=w.expedition;
  if(!recipe)throw Error('Unverified production recipe');
  const free=freeDevelopmentAndProduction(s.race,!!guided(w));
@@ -80,6 +85,14 @@ export function updateExpeditionProduction(w:World,dt:number,automatic=true){con
  for(const delivery of [...s.pendingFreeDeliveries])if(w.time>=delivery.retryAt){if(w.trySpawnPod(delivery.family,undefined,delivery.jobId,1,true))s.pendingFreeDeliveries=s.pendingFreeDeliveries.filter(d=>d!==delivery);else delivery.retryAt=w.time+1;}
  for(const j of deliveryJobs(w)){if(j.state==='risk'){const p=w.pods.find(p=>p.id===j.podId);if(p){p.passengers.forEach((passenger,i)=>{if(j.passengers[i].status==='waiting'&&passenger.status!=='waiting'){j.passengers[i].status=passenger.status;j.passengers[i].entityId=passenger.entityId;}});if(!j.passengers.some(p=>p.status==='waiting'))j.state='settled';}}
   if(j.state==='training'){j.remaining=Math.max(0,j.remaining-dt);if(j.remaining<=1e-8)j.state='awaiting';}
+  if(j.passengers[0]?.purpose==='evolution-feed'){
+   if(j.state==='awaiting'&&w.familySeatCount(j.family)<w.familyMemberCap(j.family)){
+    for(const p of j.passengers)p.purpose='body';
+   }else{
+   if(j.state==='awaiting'&&s.evolution&&(s.evolution.feedTime[j.family]??0)>=evoValue(s.evolution,'N02',45,36,30)&&consumeFeed(w,j.family,j.id)){for(const p of j.passengers)p.status='released';j.state='settled';}
+   deliveryChanged(w,j);continue;
+   }
+  }
   if(j.state==='awaiting'&&!j.refit&&swarmFastDelivery(w,j)){deliveryChanged(w,j);continue;}
   if(j.refit){if(j.state==='awaiting')completeDoomsdayRefit(w,j);deliveryChanged(w,j);continue;}
   if(j.state==='awaiting'&&w.time>=(j.landingRetryAt??0)){const p=w.trySpawnPod(j.family as UnitType,undefined,j.id,j.passengers.length);if(p){j.podId=p.id;j.state='risk';w.stats.produced+=j.passengers.length;}else j.landingRetryAt=w.time+1;}
@@ -92,14 +105,14 @@ export function updateExpeditionProduction(w:World,dt:number,automatic=true){con
   const facilities=s.facilities.filter(f=>p.ids.includes(f.id)&&!facilityTraining(w,f.id));if(!facilities.length)continue;
   for(let i=0;i<p.outputs.length;i++){const at=(p.cursor+i)%p.outputs.length,f=p.outputs[at],line=familyLine(f);if(p.enabledFamilies?.[f]===false||!canProduce(b,p,f,w.stage)||!availableFamily(w,f))continue;
    const eligible=facilities;if(!eligible.length)continue;
-   const waiting=waitingReservations(w,f),normalCapacity=s.familySlots.includes(f)?w.availableCapacity(f):w.familyMemberCap(f)-waiting,plan=s.tacticalPlans[f],ticket=normalCapacity<=0&&!!plan?.enabled&&validTacticalTarget(w,f,plan),capacity=ticket?5-plan!.bank-tacticalReservations(w,f):normalCapacity;
+   const waiting=waitingReservations(w,f),normalCapacity=f==='evolution_queen'||f==='evolution_xenomorph'?w.familyMemberCap(f)-w.familySeatCount(f)-waiting:s.familySlots.includes(f)?w.availableCapacity(f):w.familyMemberCap(f)-waiting,plan=s.tacticalPlans[f],ticket=normalCapacity<=0&&!!plan?.enabled&&validTacticalTarget(w,f,plan),feed=normalCapacity<=0&&!ticket&&!!s.evolution?.ranks['EVO-N02']&&!s.evolution.feedOff[f]&&f!=='evolution_queen'&&w.familySeatCount(f)===3&&!w.pendingElites.some(id=>id.startsWith(f+'.'))&&!s.ledger.some(j=>j.family===f&&j.state!=='settled'),capacity=feed?1:ticket?5-plan!.bank-tacticalReservations(w,f):normalCapacity;
    const width=f==='zergling'?2:1,quote=productionQuote(w,f),bodySeats=availableNewBodies(w,f),seats:{purpose:DeliveryPassenger['purpose'];quote:ReturnType<typeof productionQuote>}[]=[];let minerals=0,gas=0;
-   for(let seat=0;seat<Math.min(guidedProductionQuota(w,p.id),capacity,eligible.length);seat++){const purpose:DeliveryPassenger['purpose']=ticket?'tacticalProgress':seat<bodySeats?'body':'rankTraining',price=productionQuote(w,f,purpose);if(minerals+price.minerals*width>w.wallet.minerals+1e-8||gas+price.gas*width>w.wallet.gas+1e-8)break;seats.push({purpose,quote:price});minerals+=price.minerals*width;gas+=price.gas*width;}const count=seats.length;if(!count)continue;
+   for(let seat=0;seat<Math.min(guidedProductionQuota(w,p.id),capacity,eligible.length,(f==='evolution_queen'||f==='evolution_xenomorph')?1:Infinity);seat++){const purpose:DeliveryPassenger['purpose']=feed?'evolution-feed':ticket?'tacticalProgress':seat<bodySeats?'body':'rankTraining',price=productionQuote(w,f,purpose);if(minerals+price.minerals*width>w.wallet.minerals+1e-8||gas+price.gas*width>w.wallet.gas+1e-8)break;seats.push({purpose,quote:price});minerals+=price.minerals*width;gas+=price.gas*width;}const count=seats.length;if(!count)continue;
    const participants=eligible.slice(0,count),id=w.nextJob++;w.wallet.minerals-=minerals;w.wallet.gas-=gas;w.economyTotals.production.minerals+=minerals;w.economyTotals.production.gas+=gas;
    const passengers:DeliveryPassenger[]=[];
    for(let seat=0;seat<count;seat++)for(let half=0;half<(ticket?1:width);half++)passengers.push({paid:{minerals:seats[seat].quote.minerals*(ticket?width:1),gas:seats[seat].quote.gas*(ticket?width:1)},status:'waiting',entityId:null,purpose:seats[seat].purpose,...(!ticket&&width===2?{pairId:`paid:${id}:${seat}`,pairHalf:half as 0|1}:{}),...(ticket?{targetEntityId:plan!.targetEntityId,targetGeneration:plan!.targetGeneration,tacticalTierAtOrder:w.entities.get(plan!.targetEntityId)?.tacticalTier??0,direction:plan!.direction}:{})});
    const seconds=guidedTrainingSeconds(w,armedOrderSeconds(w,quote.seconds,quote.baseSeconds));
-   const workFactors=seats.map((seat,i)=>doomsdayOrderFactor(w,f,seat.purpose,i)),factors=[...new Set(workFactors)];
+   const workFactors=seats.map((seat,i)=>seat.purpose==='evolution-feed'?1:doomsdayOrderFactor(w,f,seat.purpose,i)),factors=[...new Set(workFactors)];
    for(const [groupIndex,factor] of factors.entries()){
     const indexes=seats.flatMap((seat,i)=>workFactors[i]===factor?[i]:[]),jobId=groupIndex?w.nextJob++:id;
     s.ledger.push({id:jobId,producerId:p.id,family:f,line,facilityIds:indexes.map(i=>participants[i].id),remaining:seconds*factor,state:'training',podId:null,passengers:passengers.filter((_,i)=>indexes.includes(Math.floor(i/(ticket?1:width))))});
@@ -175,7 +188,7 @@ export function releasePaidPassenger(w:World,p:PassengerReceipt,index:number,pos
  if(!body&&!w.cultivationUnits(p.unitType).length)return null;
  if(cargo?.source&&cargo.source!=='shop-supply'&&!body)return null;
  let u:Entity;
- if(body){const pair=companion?s.zerglingPairs.find(pair=>pair.id===cargo!.pairId):undefined;const credit=pair?undefined:(s.credits[p.unitType]??[]).shift()?.rank;const normal=!!cargo&&!cargo.source;const rank=pair?.rank??Math.max(credit??1,normal?equipmentRecruitRank(w,p.unitType):1,normal&&swarmRank(s.zergSwarm,'N01')?swarmHighest(w):1);
+ if(body){const pair=companion?s.zerglingPairs.find(pair=>pair.id===cargo!.pairId):undefined;const credit=pair?undefined:(s.credits[p.unitType]??[]).shift()?.rank;const normal=!!cargo&&!cargo.source;const rank=(p.unitType==='evolution_queen'||p.unitType==='evolution_xenomorph')?1:pair?.rank??Math.max(credit??1,normal?equipmentRecruitRank(w,p.unitType):1,normal&&swarmRank(s.zergSwarm,'N01')?swarmHighest(w):1);
   u=p.unitType==='zergling'&&!cargo?w.addFamilyMember(p.unitType,position,rank):w.addUnit(p.unitType,'terran',position.x,position.z,rank);
   if(p.unitType==='zergling'&&cargo){const group=joinPair(w,u,cargo.pairId);const partner=group.members.map(id=>w.entities.get(id)).find(e=>e&&e.id!==u.id);if(partner){u.modelKey=partner.modelKey;u.tacticalTier=partner.tacticalTier;u.tacticalDirection=partner.tacticalDirection;}w.refreshStats(u,true);}
  }else {u=w.reinforce(p.unitType,position);if(cargo?.pairId&&j)for(const [otherIndex,other] of j.passengers.entries())if(other!==cargo&&other.pairId===cargo.pairId&&other.status==='waiting'){other.status='released';other.entityId=u.id;p.passengers[otherIndex].status='released';p.passengers[otherIndex].entityId=u.id;}}
@@ -191,7 +204,7 @@ export function releasePaidPassenger(w:World,p:PassengerReceipt,index:number,pos
   else if(w.availableCapacity(p.unitType)>=Math.max(0,5-u.rank)){u.rank=Math.max(5,u.rank);w.refreshStats(u,true);}
  }
  if(!companion&&!u.eliteId&&w.talent('skilled_troop')&&u.rank<w.soldierCap(p.unitType)&&w.availableCapacity(p.unitType)>0&&w.random()<[0,.05,.1,.15][w.talent('skilled_troop')]){u.rank++;w.refreshStats(u);}
- equipmentPaidDelivery(w,u,paid,body&&!!cargo&&!cargo.source,companion);if(body&&!companion)equipmentRescuedMember(w,u);
+ equipmentPaidDelivery(w,u,paid,body&&!!cargo&&!cargo.source,companion);if(body&&!companion){equipmentRescuedMember(w,u);inheritEvolution(w,u);}
  const hunter=p.unitType==='reaper'?w.eliteOwned('reaper.3'):undefined;if(hunter&&hunter.id!==u.id)absorbReaper(w,hunter,u,j?.id??null,index,j?.passengers[index].paid??{minerals:0,gas:0});
  if(body&&!companion&&j&&cargo&&!cargo.source&&!j.swarmBorn){j.swarmBorn=true;swarmFormalBorn(w,u);}
  if(legacyBio){s.bio!.jungleLegacyBodies=s.bio!.jungleLegacyBodies!.filter(key=>key!==`${j?.id}:${index}`);reconcileBio(w);}
@@ -204,12 +217,14 @@ export function commitReplacement(w:World,id:string,old:FamilyId,revision:number
 }
 export function rejectReceipt(w:World,id:string,revision:number){const s=w.expedition,r=s?.pendingReceipt;if(!s||!r||w.phase!=='battle'||id!==r.id||revision!==w.revision||s.completedReceipts.includes(id))return false;const p=w.pods.find(p=>p.id===r.podId),j=deliveryJob(w,p?.jobId);if(!p||!j||p.status!=='opening'||p.passengers[r.passengerIndex]?.status!=='waiting')return false;for(const c of p.passengers)if(c.status==='waiting')c.status='lost';for(const c of j.passengers)if(c.status==='waiting')c.status='lost';j.state='settled';deliveryChanged(w,j);p.status='destroyed';p.resolvedAt=w.time;const b=s.building;if(b){const groups=b.groups.filter(g=>j.producerId===g.id||j.facilityIds.some(id=>g.ids.includes(id)));for(const g of groups){g.enabledFamilies??={};g.enabledFamilies[r.family]=false;if(!g.outputs.some(f=>g.enabledFamilies?.[f]!==false))g.enabled=false;}syncBuildingViews(s,b);}s.completedReceipts.push(id);s.pendingReceipt=null;w.changed();return true;}
 
-export function retireFamily(w:World,old:FamilyId,incoming:FamilyId){const s=w.expedition,preview=familyRetirementPreview(w,old);
+export function retireFamily(w:World,old:FamilyId,incoming?:FamilyId,digested=false){const s=w.expedition,preview=familyRetirementPreview(w,old);
  retireEquipmentFamily(w,old);
+ if(digested&&s.zergSwarm)for(const [key,revival] of Object.entries(s.zergSwarm.revivals))if(revival.body.unitType===old)delete s.zergSwarm.revivals[Number(key)];
+ if(digested){s.pendingFreeDeliveries=s.pendingFreeDeliveries.filter(d=>d.family!==old);if(s.pendingReceipt?.family===old){s.completedReceipts.push(s.pendingReceipt.id);s.pendingReceipt=null;}}
  for(const r of w.zergHeroes.revivals)r.seats=r.seats.filter(seat=>seat.family!==old);
  for(const group of productionGroups(s)){group.outputs=group.outputs.filter(f=>f!==old);if(group.enabledFamilies)delete group.enabledFamilies[old];group.cursor%=Math.max(1,group.outputs.length);}syncBuildingViews(s);
- for(const j of deliveryJobs(w))if(j.family===old){for(const [i,c] of j.passengers.entries())if(c.status==='waiting'){c.status=j.state==='training'||j.state==='awaiting'?'refunded':'lost';const pod=w.pods.find(p=>p.id===j.podId);if(pod?.passengers[i])pod.passengers[i].status='lost';}j.state='settled';deliveryChanged(w,j);}
- for(const u of w.familyBodies(old)){const retired=w.entities.get(u.id);if(retired){rememberZergSixSeat(w,retired);retired.hp=0;}w.entities.delete(u.id);w.statuses.removeTarget(u.id);}if(old==='zergling'){for(const pair of s.zerglingPairs)delete w.zergElites.frenzy[pair.id];for(const key of Object.keys(w.zergElites.frenzy))if(key.startsWith('body:'))delete w.zergElites.frenzy[key];s.zerglingPairs=[];}w.pendingElites=w.pendingElites.filter(id=>ELITES[id].family!==old);delete s.credits[old];s.credits[incoming]=preview.credits.map(c=>({...c,id:s.nextCredit++}));s.familySlots[s.familySlots.indexOf(old)]=incoming;
+ for(const j of deliveryJobs(w))if(j.family===old){for(const [i,c] of j.passengers.entries())if(c.status==='waiting'){if(digested&&j.state!=='training'&&j.state!=='awaiting'){preview.refund.minerals+=c.paid.minerals;preview.refund.gas+=c.paid.gas;}c.status=digested||j.state==='training'||j.state==='awaiting'?'refunded':'lost';const pod=w.pods.find(p=>p.id===j.podId);if(pod?.passengers[i])pod.passengers[i].status='lost';}j.state='settled';deliveryChanged(w,j);}
+ for(const u of w.familyBodies(old)){const retired=w.entities.get(u.id);if(retired){rememberZergSixSeat(w,retired);retired.hp=0;}w.entities.delete(u.id);w.statuses.removeTarget(u.id);}if(old==='zergling'){for(const pair of s.zerglingPairs)delete w.zergElites.frenzy[pair.id];for(const key of Object.keys(w.zergElites.frenzy))if(key.startsWith('body:'))delete w.zergElites.frenzy[key];s.zerglingPairs=[];}w.pendingElites=w.pendingElites.filter(id=>ELITES[id].family!==old);delete s.credits[old];if(incoming){s.credits[incoming]=preview.credits.map(c=>({...c,id:s.nextCredit++}));s.familySlots[s.familySlots.indexOf(old)]=incoming;}else s.familySlots=s.familySlots.filter(f=>f!==old);
  w.wallet.minerals+=preview.refund.minerals;w.wallet.gas+=preview.refund.gas;s.refunds.minerals+=preview.refund.minerals;s.refunds.gas+=preview.refund.gas;
 }
 import {reconcileBio} from './combat/bio-life';
