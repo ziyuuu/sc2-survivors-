@@ -7,10 +7,13 @@ import {isEvoId} from '../src/data/zerg-evolution';
 import {campaignTerrain,chooseCampaignMap} from '../src/data/campaign-map';
 import {applyEvolution} from '../src/simulation/progression/evolution-acquisition';
 import {readArchive,writeArchive} from '../src/persistence/archive';
+import {RUN_SCHEMA} from '../src/simulation/persistence/run-snapshot';
+import {overlayLayout} from '../src/ui/presentation/overlay-layout';
 import {startQaReleaseServer} from './qa-release-server.mjs';
 
 const root=path.resolve(process.env.SC2_EVO_WEB??'dist/zerg-evolution-qa');
 const release=JSON.parse(await fs.readFile(path.join(root,'web-release.json'),'utf8'));
+assert.equal(release.runSchema,RUN_SCHEMA,'The QA fixture and the release must use the same save schema');
 const seed=201120,w=new World({race:'zerg',seed,waves:false,terrain:campaignTerrain(chooseCampaignMap(seed))});
 w.starship.enabled=true;
 if(w.starship.account.tutorial)w.starship.account.tutorial.status='completed';
@@ -40,9 +43,26 @@ page.on('pageerror',e=>errors.push(e.message));
 page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
 page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url))errors.push(r.status()+' '+r.url());});
 const read=()=>page.evaluate(()=>(window as any).__SC2_REPORT__?.());
+async function resizeShop(size:{width:number;height:number}){
+ await page.setViewportSize(size);
+ const {mode}=overlayLayout(size.width,size.height);
+ await page.waitForFunction(({width,height,mode})=>{
+  const overlay=document.querySelector<HTMLElement>('#overlay'),rect=overlay?.getBoundingClientRect();
+  return overlay?.dataset.layout===mode&&rect&&Math.abs(rect.width-width)<2&&Math.abs(rect.height-height)<2;
+ },{...size,mode});
+}
+const waitForLoad=()=>page.waitForFunction(()=>{const r=(window as any).__SC2_REPORT__?.();return r&&(['ready','error'].includes(r.readiness.phase)||r.phase==='battle'&&!r.readiness.kind&&r.assetsReady);},null,{timeout:220000,polling:300});
 async function ready(){
- await page.waitForFunction(()=>{const r=(window as any).__SC2_REPORT__?.();return r&&(['ready','error'].includes(r.readiness.phase)||r.phase==='battle'&&!r.readiness.kind&&r.assetsReady);},null,{timeout:220000,polling:300});
- assert.notEqual((await read()).readiness.phase,'error');
+ await waitForLoad();
+ const initial=(await read()).readiness;
+ if(initial.phase==='error'&&initial.error==='音效资源等待超时，请重试'){
+  console.log('音效资源等待超时，点击一次正式重试按钮');
+  await page.locator('[data-action=flow-retry]:visible').click();
+  await page.waitForFunction(()=>(window as any).__SC2_REPORT__().readiness.phase!=='error');
+  await waitForLoad();
+ }
+ const settled=(await read()).readiness;
+ assert.notEqual(settled.phase,'error',settled.error);
  const b=page.locator('[data-action=flow-continue]:visible');if(await b.count())await b.click();
 }
 async function settings(){
@@ -123,17 +143,17 @@ try {
  const portrait=page.locator('.imx-art .evolution-unit-portrait img').first();
  await portrait.waitFor();
  await portrait.evaluate(async (img:HTMLImageElement)=>{await img.decode();if(!img.naturalWidth)throw Error('Empty evolution portrait');});
- const layouts=[];
+ const layouts=[],screenshot=process.env.SC2_EVO_SCREEN;
  for(const size of [{width:1280,height:800},{width:860,height:415},{width:415,height:860}]){
-  await page.setViewportSize(size);
+  await resizeShop(size);
   const available=await nodes.count();assert.equal(available,3);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
   assert.ok(overflow<=0,'node choices overflow the viewport at '+size.width+'x'+size.height);
+  assert.ok(await nodes.evaluateAll(buttons=>buttons.every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1;})));
   layouts.push({size,available,overflow});
+  if(screenshot)await page.screenshot({path:size.width===1280?screenshot:screenshot.replace(/\.png$/,'-'+size.width+'x'+size.height+'.png')});
  }
- await page.setViewportSize({width:1280,height:800});
- const screenshot=process.env.SC2_EVO_SCREEN;
- if(screenshot)await page.screenshot({path:screenshot});
+ await resizeShop({width:1280,height:800});
  const chosenButton=page.locator('[data-action=armed-node]:visible:not([data-node="EVO-N04"])').first();const chosen=await chosenButton.getAttribute('data-node');
  assert.ok(isEvoId(chosen));
  await chosenButton.click();
