@@ -120,6 +120,9 @@ try {
  const nodes=page.locator('[data-action=armed-node]:visible');
  await nodes.first().waitFor();
  assert.equal(await nodes.count(),3);
+ const portrait=page.locator('.imx-art .evolution-unit-portrait img').first();
+ await portrait.waitFor();
+ await portrait.evaluate(async (img:HTMLImageElement)=>{await img.decode();if(!img.naturalWidth)throw Error('Empty evolution portrait');});
  const layouts=[];
  for(const size of [{width:1280,height:800},{width:860,height:415},{width:415,height:860}]){
   await page.setViewportSize(size);
