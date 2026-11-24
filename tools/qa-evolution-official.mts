@@ -3,6 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {World} from '../src/simulation/world';
+import {isEvoId} from '../src/data/zerg-evolution';
 import {campaignTerrain,chooseCampaignMap} from '../src/data/campaign-map';
 import {applyEvolution} from '../src/simulation/progression/evolution-acquisition';
 import {readArchive,writeArchive} from '../src/persistence/archive';
@@ -131,6 +132,7 @@ try {
  const screenshot=process.env.SC2_EVO_SCREEN;
  if(screenshot)await page.screenshot({path:screenshot});
  const chosenButton=page.locator('[data-action=armed-node]:visible:not([data-node="EVO-N04"])').first();const chosen=await chosenButton.getAttribute('data-node');
+ assert.ok(isEvoId(chosen));
  await chosenButton.click();
  await page.waitForFunction(id=>(window as any).__SC2_REPORT__().evolution?.ranks[id!]===1,chosen);
  await settings();
@@ -143,6 +145,7 @@ try {
  const persisted=readArchive(written.toString()).bundle.run!;
  assert.equal(persisted.state.expedition.build!.main,'zerg-evolution');
  assert.equal(persisted.state.expedition.evolution!.ranks['EVO-W02'],1);
+ assert.equal(persisted.state.expedition.evolution!.ranks[chosen],1);
  await load(written);
  assert.equal((await read()).stage,3);
  await page.locator('[data-action=skip]:visible').first().click();
@@ -151,6 +154,8 @@ try {
  if(await pause.count())await pause.click();
  await page.waitForFunction(()=>{const r=(window as any).__SC2_REPORT__();return r.phase==='battle'&&r.stage===4&&r.evolution?.ranks['EVO-W02']===1;},null,{timeout:100000,polling:300});
  const result=await read();
+ assert.equal(result.evolution.main,'zerg-evolution');
+ assert.equal(result.evolution.ranks[chosen],1);
  if(screenshot)await page.screenshot({path:screenshot.replace(/\.png$/,'-battle.png')});
  assert.deepEqual(errors,[]);assert.deepEqual(result.errors,[]);
  console.log(JSON.stringify({build:release.appBuildId,schema:release.runSchema,packedWorker:release.packedWorker??null,choice:chosen,layouts,restored:true,stage:result.stage,reported:result.evolution,pageErrors:errors,reportErrors:result.errors}));

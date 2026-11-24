@@ -10,30 +10,26 @@ import {eligible,inheritEvolution} from './evolution-members';
 import {isExperience} from '../zerg-encounters';
 
 export function inPool(w:World,u:Entity){return !!w.expedition.evolution?.hero&&(eligible(w,u)||u.heroId===w.expedition.evolution.hero);}
-const poolCandidates=new WeakMap<World,{tick:number;size:number;expedition:World['expedition'];units:Entity[]}>();
-function pooled(w:World){
- let cached=poolCandidates.get(w);
- if(!cached||cached.tick!==w.tick||cached.size!==w.entities.size||cached.expedition!==w.expedition){
-  cached={tick:w.tick,size:w.entities.size,expedition:w.expedition,units:[...w.entities.values()].filter(u=>u.owner==='terran')};poolCandidates.set(w,cached);
+export function poolBalances(w:World){
+ const members:Entity[]=[];
+ let hp=0,cap=0,reserve=0;
+ // Revival can replace an entity in place between two hits within the same tick.
+ for(const u of w.entities.values()){
+  if(u.owner!=='terran'||u.hp<=0||u.heldBy||!inPool(w,u))continue;
+  members.push(u);hp+=u.hp;cap+=u.maxHp;reserve+=u.evolution?.reserve??0;
  }
- return cached.units.filter(u=>u.hp>0&&!u.heldBy&&w.entities.get(u.id)===u&&inPool(w,u));
+ return {members,hp,cap,reserve};
 }
 /** Distribute a single settled receipt across the contributions of its living members. */
 export function sharedHit(w:World,target:Entity,damage:number){
  if(!inPool(w,target)||damage<=0)return;
- const members=pooled(w);
+ const {members,hp,cap}=poolBalances(w);
  let remaining=damage;
  for(const m of members){if(!m.evolution)continue;const n=Math.min(m.evolution.reserve,remaining);m.evolution.reserve-=n;if(n>0)markFluid(m,'absorb',w.time);remaining-=n;if(!remaining)break;}
- const hp=members.reduce((n,u)=>n+u.hp,0),cap=members.reduce((n,u)=>n+u.maxHp,0);
  if(!cap)return;measure(w.expedition.evolution!,'共享储血抵伤',damage-remaining);measure(w.expedition.evolution!,'共享基础生命扣除',Math.min(hp,remaining));
  const ratio=Math.max(0,hp-remaining)/cap;
  for(const u of members)u.hp=u.maxHp*ratio;
  return {actual:Math.min(hp,remaining),dead:ratio===0?members.filter(u=>u!==target):[]};
-}
-export function poolBalances(w:World){
- const members=pooled(w);let hp=0,cap=0,reserve=0;
- for(const m of members){hp+=m.hp;cap+=m.maxHp;reserve+=m.evolution?.reserve??0;}
- return {members,hp,cap,reserve};
 }
 export function applyPoolHealing(w:World,u:Entity,amount:number){
  if(!inPool(w,u)||amount<=0)return;

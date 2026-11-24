@@ -27,8 +27,16 @@ export interface EvolutionState {
 }
 export const evolutionState=():EvolutionState=>({ranks:{},purchases:[],templates:{},global:{},digestion:[],banned:[],sealed:0,active:0,orangeClock:0,familyClock:{},familyQuiet:{},issued:{},feedTime:{},feedOff:{},rng:0x18ea2311,meat:0,meatLevels:emptyTotals(),meatReady:0,corpseReady:0,resonanceReady:0,events:[]});
 export const evoBody=(u:Entity):EvolutionBody=>u.evolution??={genes:{},totals:emptyTotals(),native:emptyTotals(),clock:0,growth:0,repairGrowth:0,wound:0,repaired:0,reserve:0,blocked:0,shot:0,target:0,focused:0,lastAttack:-100,moving:0,moveUntil:-1,cooldowns:{},shield:0,boost:false,healBoost:0,blade:false,bladeRecovery:0,readyRegen:true,inheritAt:0,cross:0,fAttack:1,fHealth:1};
-export const rank=(s:EvolutionState|undefined,key:EvoShort)=>s?.ranks[('EVO-'+key) as EvolutionId]??0;
-export const value=(s:EvolutionState|undefined,key:EvoShort,a:number,b:number,c:number)=>[0,a,b,c][rank(s,key)]??0;
+const cardIds=Object.fromEntries(Object.values(EVOLUTION_BY_ID).map(c=>[c.short,c.id])) as Record<EvoShort,EvolutionId>;
+export const rank=(s:EvolutionState|undefined,key:EvoShort)=>s?.ranks[cardIds[key]]??0;
+export function value(s:EvolutionState|undefined,key:EvoShort,first:number,second:number,third:number){
+ switch(rank(s,key)){
+  case 1:return first;
+  case 2:return second;
+  case 3:return third;
+  default:return 0;
+ }
+}
 export const maturity=(s:EvolutionState)=>1+Number(s.orangeClock>=120)+Number(s.orangeClock>=240);
 export function measure(s:EvolutionState,key:string,delta:number){
  if(delta<=0||!Number.isFinite(delta))return;const receipts=s.receipts??={};receipts[key]=(receipts[key]??0)+delta;

@@ -124,7 +124,20 @@ export function submitArc(w:World,u:Entity,a:EvolutionArc,flightStart:number,are
 }
 function flushArcs(w:World){
  const s=w.expedition.evolution!;if(!s.arcs?.length)return;
- s.arcs=s.arcs.filter(a=>{if(w.weaponFlights.some(p=>p.arc===a.seq&&p.source.id===a.source)||w.expedition.weaponAreas.some(v=>v.arc===a.seq&&v.source===a.source))return true;finishArc(w,a);return false;});
+ const pending=new Map<number,Set<number>>();
+ function mark(source:number,seq:number|undefined){
+  if(seq===undefined)return;
+  let sources=pending.get(seq);
+  if(!sources){sources=new Set<number>();pending.set(seq,sources);}
+  sources.add(source);
+ }
+ for(const flight of w.weaponFlights)mark(flight.source.id,flight.arc);
+ for(const area of w.expedition.weaponAreas)mark(area.source,area.arc);
+ s.arcs=s.arcs.filter(arc=>{
+  if(pending.get(arc.seq)?.has(arc.source))return true;
+  finishArc(w,arc);
+  return false;
+ });
 }
 export function chargeEvolutionRound(w:World,u:Entity,t:Body){
  const s=w.expedition.evolution,b=u.evolution;if(!s||!b||!eligible(w,u)||(!b.boost&&!b.blade)||w.starship.combat.derivedDepth)return;
@@ -182,6 +195,9 @@ export function tickEvolution(w:World){
  tickTraitBiles(w);flushArcs(w);
  if(s.charged&&w.tick%60===0)for(const [k,r] of Object.entries(s.charged))if(r.expires<w.time)delete s.charged[k];
  const members=w.allies().filter(u=>eligible(w,u)),dt=.1,active=new Set<FamilyId>();
+ const { 'EVO-G01':growth,'EVO-N07':forge,'EVO-B08':barrier,'EVO-B09':blade,
+  'EVO-B07':crown,'EVO-N06':cross,'EVO-P05':rearSpines }=s.ranks;
+ const checkWeapons=w.tick%12===0,checkTraits=checkWeapons&&s.digestion.length>0;
  for(const u of members){
   const b=evoBody(u),f=u.unitType as FamilyId;
   if(Math.hypot(u.velocity.x,u.velocity.z)>.05){b.moving+=dt;if(b.moving>=1)b.moveUntil=w.time+2;}else b.moving=0;
@@ -190,9 +206,9 @@ export function tickEvolution(w:World){
   else if(b.target&&(w.entities.get(b.target)?.hp??0)>0)b.focused=Math.min(5,b.focused+dt);
   if((b.cooldowns.active??-1)>=w.time){
    active.add(f);b.clock+=dt;
-   if(rank(s,'G01')){b.growthClock=(b.growthClock??0)+dt;b.growth=Math.min(60,Math.floor((b.growthClock+1e-7)/20));}
-   if(rank(s,'N07')&&b.repaired>=u.maxHp*.5&&b.clock>=(b.cooldowns.N07??0)){b.repaired-=u.maxHp*.5;if(b.repairGrowth<60)evolutionCue(w,'forge',u,u,rank(s,'N07'));b.repairGrowth=Math.min(60,b.repairGrowth+1);b.cooldowns.N07=b.clock+value(s,'N07',8,7,6);}
-   if(rank(s,'B08')&&ready(w,u,'shed',Math.max(value(s,'B08',20,17,14),value(s,'G07',20,18,16)))){b.shield=u.maxHp*value(s,'B08',.1,.15,.2);b.cooldowns.shield=w.time+3;b.cooldowns.boost=w.time+6;b.boost=true;w.visual('barrier-start',u);}
+   if(growth){b.growthClock=(b.growthClock??0)+dt;b.growth=Math.min(60,Math.floor((b.growthClock+1e-7)/20));}
+   if(forge&&b.repaired>=u.maxHp*.5&&b.clock>=(b.cooldowns.N07??0)){b.repaired-=u.maxHp*.5;if(b.repairGrowth<60)evolutionCue(w,'forge',u,u,forge);b.repairGrowth=Math.min(60,b.repairGrowth+1);b.cooldowns.N07=b.clock+value(s,'N07',8,7,6);}
+   if(barrier&&ready(w,u,'shed',Math.max(value(s,'B08',20,17,14),value(s,'G07',20,18,16)))){b.shield=u.maxHp*value(s,'B08',.1,.15,.2);b.cooldowns.shield=w.time+3;b.cooldowns.boost=w.time+6;b.boost=true;w.visual('barrier-start',u);}
    if(b.clock-b.inheritAt>=5-1e-7){
     const elapsed=b.clock-Math.max(b.inheritAt,b.catchUpStart??0);b.inheritAt=b.clock;updateTemplate(w,u);const t=s.templates[f];
     if(t&&u.unitType!=='evolution_queen'&&rank(s,'N08')){
@@ -203,13 +219,13 @@ export function tickEvolution(w:World){
    }
   }
   if(w.time-(s.familyQuiet[f]??-100)>=6)b.readyRegen=true;
-  if(rank(s,'B09')&&b.bladeRecovery>=u.maxHp*.25&&w.time>=(b.cooldowns.blade??0))b.blade=true;
-  if(rank(s,'B07')&&b.blocked>=u.maxHp*.2&&w.time>=(b.cooldowns.B07??0)){
-   const foes=nearby(w,u,u,4).filter(q=>!q.flying).slice(0,rank(s,'B07')+3);
-   if(foes.length){b.blocked=0;b.cooldowns.B07=w.time+value(s,'B07',8,7,6);for(const q of foes)strike(w,u,q,value(s,'B07',.4,.55,.7),'crown',rank(s,'B07'));}
+  if(blade&&b.bladeRecovery>=u.maxHp*.25&&w.time>=(b.cooldowns.blade??0))b.blade=true;
+  if(crown&&b.blocked>=u.maxHp*.2&&w.time>=(b.cooldowns.B07??0)){
+   const foes=nearby(w,u,u,4).filter(q=>!q.flying).slice(0,crown+3);
+   if(foes.length){b.blocked=0;b.cooldowns.B07=w.time+value(s,'B07',8,7,6);for(const q of foes)strike(w,u,q,value(s,'B07',.4,.55,.7),'crown',crown);}
   }
-  if(w.tick%12===0)tickTraits(w,u);
-  if(w.tick%12===0&&!movementIntent(w,u)&&(rank(s,'N06')||u.unitType==='aberration'&&rank(s,'P05'))){
+  if(checkTraits)tickTraits(w,u);
+  if(checkWeapons&&(cross||f==='aberration'&&rearSpines)&&!movementIntent(w,u)){
    const melee=['zergling','ultralisk','aberration','baneling'].includes(f);
    if(rank(s,'N06')&&w.time>=(b.cooldowns.N06??0)){const q=nearby(w,u,u,melee?7:2).find(q=>melee||!q.flying);if(q){if(melee){evolutionCue(w,'cross',u,q,rank(s,'N06'));mixedMissile(w,u,q,value(s,'N06',.7,.9,1.1));tryMixed(w,u,q);}else{strike(w,u,q,value(s,'N06',.5,.65,.8),'cross',rank(s,'N06'));const arc=captureArc(w,u,q,true,true);if(arc&&ready(w,u,'cleave',u.attackPeriod))finishArc(w,arc);}b.cooldowns.N06=w.time+(melee?value(s,'N06',8,7,6):value(s,'N06',3,2.5,2));}}
    if(f==='aberration'&&rank(s,'P05')&&w.time>=(b.cooldowns.P05??0)){
@@ -219,7 +235,7 @@ export function tickEvolution(w:World){
   }
  }
  if(active.size||w.allies().some(u=>u.heroId&&(u.evolution?.cooldowns.active??-1)>=w.time)){
-  s.active+=dt;if(Object.keys(s.ranks).some(k=>k.startsWith('EVO-O')))s.orangeClock+=dt;
+  s.active+=dt;if(rank(s,'O01')||rank(s,'O02')||rank(s,'O03'))s.orangeClock+=dt;
   for(const d of s.digestion)if(d.elapsed<d.duration){
    d.elapsed=Math.min(d.duration,d.elapsed+dt);
    if(Math.floor(d.elapsed+1e-7)>Math.floor(d.elapsed-dt+1e-7)||d.elapsed===d.duration){

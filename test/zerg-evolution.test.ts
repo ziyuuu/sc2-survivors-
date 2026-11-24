@@ -71,7 +71,7 @@ test('ten thousand sequential same-family donors retain disjoint births with bou
 });
 
 import {restoreLife,evolutionShot} from '../src/simulation/combat/evolution-combat';
-import {matureLarvae,spawnAlien} from '../src/simulation/combat/evolution-orange';
+import {matureLarvae,poolBalances,spawnAlien} from '../src/simulation/combat/evolution-orange';
 import {evoBody} from '../src/simulation/combat/evolution-state';
 import {evolutionScenario} from '../preview/zerg-evolution-20261123/scenarios';
 import {readOption} from '../preview/zerg-evolution-20261123/options';
@@ -84,6 +84,37 @@ test('one hit consumes pooled reserve first and one heal records its full actual
  const h=w.stats.healed;close(restoreLife(w,b,32,a),32);close(w.stats.healed-h,32);close(a.hp+b.hp,before-9);close(a.hp/a.maxHp,b.hp/b.maxHp);
  const record=w.captureRun();w.restoreRun(record);w.paused=false;const restored=w.familyBodies('roach')[0];close(restoreLife(w,restored,300,a),9);
  w.hit(restored,10000000,[],1,'zerg',0,1,enemy.id);assert.equal(w.allies().length,0);
+});
+test('shared life immediately includes a revived body with the same identity in the same tick',()=>{
+ const w=world(),a=w.addFamilyMember('roach',{x:0,z:0}),b=w.addFamilyMember('hydralisk',{x:1,z:0});
+ const s=w.expedition.evolution!;s.hero='niadra';s.ranks['EVO-O02']=1;
+ assert.deepEqual(poolBalances(w).members,[a,b]);
+ const revived=structuredClone(b);
+ revived.hp=revived.maxHp/2;
+ w.entities.set(revived.id,revived);
+ const hp=a.hp+revived.hp;
+ close(restoreLife(w,a,10,a),10);
+ close(a.hp+revived.hp,hp+10);
+ close(a.hp/a.maxHp,revived.hp/revived.maxHp);
+ assert.equal(b.hp,b.maxHp);
+});
+test('repairing self or friendly damage grants no battle clock, blood blade or forge progress',()=>{
+ const w=world(),u=w.addFamilyMember('roach',{x:0,z:0}),ally=w.addFamilyMember('hydralisk',{x:1,z:0});
+ const s=w.expedition.evolution!;s.ranks={'EVO-B09':1,'EVO-N07':1};u.armor=0;
+ const b=evoBody(u),enemy=w.addUnit('roach','zerg',2,1);
+ for(const source of [u,ally]){
+  w.hit(u,12,[],1,'terran',0,1,source.id);
+  assert.ok(u.hp<u.maxHp);
+  assert.equal(b.wound,0);
+  assert.ok(restoreLife(w,u,100,ally)>0);
+  assert.deepEqual([b.repaired,b.bladeRecovery,evoBody(ally).repaired,s.active],[0,0,0,0]);
+  assert.equal(b.cooldowns.active,undefined);
+ }
+ w.hit(u,12,[],1,'zerg',0,1,enemy.id);
+ assert.ok(b.wound>0);
+ const lost=b.wound;
+ close(restoreLife(w,u,100,ally),lost);
+ close(b.repaired,lost);close(b.bladeRecovery,lost);close(evoBody(ally).repaired,lost);
 });
 test('alien larvae keep child panels across refresh and save, mature in place, and capped candidates retain their lineage',()=>{
  const w=world();assert.ok(applyEvolution(w,'EVO-O03'));w.expedition.familySlots.push('evolution_xenomorph');
