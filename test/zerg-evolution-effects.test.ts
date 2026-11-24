@@ -8,6 +8,21 @@ import {EvolutionViews} from '../src/render/effects/evolution-views';
 import {unitMaterialIdentity} from '../src/render/materials/elite-visual';
 import {readOption} from '../preview/zerg-evolution-20261123/options';
 import {evolutionScenario} from '../preview/zerg-evolution-20261123/scenarios';
+import {configurePlatformAssetUrl} from '../src/assets/manifest';
+import {evolutionCardArt} from '../src/ui/presentation/evolution-art';
+
+test('the four portrait cards request deferred unit art before loading and display it when available',()=>{
+ const cards={'EVO-G03':'devourer','EVO-P03':'brood_lord','EVO-P05':'aberration','EVO-N05':'infestor'} as const;
+ try{
+  for(const [id,family] of Object.entries(cards)){
+   const card=id as keyof typeof cards;
+   configurePlatformAssetUrl(()=>null);
+   assert.ok(evolutionCardArt(card).includes('data-deferred-icon="unit.'+family+'"'));
+   configurePlatformAssetUrl(key=>key==='unit.'+family?'portrait.png':null);
+   assert.ok(evolutionCardArt(card).includes('src="portrait.png"'));
+  }
+ }finally{configurePlatformAssetUrl(null);}
+});
 
 const create=(card:string,rank:number,cargo='fast')=>evolutionScenario(readOption(new URLSearchParams({card:'EVO-'+card,rank:String(rank),cargo}))).world;
 test('metal follows only the real xenomorph and its larva through restore, even with shared Hydra art',()=>{

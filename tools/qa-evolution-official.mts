@@ -7,10 +7,12 @@ import {isEvoId} from '../src/data/zerg-evolution';
 import {campaignTerrain,chooseCampaignMap} from '../src/data/campaign-map';
 import {applyEvolution} from '../src/simulation/progression/evolution-acquisition';
 import {readArchive,writeArchive} from '../src/persistence/archive';
+import {RUN_SCHEMA} from '../src/simulation/persistence/run-snapshot';
 import {startQaReleaseServer} from './qa-release-server.mjs';
 
 const root=path.resolve(process.env.SC2_EVO_WEB??'dist/zerg-evolution-qa');
 const release=JSON.parse(await fs.readFile(path.join(root,'web-release.json'),'utf8'));
+assert.equal(release.runSchema,RUN_SCHEMA,'The QA fixture and the release must use the same save schema');
 const seed=201120,w=new World({race:'zerg',seed,waves:false,terrain:campaignTerrain(chooseCampaignMap(seed))});
 w.starship.enabled=true;
 if(w.starship.account.tutorial)w.starship.account.tutorial.status='completed';
@@ -120,16 +122,19 @@ try {
  const nodes=page.locator('[data-action=armed-node]:visible');
  await nodes.first().waitFor();
  assert.equal(await nodes.count(),3);
- const layouts=[];
+ const portrait=page.locator('.imx-art .evolution-unit-portrait img').first();
+ await portrait.waitFor();
+ await portrait.evaluate(async (img:HTMLImageElement)=>{await img.decode();if(!img.naturalWidth)throw Error('Empty evolution portrait');});
+ const layouts=[],screenshot=process.env.SC2_EVO_SCREEN;
  for(const size of [{width:1280,height:800},{width:860,height:415},{width:415,height:860}]){
   await page.setViewportSize(size);
   const available=await nodes.count();assert.equal(available,3);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
   assert.ok(overflow<=0,'node choices overflow the viewport at '+size.width+'x'+size.height);
   layouts.push({size,available,overflow});
+  if(screenshot&&size.width<900)await page.screenshot({path:screenshot.replace(/\.png$/,'-'+size.width+'x'+size.height+'.png')});
  }
  await page.setViewportSize({width:1280,height:800});
- const screenshot=process.env.SC2_EVO_SCREEN;
  if(screenshot)await page.screenshot({path:screenshot});
  const chosenButton=page.locator('[data-action=armed-node]:visible:not([data-node="EVO-N04"])').first();const chosen=await chosenButton.getAttribute('data-node');
  assert.ok(isEvoId(chosen));

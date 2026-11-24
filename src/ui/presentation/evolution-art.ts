@@ -1,5 +1,5 @@
 import {EVOLUTION_BY_ID,type EvolutionId,type EvoShort} from '../../data/zerg-evolution';
-import {assetUrl} from '../../assets/manifest';
+import {assetUrl,icon} from '../../assets/manifest';
 import {paintedArt} from './painted-art';
 import {esc} from './reference-primitives';
 const motifs:Record<EvoShort,number|string[]>={
@@ -15,6 +15,6 @@ export function evolutionCardArt(id:EvolutionId){
  if(typeof m==='number'){
   const url=assetUrl('ui.intermission.objects-zerg');return url?'<span class="imx-object" aria-hidden="true" style="background-image:url('+esc(url)+');background-position:'+m%4/3*100+'% '+Math.floor(m/4)/3*100+'%"></span>':'';
  }
- const painting=paintedArt(m[0],card.name,m.length,id,m),url=assetUrl('unit.'+m[0]);
- return painting||(url?'<img alt="" class="swarm-unit-portrait" src="'+esc(url)+'">':'');
+ const painting=paintedArt(m[0],card.name,m.length,id,m);
+ return painting||'<span class="evolution-unit-portrait" aria-hidden="true">'+icon('unit.'+m[0],card.name)+'</span>';
 }
