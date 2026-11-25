@@ -7,6 +7,8 @@ import {campaignTerrain,chooseCampaignMap} from '../src/data/campaign-map';
 import {applyPlague} from '../src/simulation/progression/plague-acquisition';
 import {readArchive,writeArchive} from '../src/persistence/archive';
 import {startQaReleaseServer} from './qa-release-server.mjs';
+import {overlayLayout} from '../src/ui/presentation/overlay-layout';
+import {isPlagueId} from '../src/data/zerg-plague';
 
 const root=path.resolve(process.env.SC2_PLAGUE_WEB??'dist/zerg-plague-qa');
 const release=JSON.parse(await fs.readFile(path.join(root,'web-release.json'),'utf8'));
@@ -35,15 +37,33 @@ const browser=await chromium.launch({channel:'chrome',args:['--no-proxy-server',
 const page=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
 page.setDefaultTimeout(40000);
 const errors:string[]=[];
+const loadRetries:string[]=[];
 page.on('pageerror',e=>errors.push(e.message));
 page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
 page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url))errors.push(r.status()+' '+r.url());});
 const read=()=>page.evaluate(()=>(window as any).__SC2_REPORT__?.());
+async function resizeShop(size:{width:number;height:number}){
+ await page.setViewportSize(size);
+ const {mode}=overlayLayout(size.width,size.height);
+ await page.waitForFunction(({width,height,mode})=>{
+  const overlay=document.querySelector<HTMLElement>('#overlay'),rect=overlay?.getBoundingClientRect();
+  return overlay?.dataset.layout===mode&&rect&&Math.abs(rect.width-width)<2&&Math.abs(rect.height-height)<2;
+ },{...size,mode});
+}
 async function ready(){
- let last='',progressAt=Date.now();
+ let last='',progressAt=Date.now(),retried=false;
  for(;;){
   const r=await read();
-  if(r&&(['ready','error'].includes(r.readiness.phase)||r.phase==='battle'&&!r.readiness.kind&&r.assetsReady))break;
+  if(r?.readiness.phase==='error'){
+   const message=String(r.readiness.error??'');
+   assert.ok(!retried&&message.includes('着色器编译等待超时'),message);
+   retried=true;loadRetries.push(message);
+   console.log('使用装载页的重试按钮：'+message);
+   await page.locator('[data-action=flow-retry]:visible').click();
+   await page.waitForFunction(()=>(window as any).__SC2_REPORT__().readiness.phase!=='error');
+   last='';progressAt=Date.now();continue;
+  }
+  if(r&&(r.readiness.phase==='ready'||r.phase==='battle'&&!r.readiness.kind&&r.assetsReady))break;
   const current=JSON.stringify([r?.phase,r?.readiness?.phase,r?.readiness?.done,r?.readiness?.label]);
   if(current!==last){last=current;progressAt=Date.now();}
   assert.ok(Date.now()-progressAt<150000,'加载进度停滞 '+current);
@@ -77,18 +97,21 @@ try {
  const nodes=page.locator('[data-action=armed-node]:visible');
  await nodes.first().waitFor();
  assert.equal(await nodes.count(),3);
- const layouts=[];
+ const layouts=[],screenshot=process.env.SC2_PLAGUE_SCREEN;
  for(const size of [{width:1280,height:800},{width:860,height:415},{width:415,height:860}]){
-  await page.setViewportSize(size);
+  await resizeShop(size);
   const available=await nodes.count();assert.equal(available,3);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
   assert.ok(overflow<=0,'node choices overflow the viewport at '+size.width+'x'+size.height);
+  assert.ok(await nodes.evaluateAll(buttons=>buttons.every(button=>{
+   const rect=button.getBoundingClientRect();return rect.width>0&&rect.left>=-1&&rect.right<=innerWidth+1;
+  })));
   layouts.push({size,available,overflow});
+  if(screenshot)await page.screenshot({path:size.width===1280?screenshot:screenshot.replace(/\.png$/,'-'+size.width+'.png')});
  }
- await page.setViewportSize({width:1280,height:800});
- const screenshot=process.env.SC2_PLAGUE_SCREEN;
- if(screenshot)await page.screenshot({path:screenshot});
+ await resizeShop({width:1280,height:800});
  const chosenButton=page.locator('[data-action=armed-node]:visible').first();const chosen=await chosenButton.getAttribute('data-node');
+ assert.ok(isPlagueId(chosen),'节点必须属于瘟疫侵蚀');
  await chosenButton.click();
  await page.waitForFunction(id=>(window as any).__SC2_REPORT__().plague?.ranks[id!]===1,chosen);
  await settings();
@@ -101,6 +124,7 @@ try {
  const persisted=readArchive(written.toString()).bundle.run!;
  assert.equal(persisted.state.expedition.build!.main,'zerg-plague');
  assert.equal(persisted.state.expedition.plague!.ranks['ZPL-W02'],1);
+ assert.equal(persisted.state.expedition.plague!.ranks[chosen],1);
  await load(written);
  assert.equal((await read()).stage,3);
  await page.locator('[data-action=skip]:visible').first().click();
@@ -109,9 +133,10 @@ try {
  if(await pause.count())await pause.click();
  await page.waitForFunction(()=>{const r=(window as any).__SC2_REPORT__();return r.phase==='battle'&&r.stage===4&&r.plague?.ranks['ZPL-W02']===1;},null,{timeout:100000,polling:300});
  const result=await read();
+ assert.equal(result.plague.ranks[chosen],1);
  if(screenshot)await page.screenshot({path:screenshot.replace(/\.png$/,'-battle.png')});
  assert.deepEqual(errors,[]);assert.deepEqual(result.errors,[]);
- console.log(JSON.stringify({build:release.appBuildId,schema:release.runSchema,packedWorker:release.packedWorker??null,choice:chosen,layouts,restored:true,stage:result.stage,reported:result.plague,pageErrors:errors,reportErrors:result.errors}));
+ console.log(JSON.stringify({build:release.appBuildId,schema:release.runSchema,packedWorker:release.packedWorker??null,choice:chosen,layouts,loadRetries,restored:true,stage:result.stage,reported:result.plague,pageErrors:errors,reportErrors:result.errors}));
 }catch(error){
  const r=await read().catch(()=>null);
  console.error(JSON.stringify({phase:r?.phase,stage:r?.stage,load:r?.readiness,swarm:r?.plague,save:r?.save,alerts:await page.locator('[role=alert]:visible').allTextContents().catch(()=>[]),errors}));
