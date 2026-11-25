@@ -42,6 +42,7 @@ const compactImpacts:Record<string,{scale:number;maxTailLength:number}>={
 /** One route owns each core weapon layer. All receipts and trajectories below are
  * read-only native state; this renderer has no World mutation or random calls. */
 export class SourceCombatEffects {
+ plague?:import('./plague-views').PlagueViews;
  evolution?:EvolutionViews;
  readonly player:SourceEffectPlayer;private equipment:EquipmentEffects;private serial=0;private time=0;private run='';private echoes:Echo[]=[];
  private mounts=new Map<string,P[]>();private launched=new Set<number>();private routes=new Set<string>();private flights=0;private events=0;
@@ -217,6 +218,7 @@ export class SourceCombatEffects {
    this.player.add({key:'lifecycle:'+serial,model,mesh:model==='BlinkOriginModel'?false:undefined,clip:e.kind==='death'?'Death':e.race==='zerg'?'Burrow':undefined,age,clockRate:1,seed:sourceSeed(String(serial)),placement:{x:e.x,y:e.flying?5.6:ground(e),z:e.z,facing:e.facing,scale:e.kind==='death'?(e.visualScale??1)*.65:1}},ground);
   }
   this.enemySpecials.render(w,this.player,ground,this.fx.sourceEventIds);
+  this.plague?.renderSources(ground,request=>this.player.add(request,ground));
   this.evolution?.renderSources(ground,request=>this.player.add(request,ground),muzzle);
   this.player.end();
  }
@@ -234,7 +236,14 @@ export class SourceCombatEffects {
    for(const [side,from]of echo.mounts.entries())for(const model of p.models.launch??[])this.request(model,key+':launch:'+side+':'+model,age,{...from,facing,end},ground,{colorize:e.doomsdayBlueFlame?[.12,.5,1]:undefined});
    for(const model of p.models.body??[]){const pose=bodyPose(e,model,age);if(pose)this.request(model,key+':body:'+model,0,{x:e.x,y:e.y,z:e.z,facing,matrix:pose.matrix},ground,{clip:pose.clip,age:pose.seconds,mesh:false,...(model==='Zealot'?{ribbonIndices:[0,2,3]}:{})});}
    // Lurker/Colossus extents are driven by their actual progressive receipts.
-   if(p.kind==='detonation')for(const model of p.models.impact??[])this.request(model,key+':detonation:'+model,age,{...point(w,e,0),facing},ground,{mesh:false});
+   if(p.kind==='detonation'){
+    const mask=this.plague?.weapon.detonation(w.entities.get(e.entityId),e);
+    for(const model of p.models.impact??[])this.request(model,key+':detonation:'+model,age,{...point(w,e,0),facing},ground,{
+     mesh:false,colorize:mask?[-mask,age*5,0]:undefined,
+     // ThickBloodOut2, MistBlood and BloodSplats in the original BanelingDeath material table.
+     colorizeRefs:mask&&model==='BanelingDeath'?[2,8,10]:undefined,
+    });
+   }
    return;
   }
   if(e.kind==='weapon-area'&&p.key==='colossus'){
@@ -264,8 +273,12 @@ export class SourceCombatEffects {
    const blend=f.hop?0:Math.max(0,1-travel/2),head={x:f.point.x+(mount.x-f.from.x)*blend,y:from.y+(to.y-from.y)*t+(mount.y-from.y)*blend,z:f.point.z+(mount.z-f.from.z)*blend},scale=u.eliteId==='roach.2'&&u.zergEliteCombat?.stacks===0?1.9:u.eliteId==='corruptor.1'?1+.6*Math.min(1,((u.zergEliteCombat?.lastFire??0)-(u.zergEliteCombat?.lockAt??0))/4):1;
    const airborneRoach=u.unitType==='roach'&&u.flying,endpoint=point(w,{...f.lastSeen,flying:!!target?.flying});
    if(airborneRoach)head.y=mount.y+(endpoint.y-mount.y)*t;
+   const venom=side===0&&u.unitType!=='infestor'&&u.unitType!=='devourer'&&this.plague?.inView(head)?this.plague.weapon.nativeFlight(f):undefined;
+   const weaponSurface=venom?{entityId:u.id,runId:'',time:w.time,venom}:undefined;
+   // Negative red selects the venom shader on original particle quads. Positive RGB is ordinary tint.
+   const tint=venom?[-venom,Math.min(1,age)*5,0] as const:undefined;
    const direction=airborneRoach||p.key==='hydralisk'&&u.unitType==='evolution_xenomorph'?{x:f.lastSeen.x-mount.x,y:endpoint.y-mount.y,z:f.lastSeen.z-mount.z}:undefined;
-   for(const model of p.models.flight)this.request(model,'flight:'+f.id+':'+f.hop+':'+side+':'+model,age,{...head,facing:angle,from:f.hop?from:mount,age:age*rate,scale,direction},ground,{loop:true});
+   for(const model of p.models.flight)this.request(model,'flight:'+f.id+':'+f.hop+':'+side+':'+model,age,{...head,facing:angle,from:f.hop?from:mount,age:age*rate,scale,direction},ground,{loop:true,colorize:tint,weaponSurface});
   }
  }
 }

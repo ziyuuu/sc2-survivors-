@@ -109,7 +109,7 @@ export function fireZergElite(w:World,u:Entity,target:Body,bonuses:Bonus[],shiel
   const nativeRadius=2.2*(id==='baneling.1'?1.8:1),r=equipmentAreaRadius(w,u,nativeRadius),f=id==='baneling.1'?3:id==='baneling.2'?2:1.8,extra=id==='baneling.3'?s.stored:0;s.stored=0;
   const structure=SOURCE_WEAPON_PATTERNS.baneling,upgrade=expeditionWeaponUpgrade(w,u,'VolatileBurstU2');
   for(const b of zergEliteEnemies(w,u,u,r,'ground')){const building=b.attributes.includes('Structure'),damage=building?(structure.structureDamage+upgrade.damage)*expeditionWeaponScale(w,u)*f+extra:packet.weaponDamage*f+extra;
-   equipmentAreaHit(w,packet,b,damage,building?[]:bonus.map(a=>({...a,amount:a.amount*f})),1,0,b.id===target.id,1,{enemyFactor:w.enemyDamageFactor(u),apm:false,ordinary:false,armorPen:building?1-structure.structureArmorReduction:0});}
+   equipmentAreaHit(w,packet,b,damage,building?[]:bonus.map(a=>({...a,amount:a.amount*f})),1,0,b.id===target.id,1,{enemyFactor:w.enemyDamageFactor(u),apm:false,ordinary:false,plaguePrimary:true,armorPen:building?1-structure.structureArmorReduction:0});}
   equipmentCluster(w,packet,u,nativeRadius,packet.weaponDamage*f+extra,bonus.map(a=>({...a,amount:a.amount*f})),1,1,'ground');if(id==='baneling.2')area(w,u,u,'acid',4,420*(eliteFixedGrowth(u.rank)*equipmentNativeFactor(w,u))*(u.evolution?.fAttack??1),5);
   if(id==='baneling.3')heal(w,u,u.maxHp*.35);
   u.recoveryUntil=w.time+PLAYER_BANELING.recoverySeconds;u.velocity={x:0,z:0};u.action='idle';u.windup=0;u.pendingTarget=null;u.attackTarget=null;w.effect('explosion',u,u,r,.55);w.visual('baneling-recover',u);return true;

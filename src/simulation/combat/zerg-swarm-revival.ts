@@ -36,6 +36,7 @@ export function swarmReservesSlot(w:World,unit:string,slot:number){
  return Object.values(w.expedition.zergSwarm?.revivals??{}).some(r=>r.body.unitType===unit&&r.body.slot===slot);
 }
 export function onSwarmFormalRevived(w:World,u:Entity){
+ if(w.expedition.plague)u.plagueGeneration=++w.expedition.plague.serial;
  const s=w.expedition.zergSwarm,n=swarmRank(s,'N03');if(!s||!swarmFormal(w,u))return;
  if(s.revivals[u.id]){
   cancelEquipmentRecovery(w,u.id);

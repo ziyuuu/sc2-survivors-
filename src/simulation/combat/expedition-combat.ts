@@ -1,3 +1,5 @@
+import {statLoss as plagueLoss} from './plague-ledger';
+import {rank as plagueRank,param as plagueParam} from './plague-state';
 import {traitValue} from './evolution-traits';
 import {restoreLife} from './evolution-combat';
 import {evoBody,value as evoValue} from './evolution-state';
@@ -103,7 +105,7 @@ export function expeditionAttackRange(w:World,u:Entity,d=unitData(u),t=talentMod
  const tech=u.owner==='terran'?w.expedition!.tech:{};
  const rangeFactor=revisedProtossElite(u)&&u.eliteId==='colossus.2'?2:revisedElite(u)?u.eliteId==='hellion.1'?4:u.eliteId==='hellion.2'?2/3:u.eliteId==='tank.2'&&u.mode==='siege'?3:1:1;return (d.attackRange*rangeFactor+(revisedProtossElite(u)&&['adept.2','stalker.1'].includes(u.eliteId!)?2:0)+(revisedZergElite(u)&&u.eliteId==='hydralisk.1'?2:0))*(1+(t.rangePct??0))+(u.unitType==='hydralisk'&&tech.hydra_range?SOURCE_RESEARCH_EFFECTS.hydra_range.rangeAdd:0)+(u.unitType==='colossus'&&tech.colossus_range?SOURCE_RESEARCH_EFFECTS.colossus_range.rangeAdd:0);
 }
-export function refreshExpeditionStats(w:World,u:Entity,fill=false){if(u.arenaHero||u.arenaElite||u.zergSix?.temp||u.alienLarva)return;
+export function refreshExpeditionStats(w:World,u:Entity,fill=false){if(w.expedition?.plague?.converted[u.id]||u.arenaHero||u.arenaElite||u.zergSix?.temp||u.alienLarva||u.plagueLarva)return;
  // Encounter bodies keep their frozen campaign stats when native weapon selection refreshes.
  if(u.encounter?.base||u.fun?.fixedStats||u.heldBy)return;
  const hpFraction=u.maxHp>0?u.hp/u.maxHp:1;
@@ -134,7 +136,8 @@ export function refreshExpeditionStats(w:World,u:Entity,fill=false){if(u.arenaHe
   };
  }
  if(!friendly&&u.nativeStatScale){const scale=u.nativeStatScale;u.maxHp=d.maxHp*scale.hp;u.hp=fill?u.maxHp:Math.max(0,u.maxHp-lost);u.weaponDamage=d.attackDamage*scale.damage;u.attackPeriod=d.attackPeriod*scale.period;u.moveSpeed=d.movementSpeed*scale.move;u.armor=d.armor+scale.armor;}
- bioStats(w,u,fill);applyDoomsdayStats(w,u);applyEquipmentStats(w,u,fill);refreshDoomsdayPools(w,u);
+ bioStats(w,u,fill);applyDoomsdayStats(w,u);if(u.plagueQueen&&w.expedition.plague){const s=w.expedition.plague;u.maxHp*=plagueParam(s,'O01','hp');u.hp=u.maxHp*(fill?1:hpFraction);u.weaponDamage*=plagueParam(s,'O01','attack');}
+ applyEquipmentStats(w,u,fill);refreshDoomsdayPools(w,u);
  u.weaponDamage*=lurkerDamageFactor(u);if(friendly&&!u.heroId&&u.unitType==='lurker'&&u.nativeMode==='lurker_burrowed')u.moveSpeed*=PLAYER_LURKER.burrowMove;
  applyEvolutionStats(w,u,hpFraction,fill);
 }
@@ -161,7 +164,7 @@ export function tickExpeditionRecovery(w:World,u:Entity,dt:number){const source=
  if(u.zergSix?.temp)return;
  const native=(!isZergSixFamily(u.unitType)||u.team==='player')&&(!u.heroId||u.heroId==='hots_leviathan')&&w.time-(u.lastDamagedAt??-Infinity)>=source.lifeDelay/FASTER?source.lifeRegen*FASTER:0;const extraRegen=w.time-(u.lastDamagedAt??-Infinity)>=source.lifeDelay/FASTER?u.maxHp*((w.expedition.evolution&&u.unitType!=='evolution_queen'?traitValue(w.expedition.evolution,'roach',.001,.002,.003):0)+evoValue(w.expedition.evolution,'W04',.003,.0045,.006)+(w.expedition.evolution?.meatLevels.regen??0)*evoValue(w.expedition.evolution,'B03',.00005,.000075,.0001)):0;
  const heal=((u.evolution?.totals.regen??0)+native*(isZergSixFamily(u.unitType)?w.growth(u).healing:1)+u.maxHp*(t.regenMaxHpPerSecond??0))*recovery*dt*teamHealingFactor(w,u,false);
- restoreLife(w,u,heal+(u.evolution&&u.team==='player'?extraRegen*dt:0),'natural_regeneration',false);if((u.shield??0)>observedShield)observeRecovery(w,'natural_regeneration',u,0,(u.shield??0)-observedShield);
+ restoreLife(w,u,heal*(1-plagueLoss(w,u,'healing'))+(u.evolution&&u.team==='player'?extraRegen*dt:0),'natural_regeneration',false);if((u.shield??0)>observedShield)observeRecovery(w,'natural_regeneration',u,0,(u.shield??0)-observedShield);
 }
 /** Shield armor and life armor are applied to their own portion of each hit. */
 export function expeditionDamage(w:World,target:Body,raw:number,hits:number,minimum:number,penetration:number,sourceOwner:Body['owner'],armor:number,sourceId?:number,shieldBonus=0,shieldOnly=false,bypassEquipment=false,hitReduction=1,outer=false,directBonus=1){const u=w.entities.get(target.id),attacker=sourceId===undefined?undefined:w.entities.get(sourceId);const reduction=u&&!bypassEquipment&&sourceOwner!==u.owner?(1-equipmentIncomingReduction(w,u))*hitReduction*armedIncoming(w,u):hitReduction;let healthDamage=0;if(u&&u.team==='player'&&!bypassEquipment&&sourceOwner!==u.owner&&w.tick<(w.expedition.support.armed?.counter?.invulnerableUntil??0))return 0;if(raw>0&&!bypassEquipment&&target.owner!==sourceOwner){const outerFactor=doomsdayOuterDamage(w,u,outer);raw*=outerFactor;shieldBonus*=outerFactor;}if(u&&target.owner!==sourceOwner){u.lastDamagedAt=w.time;if(raw>0)damageDoomsdayShield(w,u);}

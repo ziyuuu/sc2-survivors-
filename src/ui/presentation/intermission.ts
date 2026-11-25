@@ -1,3 +1,4 @@
+import {PLAGUE_BY_ID,PLAGUE_CARDS} from '../../data/zerg-plague';
 import {EVOLUTION_BY_ID,EVOLUTION_CARDS} from '../../data/zerg-evolution';
 import {BIO_BY_ID,BIO_CARDS} from '../../data/terran-bio';
 import {ZERG_SWARM_BY_ID,ZERG_SWARM_CARDS} from '../../data/zerg-swarm';
@@ -62,6 +63,7 @@ export function offerPrice(w:World,r:Reward){const receipt=(r as ExpeditionRewar
 export function offerView(w:World,r:Reward):CardView{
  const e=effect(r),f=family(r),base:CardView={id:r.offerId,race:w.expedition.race,rarity:r.rarity,name:gameText(r.name),kicker:'战备补给',flavour:'前线待命，补给就绪。',stat:trim(r.description),detail:gameText(r.description)+' '+gameText(rewardOwnership(w,r)),art:'technology',icon:r.icon,minerals:r.minerals,gas:r.gas,baseMinerals:r.baseMinerals,baseGas:r.baseGas,discount:r.discount,sold:r.sold,free:w.rewardRound==='random'&&w.expedition.freePurchasesRemaining>0&&!r.sold,short:!r.sold&&!(w.rewardRound==='random'&&w.expedition.freePurchasesRemaining>0)&&(w.wallet.minerals<r.minerals||w.wallet.gas<r.gas),locked:!r.sold&&!offerEligible(w,r),action:'reward',detailAction:'ui-offer',label:r.sold?'已获得':'购买',attrs:`data-id="${esc(r.offerId)}"`};
  if(e?.kind==='zergSwarm'){const c=ZERG_SWARM_BY_ID[e.cardId],copy=swarmCardCopy(c.short);Object.assign(base,{zergSwarmId:c.id,name:c.name,kicker:'虫群增殖',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
+ if(e?.kind==='plague'){const c=PLAGUE_BY_ID[e.cardId],copy=c;Object.assign(base,{plagueId:c.id,name:c.name,kicker:'瘟疫侵蚀',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='evolution'){const c=EVOLUTION_BY_ID[e.cardId],copy=c;Object.assign(base,{evolutionId:c.id,name:c.name,kicker:'基因进化',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='armedSupport'){const c=ARMED_CARD_BY_ID[e.cardId];Object.assign(base,{ordinaryBranch:c.purchase==='node'||c.purchase==='orange'?undefined:'armed',armedId:c.id,name:c.name,kicker:'武装支援'+(c.quality==='purple'?' · 普通紫卡':''),flavour:'',stat:c.brief,detail:armedWorldDetail(w,c),art:'support',rank:c.purchase==='rank'||c.purchase==='white-rank'?e.expectedRank+1:undefined});}
  if(e?.kind==='bio'){const c=BIO_BY_ID[e.cardId];Object.assign(base,{bioId:c.id,ordinaryBranch:'bio',name:c.name,kicker:'生化协同'+(c.quality==='purple'?' · 普通紫卡':''),stat:c.brief,detail:c.detail,art:'support',rank:c.maxRank>1?e.expectedRank+1:undefined});}
@@ -113,6 +115,7 @@ export function catalogueCards(w:World):readonly CatalogueCard[]{if(catalogueDef
  for(const race of RACES)for(const [id,d] of Object.entries(EXPEDITION_CARD_DEFINITIONS))result.push({id:race+':'+id,race,group:'efficiency',rarity:'white',name:d.name,kicker:'培养总览',flavour:'整备部队，守住前线。',stat:cardEffectCopy(id as ExpeditionCardEffect,d.values[0]),detail:d.values.map((v,i)=>RARITIES[qualityList[i]].name+'：'+cardEffectCopy(id as ExpeditionCardEffect,v)).join(' ')+' 累计上限 '+d.cap,icon:'tech.attack',art:'training'});
  for(const race of RACES)for(const [id,d] of Object.entries(SUPPORT_COPY)){if(race==='terran'&&['mines','mutation'].includes(id))continue;const meta=CARD_PRESENTATION.find(c=>c.race===race&&c.sourceId===`support.${race}.${id}`);result.push({id:`${race}:support.${race}.${id}`,race,group:'support',rarity:d.rarity,name:d.names[RACES.indexOf(race)],kicker:meta?.kicker??'种族战术',flavour:meta?.flavour??'备好战术，迎击敌军。',stat:d.copy.split('；')[0],detail:d.copy,icon:meta?.icon??'tech.attack',art:meta?.art??id});}
  for(const c of BIO_CARDS)result.push({...bioCardView(c),group:'support'});
+ for(const c of PLAGUE_CARDS)result.push({id:c.id,race:'zerg',rarity:c.quality,name:c.name,kicker:'瘟疫侵蚀',flavour:'',stat:c.brief,detail:c.detail,art:'support',icon:'tech.attack',group:'support',minerals:c.price[0],gas:c.price[1]});
  for(const c of EVOLUTION_CARDS)result.push({id:c.id,race:'zerg',rarity:c.quality,name:c.name,kicker:'基因进化',flavour:'',stat:c.brief,detail:c.detail,art:'support',icon:'tech.attack',group:'support',minerals:c.price[0],gas:c.price[1]});
  for(const c of ZERG_SWARM_CARDS){
   const copy=swarmCardCopy(c.short);
@@ -133,6 +136,11 @@ function eliteChoices(w:World,f:FamilyId,id:string,nav:IntermissionNavigation,co
 export function restCards(w:World):CardView[]{
  const race=w.expedition.race,quote=w.previewRepair(w.allies().filter(u=>!u.temporary&&!u.summonOwnerId).map(u=>u.id)),hurt=!!quote&&quote.health>0,canPay=!!quote&&w.wallet.minerals>=quote.minerals&&w.wallet.gas>=quote.gas;
  const result:CardView[]=[{id:'repair',race,rarity:'white',name:'修复部队',kicker:'战地休整',flavour:'补好伤口，重新列队。',stat:hurt?'恢复 '+Math.ceil(quote.health)+' 生命':'生命已满',detail:'可选择全队或一个兵种。费用按当前缺失生命计算；生命已满时无需支付。',icon:'tech.heal',art:'recovery',minerals:quote?.minerals??0,gas:quote?.gas??0,action:'repair-all',attrs:`data-family="" data-quote="${esc(quote?.id??'')}"`,detailAction:'ui-rest-repair',detailAttrs:'',owned:!hurt,short:hurt&&!canPay,label:hurt?'修复全队':'无需修复'}];
+ const plague=w.expedition.plague;
+ if(plague?.ranks['ZPL-O01']){
+  const level=Math.min(3,1+Math.floor(plague.active/7200)),price=w.revivalCost(level),alive=plague.queenDead===undefined,paid=!!plague.queenPaid;
+  result.push({id:'plague-queen',race,rarity:'orange',name:'毒虫之王',kicker:'英雄复活',flavour:'',stat:alive?'在队':paid?'下关归队':'阵亡',detail:'复活母虫，下关随队归来。',art:'support',icon:'unit.queen',rank:level,minerals:price.minerals,gas:price.gas,owned:alive,pending:paid,locked:alive||paid||w.phase!=='reward'||w.wallet.minerals<price.minerals||w.wallet.gas<price.gas,action:'revive-plague-queen',label:alive?'在队':paid?'已安排':'复活'});
+ }
  for(const [id,h] of w.heroes){const alive=!!w.heroEntity(id)?.hp,p=w.revivalCost(h.rank),pending=h.revivePaid||h.awaitingSpawn,detail='复活这位 '+rankLabel(h.rank)+' 级英雄。'+(alive?'英雄仍在队伍，无需复活。':pending?'已支付复活费用，下关归队。':'保留原有军衔，下关归队。');result.push({id,race,rarity:'orange',name:HEROES[id].name,kicker:'英雄复活',flavour:'战场，还在等你回来。',stat:alive?'在队':pending?'下关归队':'阵亡 → 返回队伍',detail,identity:id,icon:'hero.'+id,art:'hero',rank:h.rank,minerals:p.minerals,gas:p.gas,owned:alive,pending,locked:!w.canReviveHero(id),reason:alive?'在队':pending?(h.awaitingSpawn?'待部署':'下关归队'):w.phase!=='reward'?'休整时复活':undefined,short:!alive&&!pending&&(w.wallet.minerals<p.minerals||w.wallet.gas<p.gas),action:'revive',attrs:`data-id="${id}"`,detailAction:'ui-info',detailAttrs:`data-title="${esc(HEROES[id].name)}" data-copy="${esc(detail)}"`,label:alive?'在队':pending?'已安排':'复活'});}
  return result;
 }

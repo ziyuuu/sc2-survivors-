@@ -8,6 +8,7 @@ import {mechanicalRank,formalDoomsdayMember} from './doomsday-roster';
 import {launchPendingMechanical,resolveMechanicalDerived} from './doomsday-weapons';
 import {funRelation} from '../encounters/relations';
 import {equipmentAreaRadius,equipmentAreaFactor,equipmentAreaBonuses,equipmentCluster} from '../starship/weapon-areas';
+import {bonus as plagueBonus,statLoss as plagueLoss} from './plague-ledger';
 import {cloneCombatSource,equipmentPatternDamage} from '../starship/runtime';
 import {protossEliteFlightImpact} from './protoss-elite-runtime';
 import {isTerranEliteId} from '../../data/terran-elites';
@@ -52,6 +53,7 @@ export function launchWeaponFlight(w:World,u:Entity,target:Body,bonuses:Bonus[],
  const p:WeaponFlight={targetFlying:target.flying,primary,id:w.nextId++,attackId:`${u.id}:${u.shotSequence}`,source:cloneCombatSource(w,u),target:target.id,
   from:{x:u.x,z:u.z},point:{x:u.x,z:u.z},lastSeen:{x:target.x,z:target.z},start:w.time,expires:w.time+8,speed,lost:false,
   damage:u.weaponDamage,bonuses:bonuses.map(b=>({...b})),hits:hitsOverride??unitData(u).attacks,shieldBonus,crit,enemyFactor:w.enemyDamageFactor(u),apm:(talentModifiers(w,u).apmDuplicate??0)>0,hop:0,seen:[]};
+ if(w.expedition.plague)p.source.plagueShot={loss:plagueLoss(w,u,'attack'),gain:plagueBonus(w,u,'attack')};
  if(u.unitType==='brood_lord'&&u.enemySix&&!u.zergSix?.temp){
   p.zergLanding=u.zergSix?.warning??{point:{x:target.x,z:target.z},at:w.time+.7};
   p.lastSeen={...p.zergLanding.point};

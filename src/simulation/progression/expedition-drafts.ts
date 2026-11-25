@@ -1,3 +1,4 @@
+import {PLAGUE_CARDS,PLAGUE_BY_ID,type PlagueId} from '../../data/zerg-plague';
 import {EVOLUTION_CARDS,EVOLUTION_BY_ID,type EvolutionId} from '../../data/zerg-evolution';
 import {ZERG_SWARM_CARDS,ZERG_SWARM_BY_ID,type ZswCardId} from '../../data/zerg-swarm';
 import {swarmCardCopy} from '../../data/zerg-swarm-copy';
@@ -31,6 +32,7 @@ export type ExpeditionOfferEffect=
  | {kind:'armedSupport';cardId:ArmedId;expectedRank:number;expectedReserve:number}
  | {kind:'doomsday';cardId:DoomsdayId;expectedRank:number}
  | {kind:'bio';cardId:BioId;expectedRank:number}
+ | {kind:'plague';cardId:PlagueId;expectedRank:number}
  | {kind:'evolution';cardId:EvolutionId;expectedRank:number}
  | {kind:'zergSwarm';cardId:ZswCardId;expectedRank:number}
  | {kind:'specialTicket';stage:number;challenge:import('../special-stages/state').SpecialStageKind}
@@ -76,6 +78,7 @@ export interface ExpeditionDraftContext {
  supportLegal?:(kind:SupportCard)=>boolean;
  armedLegal?:(id:ArmedId)=>boolean;
  bioLegal?:(id:BioId)=>boolean;
+ plagueLegal?:(id:PlagueId)=>boolean;
  evolutionLegal?:(id:EvolutionId)=>boolean;
  swarmLegal?:(id:ZswCardId)=>boolean;
  doomsdayLegal?:(id:DoomsdayId)=>boolean;
@@ -218,6 +221,7 @@ function reinforcementPool(ctx:ExpeditionDraftContext,shop=false,reference=false
  if(armed&&ctx.doomsdayLegal)for(const c of DOOMSDAY_CARDS)if(!['node','orange'].includes(c.purchase)&&(reference?ctx.doomsdayReady?.(c.id)??ctx.doomsdayLegal(c.id):ordinaryBuildCardAllowed(ctx.state,c.id)&&ctx.doomsdayLegal(c.id)))result.push({id:'doomsday.'+c.id,name:c.name,description:DOOMSDAY_BRIEF[c.id],icon:'tech.attack',rarity:c.quality,kind:'buff',value:c.id,effect:{kind:'doomsday',cardId:c.id,expectedRank:doomsdayRank(ctx.state.doomsday,c.id)},category:'synergy',group:'doomsday.'+c.id,immediate:true});
  if(armed&&ctx.bioLegal)for(const c of BIO_CARDS)if(c.purchase!=='node'&&c.purchase!=='orange'&&(reference||ordinaryBuildCardAllowed(ctx.state,c.id)&&ctx.bioLegal(c.id)))result.push({id:'bio.'+c.id,name:c.name,description:c.brief,icon:'tech.heal',rarity:c.quality,kind:'buff',value:c.id,effect:{kind:'bio',cardId:c.id,expectedRank:bioRank(ctx.state,c.id)},category:'synergy',group:'bio.'+c.id,immediate:true});
  if(shop&&ctx.state.race==='zerg'&&!ctx.tutorialFixed&&ctx.swarmLegal)for(const c of ZERG_SWARM_CARDS)if(c.purchase!=='node'&&c.purchase!=='orange'&&(reference?(c.quality!=='purple'||ctx.state.build?.main==='zerg-swarm'):ctx.swarmLegal(c.id)))result.push({id:'zerg-swarm.'+c.id,name:c.name,description:swarmCardCopy(c.short).brief,icon:'tech.attack',rarity:c.quality,kind:'buff',value:c.id,effect:{kind:'zergSwarm',cardId:c.id,expectedRank:ctx.state.zergSwarm?.ranks[c.id]??0},category:'synergy',group:'zerg-swarm.'+c.id,immediate:true});
+ if(shop&&ctx.state.race==='zerg'&&!ctx.tutorialFixed&&ctx.plagueLegal)for(const c of PLAGUE_CARDS)if(c.purchase!=='node'&&c.purchase!=='orange'&&(reference?(c.quality!=='purple'||ctx.state.build?.main==='zerg-plague'):ctx.plagueLegal(c.id)))result.push({id:'zerg-plague.'+c.id,name:c.name,description:c.brief,icon:'tech.attack',rarity:c.quality,kind:'buff',value:c.id,effect:{kind:'plague',cardId:c.id,expectedRank:ctx.state.plague?.ranks[c.id]??0},category:'synergy',group:'zerg-plague.'+c.id,immediate:true});
  if(shop&&ctx.state.race==='zerg'&&!ctx.tutorialFixed&&ctx.evolutionLegal)for(const c of EVOLUTION_CARDS)if(c.purchase!=='node'&&c.purchase!=='orange'&&(reference?(c.quality!=='purple'||ctx.state.build?.main==='zerg-evolution'):ctx.evolutionLegal(c.id)))result.push({id:'zerg-evolution.'+c.id,name:c.name,description:c.brief,icon:'tech.attack',rarity:c.quality,kind:'buff',value:c.id,effect:{kind:'evolution',cardId:c.id,expectedRank:ctx.state.evolution?.ranks[c.id]??0},category:'synergy',group:'zerg-evolution.'+c.id,immediate:true});
  if(shop&&ctx.funShop)for(const c of reference?funShopCatalogue():funShopCandidates(ctx.funShop,ctx.difficulty))result.push({...c,kind:'buff',value:c.item,effect:{kind:'funShop',item:c.item,level:c.level,expected:c.expected},category:'synergy',group:'fun-shop.'+c.item,immediate:true});
  for(const group of ['firepower','defense'] as const)for(const [i,rarity] of RARITIES.entries())if(teamCardLegal(ctx.state,group,rarity))result.push({id:teamCardKey(group,rarity),name:group==='firepower'?'全军火力':'全军防御',description:group==='firepower'?`伤害 +${TEAM_CARD_VALUES.damage[i]*100}% · 攻速 +${TEAM_CARD_VALUES.speed[i]*100}%`:`生命与护盾 +${TEAM_CARD_VALUES.health[i]*100}% · 护甲 +${TEAM_CARD_VALUES.armor[i]}`,icon:group==='firepower'?'tech.attack':'tech.armor',rarity,kind:'buff',value:teamCardKey(group,rarity),effect:{kind:'teamCard',group,rarity},category:'core',group,immediate:true});
@@ -265,15 +269,16 @@ function shopReferencePool(ctx:ExpeditionDraftContext){
 function shopWeights(ctx:ExpeditionDraftContext,reference:readonly Candidate[],immediate:boolean){
  const result=new Map<string,number>(),rarities=shopRarityWeights(expeditionRarityWeights(ctx.stage),ctx.funShop?.dice??0,ctx.highQualityWeight??0);
  for(const rarity of RARITIES){
-  const tier=reference.filter(c=>c.rarity===rarity&&(!immediate||c.immediate)),fun=tier.filter(c=>c.effect.kind==='support'||c.effect.kind==='funShop'||c.effect.kind==='armedSupport'||c.effect.kind==='doomsday'||c.effect.kind==='bio'||c.effect.kind==='zergSwarm'||c.effect.kind==='evolution'),other=tier.filter(c=>!fun.includes(c));
+  const tier=reference.filter(c=>c.rarity===rarity&&(!immediate||c.immediate)),fun=tier.filter(c=>c.effect.kind==='support'||c.effect.kind==='funShop'||c.effect.kind==='armedSupport'||c.effect.kind==='doomsday'||c.effect.kind==='bio'||c.effect.kind==='zergSwarm'||c.effect.kind==='evolution'||c.effect.kind==='plague'),other=tier.filter(c=>!fun.includes(c));
   const assign=(items:Candidate[],mass:number)=>{const weights=items.map(c=>candidateWeight(ctx,c,tier)),total=weights.reduce((n,v)=>n+v,0);items.forEach((c,i)=>result.set(c.id,total?mass*weights[i]/total:0));};
   const mass=rarities[tierIndex(rarity)],funMass=mass*(other.length?.25:1),mechanical=fun.filter(c=>c.effect.kind==='doomsday');
-  if(fun.some(c=>c.effect.kind==='evolution')){
-   const swarm=fun.filter(c=>c.effect.kind==='zergSwarm'),evo=fun.filter(c=>c.effect.kind==='evolution'),common=fun.filter(c=>c.effect.kind!=='evolution'&&c.effect.kind!=='zergSwarm');
-   const massOf=(a:Candidate[])=>a.reduce((n,c)=>n+candidateWeight(ctx,c,tier),0);
-   const ref=massOf(swarm.length?swarm:evo),branchMass=funMass*ref/(ref+massOf(common)),main=ctx.state.build?.main;
-   const a=swarm.length?(main==='zerg-evolution'?.5:1):0,b=evo.length?(main==='zerg-swarm'?.5:1):0;
-   assign(common,funMass-branchMass);assign(swarm,branchMass*a/(a+b));assign(evo,branchMass*b/(a+b));
+  if(fun.some(c=>c.effect.kind==='evolution'||c.effect.kind==='plague')){
+   const groups=([{kind:'zergSwarm',branch:'zerg-swarm'},{kind:'evolution',branch:'zerg-evolution'},{kind:'plague',branch:'zerg-plague'}] as const).map(g=>({...g,cards:fun.filter(c=>c.effect.kind===g.kind)})).filter(g=>g.cards.length);
+   const common=fun.filter(c=>!groups.some(g=>g.kind===c.effect.kind)),main=ctx.state.build?.main;
+   const massOf=(items:Candidate[])=>items.reduce((n,c)=>n+candidateWeight(ctx,c,tier),0);
+   const ref=massOf(groups[0].cards),branchMass=funMass*ref/(ref+massOf(common));
+   const weight=(branch:string)=>main&&main!==branch?.5:1,total=groups.reduce((n,g)=>n+weight(g.branch),0);
+   assign(common,funMass-branchMass);for(const g of groups)assign(g.cards,branchMass*weight(g.branch)/total);
   }else if(!mechanical.length)assign(fun,funMass);
   else {
    const armed=fun.filter(c=>c.effect.kind==='armedSupport'),common=fun.filter(c=>c.effect.kind!=='armedSupport'&&c.effect.kind!=='doomsday'&&c.effect.kind!=='bio');
@@ -355,6 +360,7 @@ function shopPrice(c:Candidate){
  const effect=c.effect;
  if(effect.kind==='armedSupport'){const [minerals,gas]=ARMED_CARD_BY_ID[effect.cardId].price;return {minerals,gas};}
  if(effect.kind==='zergSwarm'){const [minerals,gas]=ZERG_SWARM_BY_ID[effect.cardId].price;return {minerals,gas};}
+ if(effect.kind==='plague'){const [minerals,gas]=PLAGUE_BY_ID[effect.cardId].price;return {minerals,gas};}
  if(effect.kind==='evolution'){const [minerals,gas]=EVOLUTION_BY_ID[effect.cardId].price;return {minerals,gas};}
  if(effect.kind==='bio'){const [minerals,gas]=BIO_BY_ID[effect.cardId].price;return {minerals,gas};}
  if(effect.kind==='doomsday'){const [minerals,gas]=DOOMSDAY_CARD_BY_ID[effect.cardId].price;return {minerals,gas};}
@@ -410,6 +416,7 @@ export function canTakeExpeditionOffer(ctx:ExpeditionDraftContext,offer:Expediti
 function shopEffectLegal(ctx:ExpeditionDraftContext,effect:ExpeditionOfferEffect){
  if(effect.kind==='armedSupport')return armedPurchaseLegal(ctx.state.support,effect.cardId)&&armedRank(ctx.state.support,effect.cardId)===effect.expectedRank&&(ctx.state.support.armed?.reserves[effect.cardId]??0)===effect.expectedReserve&&!!ctx.armedLegal?.(effect.cardId);
  if(effect.kind==='zergSwarm')return !!ctx.swarmLegal?.(effect.cardId)&&(ctx.state.zergSwarm?.ranks[effect.cardId]??0)===effect.expectedRank;
+ if(effect.kind==='plague')return !!ctx.plagueLegal?.(effect.cardId)&&(ctx.state.plague?.ranks[effect.cardId]??0)===effect.expectedRank;
  if(effect.kind==='evolution')return !!ctx.evolutionLegal?.(effect.cardId)&&(ctx.state.evolution?.ranks[effect.cardId]??0)===effect.expectedRank;
  if(effect.kind==='bio')return !!ctx.bioLegal?.(effect.cardId)&&bioRank(ctx.state,effect.cardId)===effect.expectedRank;
  if(effect.kind==='doomsday')return doomsdayPurchaseLegal(ctx.state,effect.cardId)&&doomsdayRank(ctx.state.doomsday,effect.cardId)===effect.expectedRank&&!!ctx.doomsdayLegal?.(effect.cardId);

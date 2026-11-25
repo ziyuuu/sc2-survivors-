@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {sc2BodyBounds,sc2ModelScale} from '../loaders/sc2-materials';
 import {mapAnimations,weaponAttachmentNames} from '../loaders/animations';
+import {plagueJoints} from './plague-joints';
 import {limbRoot,limbTip} from './evolution-limb';
 import {bodyOutline} from './body-outline';
 import {withDoomsdayClips} from './doomsday-clips';
@@ -50,6 +51,24 @@ function* samples(gltf:GLTF,height:number,normalization?:THREE.Matrix4,unitScale
     const tip=limbTip(nodes,joint);if(tip)anatomy.push({key:'SeveredTip',...tip});
    }
   }
+  // These joints belong to the striking blades and the acid sac in the source rigs.
+  // Distal vertices keep the film on the skin even on elite variants with longer blades.
+  const family=profile?.replace(/^elite\./,'').split('.')[0];
+  if(profile==='queen'||profile==='zerg_broodling'){
+   const sockets=profile==='queen'?[['OilLeft','Bone07mirrored'],['OilRight','Bone03mirrored'],['OilTail','BoneOuterButt'],['OilFringeL','Bone17'],['OilFringeR','Bone23']]:
+    [['MistLeft','Bone_wingfront_L01'],['MistRight','Bone_wingfront_R01']];
+   for(const [key,name] of sockets){
+    const attachment=nodes[0].skeleton.bones.find(b=>b.name.replace(/[()]/g,'')===name);
+    if(attachment)anatomy.push({key,attachment,offset:new THREE.Vector3()});
+   }
+  }
+  const joints=plagueJoints(profile,nodes[0].skeleton.bones);
+  if(joints)for(const [i,joint] of joints.entries()){
+   if(!joint)continue;
+   const tip=limbTip(nodes,joint);if(!tip)continue;
+   const side=i?'R':'L';
+   anatomy.push({key:'FilmRoot'+side,attachment:joint,offset:new THREE.Vector3()},{key:'FilmTip'+side,...tip});
+  }
   if(bioRig(profile)){
    const bones=nodes[0].skeleton.bones;
    const shoulder=bones.find(b=>leftArmorWeight(b.name)===1)??bones.find(b=>leftArmorWeight(b.name)>0);
@@ -62,7 +81,7 @@ function* samples(gltf:GLTF,height:number,normalization?:THREE.Matrix4,unitScale
    const layout=clips.get(clip.name)!,mounts:{key:string;attachment:THREE.Object3D;points:THREE.Vector3[];offset?:THREE.Vector3}[]=[];
    for(const side of mountSides){const attachment=weaponAttachmentNames(clip.name,profile,side).map(name=>gltf.scene.getObjectByName(name)).find(Boolean);if(attachment)mounts.push({key:clip.name+(side?':'+side:''),attachment,points:[]});}
    const overhead=gltf.scene.getObjectByName('Ref_Overhead');if(overhead)mounts.push({key:clip.name+':Overhead',attachment:overhead,points:[]});
-   for(const joint of anatomy)mounts.push({key:clip.name+':'+joint.key,attachment:joint.attachment,offset:joint.offset,points:[]});
+   for(const joint of anatomy)if(!joint.key.startsWith('Film')||/attack/i.test(clip.name)||family==='baneling'&&clip===actions.idle)mounts.push({key:clip.name+':'+joint.key,attachment:joint.attachment,offset:joint.offset,points:[]});
    for(const side of ['Left','Right']){const foot=gltf.scene.getObjectByName('Evt_FootPrint'+side);if(foot)mounts.push({key:clip.name+':Foot'+side,attachment:foot,points:[]});}
    mixer.stopAllAction();const action=mixer.clipAction(clip).reset().setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.play();
    for(let frame=0;frame<layout.frames;frame++){

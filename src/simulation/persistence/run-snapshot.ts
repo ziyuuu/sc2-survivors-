@@ -6,8 +6,8 @@ import type {EnemySpecialsSnapshot} from '../combat/enemy-specials';
 import type {Race} from '../../data/races';
 import type {Difficulty} from '../../data/stages';
 import type {FrozenTalentAllocation} from '../progression/permanent-profile';
-export const RUN_SCHEMA=28;
-export const PREVIOUS_RUN_SCHEMA=27;
+export const RUN_SCHEMA=29;
+export const PREVIOUS_RUN_SCHEMA=28;
 export const RUN_RULES=MVP_RULES;
 export interface RunConfig {
  contentPlan?:import('../progression/run-content').RunContentPlan;
@@ -18,4 +18,14 @@ export interface RunSnapshot {
  starship?:import('./starship-snapshot').StarshipSnapshot;
  schema:typeof RUN_SCHEMA;rules:typeof RUN_RULES;config:RunConfig;map:string;seed:number;autoWaves:boolean;sandbox:boolean;
  state:RunData;statuses:{serial:number;entries:CombatStatus[]};specials:EnemySpecialsSnapshot;
+}
+
+export function migrateRun(snapshot:RunSnapshot):RunSnapshot{
+ const version=Number(snapshot?.schema);
+ if(![26,27,28].includes(version))return snapshot;
+ const exp=snapshot.state?.expedition;
+ if(version===26&&exp?.zergSwarm)throw Error('旧续局版本含无效增殖状态');
+ if(version<=27&&exp?.evolution)throw Error('旧续局版本含无效进化状态');
+ if(exp?.plague||exp?.build?.counts?.['zerg-plague']!==undefined||snapshot.state?.weaponFlights?.some(p=>p.source.plagueOrigin))throw Error('旧续局版本含无效瘟疫状态');
+ return {...snapshot,schema:RUN_SCHEMA};
 }

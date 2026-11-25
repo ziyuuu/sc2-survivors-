@@ -3,6 +3,7 @@ import {HEROES,type HeroId} from '../data/heroes';
 import type {Difficulty} from '../data/stages';
 import {COMBAT_FX_PROFILES} from '../render/effects/combat-fx-profile';
 import {evolutionCueModels} from '../render/effects/evolution-cue-art';
+import {PLAGUE_SOURCE_FX} from '../data/zerg-plague';
 import catalog from '../render/effects/source/catalog.json';
 
 export interface CombatPreloadPlan {sources:string[];heroes:HeroId[]}
@@ -45,7 +46,7 @@ export function combatPreloadPlan(scope:CombatPreloadScope):CombatPreloadPlan {
  const sources=new Set(Object.keys(catalog).filter(id=>!routed.has(id)));
  // Equipment healing uses the native Medic layer even without a Medivac.
  sources.add('MedicHealModel');
- if(scope.race==='zerg')for(const id of evolutionCueModels)sources.add(id);
+ if(scope.race==='zerg')for(const id of [...evolutionCueModels,...PLAGUE_SOURCE_FX])sources.add(id);
  for(const profile of COMBAT_FX_PROFILES.values())if(required.has(profile.family))for(const id of Object.values(profile.models).flat())sources.add(id);
  return {sources:[...sources].sort(),heroes:[...heroes].sort()};
 }

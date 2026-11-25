@@ -18,7 +18,7 @@ export class RigidSourceBatch {
   return new RigidSourceBatch(resource,scene);
  }
  private object:THREE.Object3D;private mixer:THREE.AnimationMixer;private actions:Map<string,THREE.AnimationAction>;private activeClip?:string;
- private parts:Part[]=[];private capacity=64;private count=0;private poses:SourcePhase[]=[];private phases=new Map<string,Map<number,Pose[]>>();
+ private parts:Part[]=[];private capacity=64;private count=0;private poses:{phase:SourcePhase;surface:SourceEffectRequest['weaponSurface']}[]=[];private phases=new Map<string,Map<number,Pose[]>>();
  constructor(private resource:SourceEffectResource,private scene:THREE.Scene){
   this.object=clone(resource.gltf!.scene);this.mixer=new THREE.AnimationMixer(this.object);this.actions=new Map(resource.gltf!.animations.map(c=>[c.name,this.mixer.clipAction(c)]));
   this.object.traverse(n=>{if(!(n instanceof THREE.SkinnedMesh))return;const m=n.material as THREE.Material,r=resource.materials.find(r=>r.base===m||r.base.name===m.name)!;this.parts.push({node:n,bone:rigidBone(n),resource:r,mesh:null!,surface:null!,normal:null!,rawNormal:null!});});this.grow(64);
@@ -29,7 +29,7 @@ export class RigidSourceBatch {
    const compile=part.surface.material.onBeforeCompile,key=part.surface.material.customProgramCacheKey;
    part.surface.material.onBeforeCompile=(shader,renderer)=>{compile.call(part.surface.material,shader,renderer);shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute mat3 sourceRigidNormal;attribute mat3 sourceRigidRawNormal;').replace('#include <defaultnormal_vertex>',THREE.ShaderChunk.defaultnormal_vertex.replace('mat3 im = mat3( instanceMatrix );','mat3 im = sourceRigidNormal;').replace('transformedNormal /= vec3( dot( im[ 0 ], im[ 0 ] ), dot( im[ 1 ], im[ 1 ] ), dot( im[ 2 ], im[ 2 ] ) );','')).replace('mat3(instanceMatrix)*mat3(unitTransform)*normal','sourceRigidRawNormal*normal');};
    part.surface.material.customProgramCacheKey=()=>key.call(part.surface.material)+':rigid-native-normal-v2';
-   if(old){mesh.instanceMatrix.array.set(old.instanceMatrix.array);part.normal.array.set(oldNormal.array);part.rawNormal.array.set(oldRawNormal.array);for(let i=0;i<this.count;i++)part.surface.write(i,{clip:this.poses[i].clip.name,seconds:this.poses[i].seconds});old.removeFromParent();old.geometry.dispose();old.dispose();oldSurface.material.dispose();oldSurface.texture.dispose();}
+   if(old){mesh.instanceMatrix.array.set(old.instanceMatrix.array);part.normal.array.set(oldNormal.array);part.rawNormal.array.set(oldRawNormal.array);for(let i=0;i<this.count;i++)part.surface.write(i,{clip:this.poses[i].phase.clip.name,seconds:this.poses[i].phase.seconds},this.poses[i].surface);old.removeFromParent();old.geometry.dispose();old.dispose();oldSurface.material.dispose();oldSurface.texture.dispose();}
   }}
  begin(){this.count=0;this.poses.length=0;this.phases.clear();}
  add(request:SourceEffectRequest,phase:SourcePhase){
@@ -39,7 +39,7 @@ export class RigidSourceBatch {
    transforms=this.parts.map(p=>{const matrix=new THREE.Matrix4().multiplyMatrices(p.node.skeleton.bones[p.bone].matrixWorld,p.node.skeleton.boneInverses[p.bone]).multiply(p.node.bindMatrix);return {matrix,node:p.node.matrixWorld.clone(),skin:new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().multiplyMatrices(p.node.bindMatrixInverse,matrix))};});times.set(phase.seconds,transforms);
   }
   const placement=sourcePlacement(this.resource.definition,request.placement,request.age).multiply(undoConversion);
-  for(let n=0;n<this.parts.length;n++){const p=this.parts[n],pose=transforms[n],normal=new THREE.Matrix3().getNormalMatrix(new THREE.Matrix4().multiplyMatrices(placement,pose.node));p.rawNormal.array.set(normal.elements,this.count*9);normal.multiply(pose.skin);p.normal.array.set(normal.elements,this.count*9);p.mesh.setMatrixAt(this.count,new THREE.Matrix4().multiplyMatrices(placement,pose.matrix));p.surface.write(this.count,{clip:phase.clip.name,seconds:phase.seconds});}this.poses.push(phase);this.count++;
+  for(let n=0;n<this.parts.length;n++){const p=this.parts[n],pose=transforms[n],normal=new THREE.Matrix3().getNormalMatrix(new THREE.Matrix4().multiplyMatrices(placement,pose.node));p.rawNormal.array.set(normal.elements,this.count*9);normal.multiply(pose.skin);p.normal.array.set(normal.elements,this.count*9);p.mesh.setMatrixAt(this.count,new THREE.Matrix4().multiplyMatrices(placement,pose.matrix));p.surface.write(this.count,{clip:phase.clip.name,seconds:phase.seconds},request.weaponSurface);}this.poses.push({phase,surface:request.weaponSurface});this.count++;
  }
  end(){for(const p of this.parts){commitInstances(p.mesh,this.count);uploadActive(p.normal,this.count);uploadActive(p.rawNormal,this.count);p.surface.flush();}}
  async prepare(compile:(root:THREE.Object3D,displacement:boolean)=>Promise<unknown>){for(const p of this.parts){const count=p.mesh.count,visible=p.mesh.visible;p.mesh.count=1;p.mesh.visible=true;try{await compile(p.mesh,false);}finally{p.mesh.count=count;p.mesh.visible=visible;}}}
