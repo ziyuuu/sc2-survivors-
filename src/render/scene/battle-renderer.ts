@@ -1,3 +1,4 @@
+import {PlagueViews} from '../effects/plague-views';
 import {swarmSize} from '../../simulation/combat/zerg-swarm-density';
 import {doomsdayMaterial} from '../materials/doomsday-material';
 import {activeDoomsdaySword} from '../../simulation/combat/doomsday-melee';
@@ -159,6 +160,8 @@ export class BattleRenderer {
  private corpses=new Map<number,{scale:number;type:string;x:number;z:number;y:number;facing:number;at:number;revealed:boolean;evolutionFinish?:number;evolutionVessels?:number;evolutionDye?:number;metalShell?:boolean;refit?:readonly [number,number,number,number];apparition?:ReturnType<typeof equipmentApparition>;teamColor?:readonly [number,number,number]}>();
  /** Shorter hit feedback for friendly units during the six-unit trial. */
  restrainedFriendlyFeedback=false;
+ private plagueViews?:PlagueViews;
+ plaguePresentation(){return this.plagueViews?.report();}
  private evolutionViews?:EvolutionViews;
  private drawnLimbs=0;
  evolutionPresentation(){return this.evolutionViews?{...this.evolutionViews.report(),detachedLimbs:this.drawnLimbs}:undefined;}
@@ -224,7 +227,7 @@ export class BattleRenderer {
   canvas.addEventListener('webglcontextrestored',()=>{restoreMaterialUploads();this.adaptiveTimer?.restore();this.adaptive.reset();this.resize();this.sceneShadows.restore();this.contact.restore();world.announce('画面连接已恢复，请准备画面后继续');});
  }
  /** Retain GPU programs, original map and decoded models when starting a fresh run. */
- resetRun(){this.evolutionViews?.reset();this.lowSince=this.combatDetail==='low'?this.world.time:null;this.lowDanger.reset();this.stillPresentation=null;this.adaptiveTimer?.clear();this.adaptive.reset();this.resize();this.sourceCombatEffects.reset();this.distress.reset();this.distressLayer.hidden=true;this.nonHeroEffects.reset();this.protossEliteEffects.reset();this.zergEliteEffects.reset();this.eliteSupportEffects.reset();this.terranEliteEffects.reset();
+ resetRun(){this.plagueViews?.reset(this.world.expedition.plague);this.evolutionViews?.reset();this.lowSince=this.combatDetail==='low'?this.world.time:null;this.lowDanger.reset();this.stillPresentation=null;this.adaptiveTimer?.clear();this.adaptive.reset();this.resize();this.sourceCombatEffects.reset();this.distress.reset();this.distressLayer.hidden=true;this.nonHeroEffects.reset();this.protossEliteEffects.reset();this.zergEliteEffects.reset();this.eliteSupportEffects.reset();this.terranEliteEffects.reset();
   for(const v of this.missionViews.values())releaseBuildingView(v.root,v.mixer);this.missionViews.clear();
   for(const v of this.missionDeaths.values())releaseBuildingView(v.root,v.mixer);this.missionDeaths.clear();
   for(const prop of this.missionProps.values())releaseFunVisual(prop);this.missionProps.clear();
@@ -1162,6 +1165,13 @@ export class BattleRenderer {
   this.drawnLimbs=0;
   const armyPigment=evolutionPigment(evolution);
   const pooledReserve=!!(evolution?.hero&&evolution.ranks['EVO-N09']&&world.allies().some(u=>!u.temporary&&u.evolution?.reserve&&(!u.heroId||u.heroId===evolution.hero)));
+  if(world.expedition.plague&&!this.plagueViews)this.fx.plague=this.sourceCombatEffects.plague=this.plagueViews=new PlagueViews(this.scene);
+  this.plagueViews?.begin(world.expedition.plague,low,this.fx.bloodTexture,this.camera);
+  if(this.plagueViews){
+   const smoke=this.fx.batches.get('fx.hero-upgrade.smoke_wispy11')?.mesh.material as THREE.ShaderMaterial|undefined;
+   const vapor=this.fx.batches.get('fx.hero-upgrade.newsmoke01')?.mesh.material as THREE.ShaderMaterial|undefined;
+   this.plagueViews.orange.begin(world.time,this.camera,this.fx.bloodTexture,smoke?.uniforms.map.value,vapor?.uniforms.map.value,this.refraction.enabled);
+  }
   this.evolutionViews?.begin(evolution,world.time,low,pooledReserve,this.fx.bloodTexture);
   for(const event of world.visualEvents){
    if(event.serial<=this.lastVisual)continue;this.lastVisual=event.serial;
@@ -1232,8 +1242,15 @@ export class BattleRenderer {
     const hitAge=world.time-(this.hitTimes.get(u.id)??-100);
     const softHit=this.restrainedFriendlyFeedback&&u.team==='player';
     const hit=low||hitAge<0?0:Math.max(0,1-hitAge/(softHit?.12:.2))*(softHit?.28:1);
+    if(!held)this.plagueViews?.body(u,x,y,z,model.bodyHeight*presentationScale,model.bodyRadius*presentationScale);
+    if(!held&&this.plagueViews&&(u.plagueQueen||u.plagueLarva)){
+     const pos=new THREE.Vector3(x,y,z),yaw=redirect??u.facing;
+     if(u.plagueQueen)this.plagueViews.orange.queen(u,model,sampled.action,sampled.seconds,sampled.once,pos,yaw,presentationScale);
+     else this.plagueViews.orange.larva(u,model,sampled.action,sampled.seconds,sampled.once,pos,yaw,presentationScale);
+    }
+    const wet=!held&&world.expedition.plague?this.plagueViews?.weapon.body(world,u,model,sampled.action,sampled.seconds,this.animationMode==='complete',{x,y,z},sword?.facing??fleetPose?.facing??redirect??u.facing,presentationScale*recoveryScale)??0:0;
     if(!held)this.evolutionViews?.body(u,x,y,z,redirect??u.facing,model.bodyHeight*presentationScale,model.bodyRadius*presentationScale);
-    const mounts=model.add(x,y,z,sword?.facing??fleetPose?.facing??(u.unitType==='tank'?u.facing:redirect??u.facing),sampled.action,sampled.seconds,sampled.once,hit,presentationScale*recoveryScale,this.animationMode==='complete',sampled.attackSeconds,u.unitType==='tank'&&u.modeTimer<=0?(redirect??u.attackFacing)-u.facing:0,modelPresentationAccent(u)||(u.enemyTier==='boss'||u.enemyTier==='lord'?2:u.enemyTier==='elite'?1:0),sampled.attackKey,true,evolution&&u.team==='player'&&u.race==='zerg'||u.unitType==='evolution_xenomorph'||skin!==undefined||model.materialSurfaces.length||world.starship.projections.has(u.id)?{bioSurface:skin,evolutionWound:evolutionWound(evolution,u,world.time),evolutionFinish:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u),evolutionVessels:evolutionVessels(evolution,u,world.time),entityId:u.id,runId:world.runId??'',time:world.time,barrier:low?undefined:this.barrierMaterials.get(u.id),apparition:equipmentApparition(world,u.id),...unitMaterialIdentity(u,world.time),...doomsdayMaterial(world,u)}:undefined);
+    const mounts=model.add(x,y,z,sword?.facing??fleetPose?.facing??(u.unitType==='tank'?u.facing:redirect??u.facing),sampled.action,sampled.seconds,sampled.once,hit,presentationScale*recoveryScale,this.animationMode==='complete',sampled.attackSeconds,u.unitType==='tank'&&u.modeTimer<=0?(redirect??u.attackFacing)-u.facing:0,modelPresentationAccent(u)||(u.enemyTier==='boss'||u.enemyTier==='lord'?2:u.enemyTier==='elite'?1:0),sampled.attackKey,true,u.plagueQueen||wet||evolution&&u.team==='player'&&u.race==='zerg'||u.unitType==='evolution_xenomorph'||skin!==undefined||model.materialSurfaces.length||world.starship.projections.has(u.id)?{bioSurface:skin,evolutionWound:evolutionWound(evolution,u,world.time),evolutionFinish:u.plagueQueen?12+(world.time%4)/4:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u)+256*wet,evolutionVessels:evolutionVessels(evolution,u,world.time),entityId:u.id,runId:world.runId??'',time:world.time,barrier:low?undefined:this.barrierMaterials.get(u.id),apparition:equipmentApparition(world,u.id),...unitMaterialIdentity(u,world.time),...doomsdayMaterial(world,u)}:undefined);
     if(mounts)bioMounts?.set(u.id,mounts);
     const sever=u.evolutionInjury?.sever;
     if(sever&&u.hp>0&&!held){
@@ -1271,6 +1288,7 @@ export class BattleRenderer {
    if(!dying&&!held){const key=fleetPose&&world.entities.get(u.summonOwnerId??-1)?.heroId==='purifier_flagship'?'hero.purifier_flagship':fleetPose?.modelKey??this.modelKey(u),model=this.gpu.get(key),scale=presentationScale*recoveryScale;health({...u,x,z},y+(model?.bodyHeight??heights[u.unitType]*TUNING.unitScale)*scale,model?this.transformOutline(model.bodyOutline,this.matrix(x,y,z,scale,scale,scale,u.facing)):undefined);}
 
   }
+  this.plagueViews?.end(p=>this.ground(p),p=>this.visible(p));
   this.evolutionViews?.end(p=>this.ground(p),p=>this.visible(p));
   this.funVisuals.update(world,this.camera,this.viewportWidth,this.viewportHeight,p=>this.ground(p),u=>{const b=this.gpu.get(this.modelKey(u)),s=funPoses.get(u.id)?.scale??this.unitScale(u);return {height:(b?.bodyHeight??1)*s,radius:(b?.bodyRadius??u.unitRadius)*s};},u=>this.bodyVisible(u)&&world.visibleTo(u,'terran'),u=>funPoses.get(u.id));
   for(const [type,b] of this.batches){b.meshes.forEach((m,i)=>{const count=counts.get(type)??0;commitInstances(m,count);uploadActive(b.data[i],count);});}
@@ -1373,6 +1391,7 @@ export class BattleRenderer {
   this.nonHeroEffects.render(world,p=>this.visible(p),weaponMount,bodyHeight,bioMounts);
   this.protossEliteEffects.quality=this.fx.heroQuality;this.protossEliteEffects.render(world,p=>this.visible(p),weaponMount);this.zergEliteEffects.quality=this.fx.heroQuality;this.zergEliteEffects.render(world,this.camera,p=>this.visible(p),weaponMount);this.terranEliteEffects.render(world,this.camera,p=>this.visible(p),weaponMount);this.eliteSupportEffects.render(world,this.camera,p=>this.visible(p));this.confirmedHeroes.render(weaponMount,p=>this.visible(p));this.zergHeroes.render(p=>this.visible(p));this.protossHeroes.render(p=>this.visible(p));this.fx.render(world,this.camera,p=>this.visible(p),weaponMount);
   }else{world.heroAttackEvents=world.heroAttackEvents.filter(e=>!HEROES[e.packet.hero]);this.lowDanger.render(world,p=>this.visible(p));}
+  this.plagueViews?.finish();
   this.mapView?.updateEnvironment?.({effectsEnabled:!low,time:world.time,paused:world.paused,quality:this.quality,reducedMotion:!motion,camera:this.camera,seed:world.runConfig?.seed??0});
   const distress=this.distress.update(world,motion&&!low,this.cameraShake&&!low);this.distressLayer.hidden=low||world.phase!=='battle'||world.paused||world.requiresPlayerDecision;this.distressLayer.style.opacity=String(distress.opacity);this.distressLayer.dataset.boss=String(distress.boss);this.distressLayer.dataset.casualty=String(distress.casualty);
   const shake=!low&&this.cameraShake&&!world.paused?[...world.visualEvents].reverse().find(e=>e.kind==='skill-impact'&&e.heroId==='yamato_battlecruiser'&&world.time-e.time<.3):undefined;

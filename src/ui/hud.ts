@@ -1,3 +1,4 @@
+import {revivePlagueQueen} from '../simulation/combat/plague-orange';
 import {chooseDonor} from './presentation/evolution-donor';
 import {isEvoId} from '../data/zerg-evolution';
 import {needsDonor} from '../simulation/progression/evolution-acquisition';
@@ -229,6 +230,7 @@ export class HUD {
    else if(action==='elite-rescue-decline'){this.inputReset();world.declineEliteRescueRight(button.dataset.receipt!);}
    else if(action==='elite-cancel'){this.inputReset();world.cancelPendingEliteChoice(button.dataset.elite as EliteId);}
    else if(action==='repair-all'){const units=button.dataset.family?world.familyBodies(button.dataset.family as FamilyId):world.allies(),quote=world.previewRepair(units.filter(unit=>!unit.temporary&&!unit.summonOwnerId).map(unit=>unit.id));if(quote&&quote.id===button.dataset.quote)world.purchaseRepair(quote.id);}
+   else if(action==='revive-plague-queen')revivePlagueQueen(world);
    else if(action==='revive')world.reviveHero(button.dataset.id as HeroId);
    else if(action==='elite-replace'){const elite=ELITES[button.dataset.elite as EliteId];if(elite&&this.view.gpu.has(elite.model)&&this.view.assetsPending===0){this.inputReset();world.replaceWithElite(elite.id,Number(button.dataset.id));}}
    else if(action==='elite-assets-retry')this.onPrepareReinforcement();

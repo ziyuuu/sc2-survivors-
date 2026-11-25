@@ -1,0 +1,531 @@
+{
+  "version": 1,
+  "branch": "zerg-plague",
+  "idPrefix": "ZPL-",
+  "rulesRevision": "2026-11-25-weapon-venom",
+  "runSchema": {
+    "current": 28,
+    "planned": 29
+  },
+  "units": {
+    "duration": "simulation seconds",
+    "cd": "simulation seconds after success, per source and per card unless qualified",
+    "rankArrays": "I / II / III, with orange ranks determined by maturity",
+    "rate": "fraction",
+    "distance": "world units",
+    "A": "source weapon budget per R2",
+    "H": "equipped permanent maximum HP excluding temporary values"
+  },
+  "limits": {
+    "fixedHz": 60,
+    "baseTickSeconds": 1,
+    "attachedDots": 24,
+    "debuffs": 32,
+    "liveHostsPerLineage": 4,
+    "normalCaps": {"armor": 0.6, "attack": 0.45, "move": 0.5, "healing": 0.65},
+    "bossCapFactor": 0.5,
+    "ordinaryDotMinimum": 0.5,
+    "stationaryMaxSpeed": 0.05,
+    "orangeEngagementWindow": 6,
+    "orangeMaturity": [0, 120, 240]
+  },
+  "weapons": [
+    {"body": "zergling", "weapon": "Claws", "physical": true, "melee": "fast"},
+    {"body": "hydralisk", "weapon": "NeedleSpinesDamage", "variant": "ranged", "physical": true, "melee": null, "spine": true},
+    {"body": "hydralisk", "weapon": "NeedleSpinesDamage", "variant": "native-close-cycle", "physical": true, "melee": "fast", "spine": false},
+    {"body": "queen", "weapon": "Talons", "physical": true, "melee": "scythe"},
+    {"body": "queen", "weapon": "TalonsMissile", "physical": true, "melee": null, "spine": true},
+    {"body": "lurker", "weapon": "LurkerMP", "physical": true, "melee": null, "spine": true},
+    {"body": "ultralisk", "weapon": "KaiserBlades", "physical": true, "melee": "heavy"},
+    {"body": "aberration", "weapon": "primary-cleave", "physical": true, "melee": "heavy"}
+  ],
+  "venomWeapons": {
+    "roach": "acid", "ravager": "acid", "devourer": "acid", "baneling": "volatile",
+    "infestor": "infective", "viper": "infective", "queen/AcidSpines": "infective"
+  },
+  "venomProfiles": {
+    "acid": {"W03":["etch","armor"],"W04":["resin","move"],"W05":["blight",4]},
+    "volatile": {"W03":["scald","attack"],"W04":["sealant","healing"],"W05":["blister",2]},
+    "infective": {"W03":["spore-scab","healing"],"W04":["spore-bind","attack"],"W05":["spore-rot",6]}
+  },
+  "cards": [
+    {
+      "id": "ZPL-W01",
+      "name": "撕裂利爪",
+      "hook": "meleeHit",
+      "fluids": ["notch", "bruise", "clamp"],
+      "params": {
+        "chance": [0.35, 0.45, 0.55],
+        "fastArmorLoss": [0.04, 0.05, 0.06],
+        "heavyAttackLoss": [0.03, 0.04, 0.05],
+        "scytheHealingLoss": [0.06, 0.08, 0.1],
+        "duration": 4,
+        "cd": 0
+      }
+    },
+    {
+      "id": "ZPL-W02",
+      "name": "感染利爪",
+      "hook": "meleeHit",
+      "fluids": ["blood", "marrow", "sickle"],
+      "params": {
+        "chance": [0.3, 0.4, 0.5],
+        "fastTickA": [0.1, 0.14, 0.18],
+        "fastDuration": 4,
+        "heavyTickA": [0.14, 0.19, 0.24],
+        "heavyDuration": 3,
+        "scytheTickA": [0.08, 0.11, 0.14],
+        "scytheDuration": 6,
+        "cd": 0
+      }
+    },
+    {
+      "id": "ZPL-W03",
+      "name": "腐蚀毒液",
+      "hook": "nativeVenomHit",
+      "fluids": ["etch", "scald", "spore-scab"],
+      "params": {"chance": [0.3, 0.4, 0.5], "armorLoss": [0.04, 0.05, 0.06], "duration": 4, "cd": 0}
+    },
+    {
+      "id": "ZPL-W04",
+      "name": "粘稠毒液",
+      "hook": "nativeVenomHit",
+      "fluids": ["resin", "sealant", "spore-bind"],
+      "params": {"chance": [0.25, 0.35, 0.45], "moveLoss": [0.04, 0.06, 0.08], "duration": 4, "cd": 0}
+    },
+    {
+      "id": "ZPL-W05",
+      "name": "瘟疫毒液",
+      "hook": "nativeVenomHit",
+      "fluids": ["blight", "blister", "spore-rot"],
+      "params": {"chance": [0.3, 0.4, 0.5], "tickA": [0.12, 0.16, 0.2], "duration": 4, "cd": 0}
+    },
+    {
+      "id": "ZPL-W06",
+      "name": "体液感染",
+      "hook": "formalDeath",
+      "fluids": ["ichor"],
+      "params": {"blastA": [0.6, 0.85, 1.1], "radius": [2, 2.5, 3], "attackLoss": [0.05, 0.07, 0.09], "duration": 4, "cd": 0}
+    },
+    {"id": "ZPL-W07", "name": "潜伏病灶", "hook": "firstDot", "fluids": [], "params": {"extension": [1, 2, 3], "targetCd": 8}},
+    {
+      "id": "ZPL-W08",
+      "name": "钩爪留痕",
+      "hook": "meleeHit",
+      "fluids": [],
+      "params": {"chance": [0.4, 0.55, 0.7], "extension": [1, 1.5, 2], "sharedExtensionCap": 3, "cd": 2}
+    },
+    {
+      "id": "ZPL-W09",
+      "name": "蚀甲针孔",
+      "hook": "spineHit",
+      "fluids": ["pin"],
+      "params": {"chance": [0.35, 0.45, 0.55], "healingLoss": [0.08, 0.11, 0.14], "duration": 4, "cd": 1}
+    },
+    {
+      "id": "ZPL-G01",
+      "name": "瘟疫虫族",
+      "hook": "dotLifeLoss",
+      "fluids": ["heal-film"],
+      "params": {"lifeSteal": [0.06, 0.09, 0.12], "personalCapHPerSecond": 0.04}
+    },
+    {"id": "ZPL-G02", "name": "恶意侵蚀", "hook": "evaluateDebuff", "fluids": [], "params": {"magnitude": [1.1, 1.18, 1.26]}},
+    {
+      "id": "ZPL-G03",
+      "name": "瘟疫爆发",
+      "hook": "nativeHit",
+      "fluids": ["burst"],
+      "params": {"chance": [0.12, 0.18, 0.24], "targetCd": [3, 2.5, 2], "consume": 1}
+    },
+    {
+      "id": "ZPL-G04",
+      "name": "噩梦虫群",
+      "hook": "auraQuery",
+      "fluids": ["green-ward"],
+      "params": {"radius": 7, "distinctEnemies": [4, 3, 3], "mitigation": [0.12, 0.16, 0.2], "linger": 2}
+    },
+    {
+      "id": "ZPL-G05",
+      "name": "病血回流",
+      "hook": "unusedG01Heal",
+      "fluids": ["overflow"],
+      "params": {"fraction": [0.35, 0.5, 0.65], "radius": 6, "cd": 0.5, "targets": 1}
+    },
+    {
+      "id": "ZPL-G06",
+      "name": "滞毒胶质",
+      "hook": "targetMoved",
+      "fluids": [],
+      "params": {"movingTime": 1, "extension": [1, 1.5, 2], "sharedExtensionCap": 3, "targetCd": 3}
+    },
+    {"id": "ZPL-G07", "name": "双相毒囊", "hook": "applyOrRefresh", "fluids": [], "params": {"extension": [1, 2, 3], "sharedExtensionCap": 4, "targetCd": 5}},
+    {
+      "id": "ZPL-G08",
+      "name": "坏血沉积",
+      "hook": "consecutiveHits",
+      "fluids": ["sediment"],
+      "params": {"rounds": 2, "nextTickBonus": [0.2, 0.3, 0.4], "readyDuration": 4, "cd": 2}
+    },
+    {
+      "id": "ZPL-G09",
+      "name": "残壳泄毒",
+      "hook": "barrierBroken",
+      "fluids": ["shell-acid"],
+      "params": {"chance": [0.4, 0.55, 0.7], "radius": 2.5, "armorLoss": [0.06, 0.08, 0.1], "fieldDuration": 3, "duration": 4, "cd": 8, "fieldsPerSource": 1}
+    },
+    {
+      "id": "ZPL-B01",
+      "name": "瘟疫传播",
+      "hook": "originalNaturalDot",
+      "fluids": ["spread"],
+      "params": {"chance": [0.25, 0.35, 0.45], "radius": 4, "targets": [1, 1, 2], "fraction": [0.5, 0.6, 0.65], "cd": 2}
+    },
+    {
+      "id": "ZPL-B02",
+      "name": "黑疫气场",
+      "hook": "originalDebuff",
+      "fluids": ["spread"],
+      "params": {"chance": [0.3, 0.4, 0.5], "radius": [4, 5, 6], "targets": 1, "fraction": [0.6, 0.7, 0.8], "cd": 2}
+    },
+    {"id": "ZPL-B03", "name": "加重虚弱", "hook": "evaluateDebuff", "fluids": [], "params": {"perEntry": [0.02, 0.03, 0.04], "countCap": 8}},
+    {
+      "id": "ZPL-B04",
+      "name": "病原体",
+      "hook": "auraTick",
+      "fluids": ["miasma"],
+      "params": {"radius": [2, 2.5, 3], "tickA": [0.15, 0.22, 0.3], "tickSeconds": 1, "secondSourceShare": 0.25}
+    },
+    {
+      "id": "ZPL-B05",
+      "name": "病灶迁移",
+      "hook": "hostDeath",
+      "fluids": ["migrate"],
+      "params": {"chance": [0.5, 0.7, 0.9], "radius": 5, "remainingFraction": [0.6, 0.8, 1], "cd": 2, "movesPerEntry": 1}
+    },
+    {
+      "id": "ZPL-B06",
+      "name": "逆流疫血",
+      "hook": "enemyWeaponHit",
+      "fluids": ["backflow"],
+      "params": {"chance": [0.25, 0.35, 0.45], "attackLoss": [0.05, 0.07, 0.09], "duration": 4, "cd": 2}
+    },
+    {
+      "id": "ZPL-B07",
+      "name": "交叉病征",
+      "hook": "rangedVenomHit",
+      "fluids": ["cross"],
+      "params": {"chance": [0.4, 0.55, 0.7], "forwardRadius": 4, "fraction": [0.5, 0.65, 0.8], "cd": 3, "targets": 1}
+    },
+    {"id": "ZPL-B08", "name": "瘟疫哨兵", "hook": "searchSpread", "fluids": [], "params": {"radiusAdd": [1, 2, 3], "cd": 2}},
+    {
+      "id": "ZPL-B09",
+      "name": "腐液凝结",
+      "hook": "targetStopped",
+      "fluids": ["coagulum"],
+      "params": {"stationaryTime": 0.5, "radius": 2, "moveLoss": [0.08, 0.12, 0.16], "fieldDuration": [3, 4, 5], "linger": 1, "targetCd": 8, "armyFields": 4}
+    },
+    {
+      "id": "ZPL-P01",
+      "name": "黑金液体",
+      "hook": "naturalDot",
+      "fluids": ["black-gold"],
+      "params": {"chance": [0.12, 0.18, 0.24], "targetMaxHp": [0.006, 0.009, 0.012], "normalCapA": 2, "bossCapA": 0.5, "targetCd": 2}
+    },
+    {
+      "id": "ZPL-P02",
+      "name": "基因弱化",
+      "hook": "nativeHit",
+      "fluids": ["weak-gene"],
+      "params": {"chance": [0.08, 0.12, 0.16], "lossEach": [0.15, 0.2, 0.25], "duration": [4, 5, 6], "targetCd": 8, "groupEntries": 3}
+    },
+    {
+      "id": "ZPL-P03",
+      "name": "思维瘟疫",
+      "hook": "nativeHit",
+      "fluids": ["mind"],
+      "params": {
+        "chance": [0.03, 0.05, 0.07],
+        "duration": 10,
+        "blastA": [2.5, 3.5, 4.5],
+        "radius": [3, 4, 5],
+        "armyCd": [15, 12, 10],
+        "armyBodies": [1, 2, 2],
+        "eliteBodies": 1
+      }
+    },
+    {"id": "ZPL-P04", "name": "腐骨溃口", "hook": "heavyHit", "fluids": ["bone"], "params": {"distinctKinds": 3, "extraA": [0.6, 0.9, 1.2], "cd": 3}},
+    {
+      "id": "ZPL-P05",
+      "name": "败血危象",
+      "hook": "lifeThreshold",
+      "fluids": ["sepsis"],
+      "params": {"threshold": 0.35, "radius": 3, "blastA": [0.45, 0.65, 0.85], "cd": 2, "perEnemy": 1}
+    },
+    {
+      "id": "ZPL-P06",
+      "name": "噬疫蜕壳",
+      "hook": "beforeLifeDamage",
+      "fluids": ["shed"],
+      "params": {"thresholdH": 0.15, "shieldH": [0.1, 0.15, 0.2], "duration": 4, "cd": [12, 10, 8], "searchRadius": 6}
+    },
+    {
+      "id": "ZPL-N01",
+      "name": "游荡病虫",
+      "hook": "modifyAura",
+      "fluids": ["scarlet-mist", "rib-crown"],
+      "params": {"fog": [1.45, 1.65, 1.85], "crown": [1.4, 1.6, 1.8]}
+    },
+    {
+      "id": "ZPL-N02",
+      "name": "无尽病痛",
+      "hook": "dotEnded",
+      "fluids": ["recurrent"],
+      "params": {"chance": [0.25, 0.35, 0.45], "step": [0.15, 0.2, 0.25], "maxDepth": [1, 2, 3], "targetCd": 1}
+    },
+    {
+      "id": "ZPL-N03",
+      "name": "吸血寄生",
+      "hook": "lifeLoss",
+      "fluids": ["leech"],
+      "params": {"direct": [0.03, 0.05, 0.07], "dot": [0.08, 0.12, 0.16], "personalCapHPerSecond": 0.04}
+    },
+    {
+      "id": "ZPL-N04",
+      "name": "意志转移",
+      "hook": "netStatLoss",
+      "fluids": ["borrow"],
+      "params": {"borrow": [0.1, 0.15, 0.2], "cap": [0.1, 0.15, 0.2], "leaseLimit": 6, "zeroArmorReference": 5}
+    },
+    {
+      "id": "ZPL-N05",
+      "name": "双巢共疫",
+      "hook": "spreadCommitted",
+      "fluids": ["twin"],
+      "params": {"shareDuration": [0.5, 0.65, 0.8], "linkDuration": [4, 5, 6], "cd": 5, "usesPerLink": 1}
+    },
+    {
+      "id": "ZPL-N06",
+      "name": "疫潮接力",
+      "hook": "qualifiedDeaths",
+      "fluids": ["relay"],
+      "params": {"kills": 2, "killWindow": 3, "nextRange": [2, 3, 4], "extraTargets": [1, 1, 2], "readyDuration": 5, "armyCd": 6}
+    },
+    {
+      "id": "ZPL-N07",
+      "name": "坏血封锁",
+      "hook": "debuffKindsChanged",
+      "fluids": ["seal"],
+      "params": {"distinctKinds": 3, "bossHealingLoss": [0.15, 0.2, 0.25], "duration": [2, 3, 4], "targetCd": 10}
+    },
+    {
+      "id": "ZPL-N08",
+      "name": "蚀雾留径",
+      "hook": "sourceMoved",
+      "fluids": ["yellow-trail", "red-trail"],
+      "params": {"distance": 1, "minSpacingSeconds": 0.4, "tickFraction": [0.35, 0.5, 0.65], "duration": [2, 3, 4], "segmentsPerSource": 6, "halfWidth": 0.65}
+    },
+    {
+      "id": "ZPL-N09",
+      "name": "末疫回响",
+      "hook": "qualifiedBlast",
+      "fluids": ["echo"],
+      "params": {"fraction": [0.5, 0.65, 0.8], "targets": [1, 2, 3], "remainingLimit": 4, "armyCd": 2, "outerReach": 2}
+    },
+    {
+      "id": "ZPL-O01",
+      "name": "毒虫之王",
+      "hook": "queenPulse",
+      "fluids": ["queen-jelly", "queen-gift"],
+      "params": {
+        "seats": 1,
+        "baseRank": 5,
+        "hp": [4, 5, 6],
+        "attack": [1, 1.2, 1.4],
+        "gearHeroRank": [1, 2, 3],
+        "radius": [5, 6, 7],
+        "targets": [3, 4, 5],
+        "fraction": [0.4, 0.5, 0.6],
+        "period": [6, 5, 4],
+        "copyShare": [0.2, 0.25, 0.3],
+        "sharePeriod": 1,
+        "healCapHPerSecond": 0.008,
+        "borrowCap": 0.05
+      }
+    },
+    {
+      "id": "ZPL-O02",
+      "name": "基因转移",
+      "hook": "leaseEnded",
+      "fluids": ["gene-lacquer", "borrow"],
+      "params": {
+        "retain": [0.1, 0.15, 0.2],
+        "ownBorrow": 0.08,
+        "ownCap": 0.08,
+        "ownLease": 4,
+        "perEntryCap": [0.005, 0.0075, 0.01],
+        "runCap": [0.15, 0.22, 0.3],
+        "perAttributeCd": 6
+      }
+    },
+    {
+      "id": "ZPL-O03",
+      "name": "灾害幼体",
+      "hook": "broodBatch",
+      "fluids": ["larval", "larval-etch"],
+      "params": {
+        "batch": [2, 3, 4],
+        "capacity": [6, 9, 12],
+        "period": [6, 5, 4],
+        "life": 8,
+        "templateRank": 5,
+        "hpShare": [0.5, 0.65, 0.8],
+        "weaponShare": [0.4, 0.5, 0.6],
+        "tickA": [0.06, 0.08, 0.1],
+        "armorLoss": [0.02, 0.03, 0.04],
+        "duration": 3,
+        "refreshCd": 2,
+        "spreadChance": [0.3, 0.4, 0.5],
+        "spreadWindow": 2,
+        "spreadFraction": 0.5,
+        "spreadRadius": 4,
+        "spreadTargets": 1
+      }
+    }
+  ],
+  "fluids": {
+    "notch": {"name": "裂甲液", "layer": "base", "color": "#C7B85B", "silhouette": "甲面一道缺口，两束短屑向外弹"},
+    "bruise": {"name": "钝裂液", "layer": "base", "color": "#B46545", "silhouette": "锤状钝痕从肩甲向内压低"},
+    "clamp": {"name": "镰钩液", "layer": "base", "color": "#BAD485", "silhouette": "钩尖合拢成缺口十字，夹住受疗纹"},
+    "blood": {"name": "细血毒", "layer": "base", "color": "#DC4857", "silhouette": "两道细切口交替渗滴"},
+    "marrow": {"name": "髓裂毒", "layer": "base", "color": "#823C53", "silhouette": "宽纵裂两边错位，每跳从深处挤出一滴"},
+    "sickle": {"name": "镰痕毒", "layer": "base", "color": "#B4DF80", "silhouette": "月牙伤口沿弧逐节亮起"},
+    "etch": {"name": "腐蚀毒液", "layer": "base", "color": "#B6DD47", "silhouette": "柠黄薄液咬出甲面凹坑，坑缘剥落"},
+    "resin": {"name": "粘稠毒液", "layer": "base", "color": "#DA9D39", "silhouette": "琥珀拉丝从命中面垂向足踝，移动拉长"},
+    "blight": {"name": "瘟疫毒液", "layer": "base", "color": "#9865D3", "silhouette": "紫色油滴落在躯干，三瓣病斑随跳伤一张一合"},
+    "ichor": {"name": "虚弱体液", "layer": "base", "color": "#D08167", "silhouette": "尸位放射状短溅，落点压出下沉爪纹"},
+    "pin": {"name": "针孔抑疗液", "layer": "base", "color": "#D7B1A4", "silhouette": "甲缝留下细孔，孔边横纹收紧"},
+    "shell-acid": {"name": "残壳腐液", "layer": "base", "color": "#A5BB54", "silhouette": "裂壳边溢出扁平酸洼，进入者出现甲蚀刻"},
+    "backflow": {"name": "逆流疫血", "layer": "base", "color": "#B74157", "silhouette": "受击处一枚逆向血滴折返，上肢出现下沉纹"},
+    "coagulum": {"name": "凝胶液", "layer": "base", "color": "#C4894E", "silhouette": "地面多边胶膜绷紧，脚步拖出断丝"},
+    "miasma": {"name": "黄疫雾", "layer": "base", "color": "#D7BB32", "silhouette": "贴地黄雾的边缘按伤害节拍向外翻起"},
+    "green-ward": {"name": "绿雾护冠", "layer": "feedback", "color": "#66AE76", "silhouette": "受益者头顶向下撑开的半透明护伞"},
+    "burst": {"name": "爆发脓液", "layer": "beat", "color": "#D174B6", "silhouette": "只收紧被消费的病斑，再喷出短柱"},
+    "sediment": {"name": "坏血沉滴", "layer": "beat", "color": "#A13654", "silhouette": "暗色沉粒落入病斑，真实强化跳溅出一枚重滴"},
+    "black-gold": {"name": "黑金毒液", "layer": "beat", "color": "#DAB947", "silhouette": "油黑镜膜边缘拉出金线，结算时向中心塌陷"},
+    "weak-gene": {"name": "弱化髓液", "layer": "base", "color": "#83C3A0", "silhouette": "骨架轮廓内折，肩、甲、足分别显出对应缺纹"},
+    "mind": {"name": "思维寄生液", "layer": "feedback", "color": "#9F8AD4", "silhouette": "双钳扣住头侧，倒计时环断裂后从尸位推出冲击环"},
+    "bone": {"name": "腐骨液", "layer": "beat", "color": "#DAD0A6", "silhouette": "重刃从旧裂口撬起一片泛白甲屑"},
+    "sepsis": {"name": "败血喷浆", "layer": "beat", "color": "#AD4A68", "silhouette": "低血宿主的病斑迸出向外的扁平喷溅"},
+    "shed": {"name": "蜕壳膜", "layer": "feedback", "color": "#9DBE74", "silhouette": "从被消费的减益处抽回薄膜，合在迎击面"},
+    "scarlet-mist": {"name": "猩红疫浆", "layer": "form", "color": "#DA403F", "silhouette": "近战脚下出现锯齿浪头，真实跳伤时推过目标"},
+    "rib-crown": {"name": "猩红护髓", "layer": "feedback", "color": "#DF675D", "silhouette": "头顶肋骨形护冠承伤时内扣"},
+    "recurrent": {"name": "回噬毒液", "layer": "form", "color": "#BE4DA9", "silhouette": "旧碎片倒流咬回裂口，加深层数形成一至三道同心裂纹"},
+    "leech": {"name": "寄生血浆", "layer": "feedback", "color": "#D14669", "silhouette": "伤口与受益者之间有沿双股血索回流的亮节"},
+    "borrow": {"name": "夺志髓液", "layer": "feedback", "color": "#8CC6AE", "silhouette": "缺口甲片、爪纹或足纹从敌身体扣到借值者"},
+    "twin": {"name": "双巢联液", "layer": "feedback", "color": "#82BED7", "silhouette": "两端半环拉起弯索，同步续时时一滴沿拱行走"},
+    "relay": {"name": "接力毒液", "layer": "carrier", "color": "#DE9658", "silhouette": "扇形尘尖弹出远射毒滴，落点按实际分叉展开扇纹"},
+    "seal": {"name": "坏血封液", "layer": "feedback", "color": "#8E5A92", "silhouette": "三片棘瓣锁住治疗标记，拦下治疗时向内咬合"},
+    "yellow-trail": {"name": "黄蚀雾径", "layer": "base", "color": "#BEA238", "silhouette": "两道带缺齿的黄胶带沿真实转弯折回"},
+    "red-trail": {"name": "红蚀雾径", "layer": "form", "color": "#CF5344", "silhouette": "红雾沿锯齿沟顺流，旧段由尾端干裂"},
+    "echo": {"name": "回响毒液", "layer": "carrier", "color": "#AD8EDC", "silhouette": "爆环结束后细孢丝由爆心分叉射向仍活着的目标"},
+    "queen-jelly": {"name": "王浆疫液", "layer": "carrier", "color": "#B9BA61", "silhouette": "母虫扇冠吐出宽环，实际落点外沿添冠齿"},
+    "queen-gift": {"name": "王浆回馈", "layer": "feedback", "color": "#D8CC8A", "silhouette": "先向母虫收光，再把细束送入收到收益的队员"},
+    "gene-lacquer": {"name": "固化髓液", "layer": "feedback", "color": "#B6D2CF", "silhouette": "借来甲片裂开，双螺旋将爪、甲或足纹嵌入受益兵甲面"},
+    "larval": {"name": "幼疫毒液", "layer": "base", "color": "#EF8659", "silhouette": "幼体咬点出现三瓣簇痕，逐跳张开，从簇尖向侧翼喷滴"},
+    "larval-etch": {"name": "幼疫蚀液", "layer": "base", "color": "#CAB96E", "silhouette": "簇痕下的一枚尖齿刮去甲面，露出带齿缺口"},
+    "spread": {"name": "传染滴", "layer": "carrier", "color": "#9D8DA6", "silhouette": "带原毒芯的滴从宿主弹向新靶"},
+    "migrate": {"name": "迁移滴", "layer": "carrier", "color": "#AD8796", "silhouette": "原宿主伤痕抽合为一滴，余量落在新宿主身上"},
+    "cross": {"name": "交叉溅滴", "layer": "carrier", "color": "#A8A4C2", "silhouette": "骨刺的命中点向后掠出一股细滴"},
+    "heal-film": {"name": "病血回流膜", "layer": "feedback", "color": "#B66B81", "silhouette": "伤员胸腹一条软脉收拢，按实际治疗量短亮"},
+    "overflow": {"name": "溢流滴", "layer": "feedback", "color": "#CB8896", "silhouette": "未能容纳的治疗从原受益者送向一名伤员"},
+    "scald": {"name": "灼肌酸", "layer": "base", "color": "#EC884C", "silhouette": "锈橙灼蚀裂纹"},
+    "sealant": {"name": "封创胶", "layer": "base", "color": "#CEAA44", "silhouette": "金棕厚胶收口"},
+    "blister": {"name": "爆酸灼毒", "layer": "base", "color": "#FD783A", "silhouette": "橘红水泡在两次脉动间破裂"},
+    "spore-scab": {"name": "蚀愈孢痂", "layer": "base", "color": "#89AB77", "silhouette": "苔绿甲痂向内卷"},
+    "spore-bind": {"name": "抑力菌丝", "layer": "base", "color": "#68A7A0", "silhouette": "蓝绿菌丝缠住关节"},
+    "spore-rot": {"name": "慢性疫孢", "layer": "base", "color": "#739E56", "silhouette": "灰绿小孢沿裂口渐次鼓起"}
+  },
+  "presentation": {
+    "seconds": {"contact": 0.12, "tick": 0.18, "burstIn": 0.1, "burstOut": 0.22, "reopen": 0.24, "blackGold": 0.18, "echoDelay": 0.12, "minFlight": 0.1, "maxFlight": 0.28},
+    "visibleInstances": {"high": {"wounds": 128, "links": 32, "zones": 32}, "low": {"wounds": 48, "links": 12, "zones": 16}},
+    "onCommit": {
+      "g01-healed": {"feedback": "heal-film"},
+      "g03-consumed": {"beat": "burst"},
+      "g04-warded": {"feedback": "green-ward"},
+      "g05-transferred": {"feedback": "overflow"},
+      "g08-spent": {"beat": "sediment"},
+      "b01-spread": {"carrier": "spread"},
+      "b02-spread": {"carrier": "spread"},
+      "b05-moved": {"carrier": "migrate"},
+      "b07-splashed": {"carrier": "cross"},
+      "p01-converted": {"beat": "black-gold"},
+      "p02-applied": {"base": "weak-gene"},
+      "p03-turned": {"feedback": "mind"},
+      "p03-detonated": {"feedback": "mind"},
+      "p04-struck": {"beat": "bone"},
+      "p05-burst": {"beat": "sepsis"},
+      "p06-absorber-opened": {"feedback": "shed"},
+      "n01-fog-ticked": {"form": "scarlet-mist"},
+      "n01-warded": {"feedback": "rib-crown"},
+      "n02-reopened": {"form": "recurrent"},
+      "n03-healed": {"feedback": "leech"},
+      "n04-borrowed": {"feedback": "borrow"},
+      "n05-linked": {"feedback": "twin"},
+      "n05-shared-expiry": {"feedback": "twin"},
+      "n06-relayed": {"accent": "relay"},
+      "n07-sealed": {"feedback": "seal"},
+      "n07-blocked-heal": {"feedback": "seal"},
+      "n08-trail-ticked": {"base": "yellow-trail"},
+      "n08-red-trail-ticked": {"base": "yellow-trail", "form": "red-trail"},
+      "n09-echoed": {"carrier": "echo"},
+      "o01-spread": {"carrier": "queen-jelly"},
+      "o01-shared": {"feedback": "queen-gift"},
+      "o02-borrowed": {"feedback": "borrow"},
+      "o02-retained": {"feedback": "gene-lacquer"},
+      "o03-bit-dot": {"base": "larval"},
+      "o03-bit-armor": {"base": "larval-etch"},
+      "o03-spread": {"carrier": "spread"}
+    }
+  },
+  "sourceFx": {
+    "rangedSpines": ["NeedleSpinesWeapon", "HydraliskAttackImpact"],
+    "groundSpine": ["LurkerMPAttackSpike"],
+    "queenProjectile": ["QueenMissileImpact"],
+    "ruptureReference": ["BanelingDeath", "RavagerCorrosiveBileImpact"],
+    "parasiteReference": ["NeuralParasiteModel"],
+    "recoveryReference": ["SquibTransfusion"]
+  },
+  "sourceAnchors": {
+    "src/data/zerg-swarm.ts": ["SWARM_PHYSICAL_WEAPONS"],
+    "src/simulation/combat/zerg-swarm-spores.ts": ["captureSwarmAttack", "onSwarmResolvedHit"],
+    "src/simulation/combat/zerg-swarm-state.ts": ["swarmFormal", "swarmNativeRound"],
+    "src/simulation/starship/runtime.ts": ["equipmentRecipient", "equipmentUnitTotals", "withEquipmentWeapon", "equipmentRecoveryFactor", "applyEquipmentTrueHit"],
+    "src/simulation/starship/weapon-budget.ts": ["equipmentNativeWeaponBudget"],
+    "src/simulation/starship/combat.ts": ["equipmentWeaponPacket", "noteEquipmentWeaponPacket"],
+    "src/simulation/starship/attributes.ts": ["identityFactors"],
+    "src/simulation/starship/defense.ts": ["giveEquipmentBarrier", "absorbEquipmentBarrier"],
+    "src/simulation/combat/evolution-combat.ts": ["restoreLife"],
+    "src/simulation/combat/team-auras.ts": ["teamHealingFactor"],
+    "src/simulation/combat/evolution-members.ts": ["ownGenes"],
+    "src/simulation/combat/expedition-combat.ts": ["selectWeapon", "refreshExpeditionStats", "expeditionDamage", "tickExpeditionRecovery", "tickAutoAbilities"],
+    "src/simulation/combat/damage-packet.ts": ["resolveArmorPacket"],
+    "src/simulation/combat/statuses.ts": ["CombatStatuses", "apply", "restore"],
+    "src/simulation/combat/weapon-flight.ts": ["launchWeaponFlight", "resolve"],
+    "src/simulation/combat/zerg-six.ts": ["convertInfestation", "tickZergSixEffects"],
+    "src/simulation/combat/enemy-specials.ts": ["EnemySpecials", "cancelUncommittedSource", "newBoss"],
+    "src/simulation/zerg-encounters.ts": ["isExperience"],
+    "src/simulation/world.ts": ["fireNative", "attackHit", "hit", "effectiveArmor", "enemyDamageFactor", "moveWhileAiming", "updateUnitNative", "step", "commitUnitDeath", "expireUnit", "captureRun", "restoreRun", "visual"],
+    "src/simulation/progression/build-progress.ts": ["buildCard", "buildCardBranch", "buildCardRank", "ordinaryBuildCardAllowed", "addBuildProgress", "prepareBuildChoices", "validateBuildProgress"],
+    "src/simulation/progression/expedition-drafts.ts": ["shopWeights", "inspectShopWeights"],
+    "src/simulation/combat/armed-support.ts": ["pendingBuildChoice", "claimBuildChoice"],
+    "src/simulation/persistence/run-fields.ts": ["validateRunData", "RUN_REBUILT_FIELDS"],
+    "src/simulation/persistence/run-snapshot.ts": ["RUN_SCHEMA", "PREVIOUS_RUN_SCHEMA"],
+    "src/persistence/archive.ts": ["readArchive"],
+    "src/simulation/types.ts": ["VisualSnapshot", "VisualEvent"],
+    "src/render/effects/source/player.ts": ["SOURCE_EFFECTS", "SourceEffectPlayer"],
+    "src/render/effects/evolution-fluids.ts": ["EvolutionFluids", "patch"],
+    "src/render/effects/evolution-views.ts": ["EvolutionViews", "begin", "observe", "body", "end", "reset"],
+    "src/render/scene/battle-renderer.ts": ["render", "resetRun"],
+    "src/render/units/instance-updates.ts": ["commitInstances", "uploadActive"]
+  }
+}

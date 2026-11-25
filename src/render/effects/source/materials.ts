@@ -1,3 +1,4 @@
+import {venomPigmentShader} from '../../materials/plague-pigment';
 import {ManagedGLTFLoader} from '../../loaders/managed-textures';
 import {parsePreparedMaterialGltf} from '../../loaders/prepared-material-gltf';
 import * as THREE from 'three';
@@ -58,15 +59,17 @@ export function sourceSurface(resource:SourceMaterialResource,geometry:THREE.Buf
   if(particles)shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float sourceMaterialSlot;').replace('umInstance=gl_InstanceID;','umInstance=int(sourceMaterialSlot);');
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 fxParticleUV;varying vec2 fxWorldUV;')
    .replace('umUV0=uv;',`umUV0=uv;fxParticleUV=${particles?'uv*sourceUv.zw+sourceUv.xy':'uv'};fxWorldUV=(modelMatrix*${particles||instances?'instanceMatrix*':''}vec4(transformed,1.0)).xz*vec2(1.0,-1.0)/1.4;`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 fxParticleUV;varying vec2 fxWorldUV;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 fxParticleUV;varying vec2 fxWorldUV;'+venomPigmentShader);
   for(const [i,role]of MATERIAL_ROLES.entries()){const uv=original.layers[role]?.uv;if(uv===5||uv===6){const expression=new RegExp('(vec2 umUv'+i+'\\(\\)\\{[^}]*?vec2 uv=)umUV0');shader.fragmentShader=shader.fragmentShader.replace(expression,'$1'+(uv===6?'fxParticleUV':'fxWorldUV'));}}
   if(particles){shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 sourceTint;varying vec3 fxTint;attribute vec4 sourceColor;attribute vec4 sourceUv;attribute float sourceSegmentedUv;varying vec4 fxColor;')
    .replace('umUV0=uv;','umUV0=mix(uv,uv*sourceUv.zw+sourceUv.xy,sourceSegmentedUv);fxColor=sourceColor;fxTint=sourceTint;');
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 fxTint;varying vec4 fxColor;')
-    .replace('#include <opaque_fragment>','outgoingLight*=fxColor.rgb;if(dot(fxTint,fxTint)>0.0)outgoingLight=vec3(max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)))*fxTint;diffuseColor.a*=fxColor.a;\n#include <opaque_fragment>');
+    .replace('#include <opaque_fragment>','outgoingLight*=fxColor.rgb;if(fxTint.r<0.)outgoingLight=venomPigment(outgoingLight,fxParticleUV,-fxTint.r,fxTint.g);else if(dot(fxTint,fxTint)>0.0)outgoingLight=vec3(max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)))*fxTint;diffuseColor.a*=fxColor.a;\n#include <opaque_fragment>');
    if(prepared.source.blend===2)shader.fragmentShader=shader.fragmentShader.replace('gl_FragColor.rgb*=umData(10).x;','gl_FragColor.rgb*=umData(10).x*fxColor.a;');
+  }else{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','float coat=umData(10).y; if(coat>.5)outgoingLight=venomPigment(outgoingLight,fxParticleUV,coat,0.);\n#include <opaque_fragment>');
   }
  };
- mat.customProgramCacheKey=()=>surface.programKey(geometry,particles||instances)+':tint-v1:palette-rigid:'+Number(instances)+':combat:'+Number(particles)+':'+MATERIAL_ROLES.map(role=>original.layers[role]?.uv??0).join(',');
+ mat.customProgramCacheKey=()=>surface.programKey(geometry,particles||instances)+':tint-v2:palette-rigid:'+Number(instances)+':combat:'+Number(particles)+':'+MATERIAL_ROLES.map(role=>original.layers[role]?.uv??0).join(',');
  return surface;
 }

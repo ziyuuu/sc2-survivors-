@@ -63,7 +63,7 @@ export class UnitMaterialSurface {
   // only those inputs that affect material rows, never entity/world state.
   const team=context?.teamColor??DEFAULT_TEAM,barrier=context?.barrier;
   const staticPose=this.staticClips.has(pose.clip)&&(!pose.attackClip||this.staticClips.has(pose.attackClip));
-  const key=JSON.stringify([pose.clip,staticPose?0:pose.seconds,pose.attackClip,staticPose?0:pose.attackSeconds,barrier?.phase,barrier?.seconds,...team,context?.activity??0,context?.apparition?.tint,context?.apparition?.opacity,context?.refit]);
+  const key=JSON.stringify([pose.clip,staticPose?0:pose.seconds,pose.attackClip,staticPose?0:pose.attackSeconds,barrier?.phase,barrier?.seconds,...team,context?.activity??0,context?.apparition?.tint,context?.apparition?.opacity,context?.refit,context?.venom]);
   let rows=key===this.lastSampleKey?this.lastSample:(staticPose?this.staticSamples:this.samples).get(key);
   if(!rows){rows=this.sample(pose,context);const cache=staticPose?this.staticSamples:this.samples;if(cache.size<(staticPose?64:2048))cache.set(key,rows);this.lastSampleKey=key;this.lastSample=rows;}
   if(this.slotRows[index]===rows)return;this.slotRows[index]=rows;
@@ -81,7 +81,7 @@ export class UnitMaterialSurface {
   }
   const {profile,source}=this.prepared;
   const alpha=this.immortal?sampleBarrierAlpha(profile,source.index,context?.barrier):this.composite?Number(read(this.composite)):1;
-  row(10,[alpha,0,0,0]);row(TEAM,[...(context?.teamColor??DEFAULT_TEAM),context?.activity??0]);
+  row(10,[alpha,context?.venom??0,0,0]);row(TEAM,[...(context?.teamColor??DEFAULT_TEAM),context?.activity??0]);
   row(APPARITION,[...(context?.apparition?.tint??[1,1,1]),context?.apparition?.opacity??1]);
   row(REFIT,context?.refit??[0,0,0,0]);
   return rows;

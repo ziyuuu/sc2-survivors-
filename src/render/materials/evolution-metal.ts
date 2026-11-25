@@ -1,3 +1,4 @@
+import {venomPigmentShader} from './plague-pigment';
 import {Vector3,type Box3} from 'three';
 import {SC2_UNITS} from '../../data/sc2-units';
 import {reserveCap} from '../../simulation/combat/evolution-members';
@@ -90,7 +91,8 @@ export function compileEvolutionMetal(shader:UnitShader,box:Box3){
  shader.uniforms.evoInv={value:new Vector3(1/Math.max(.0001,size.x),1/Math.max(.0001,size.y),1/Math.max(.0001,size.z))};
  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
   float dye=floor((unitAimTier.y+2.)/4.);
-  evoDye=vec4(mod(dye,4.),mod(floor(dye/4.),4.),mod(floor(dye/16.),4.),floor(dye/64.))/3.;
+  evoDye=vec4(mod(dye,4.),mod(floor(dye/4.),4.),mod(floor(dye/16.),4.),mod(floor(dye/64.),4.))/3.;
+  evoFilm=vec2(floor(dye/256.),floor(unitUpper.x*.5)/255.);
   evoParts=unitUpper.yzw;
   evoWound=unitAimTier.x;
   float packedFinish=unitAimTier.w;
@@ -98,13 +100,13 @@ export function compileEvolutionMetal(shader:UnitShader,box:Box3){
   evolutionFinish=packedFinish<-.5?-1.:mod(packedFinish,16.);
   evoVessel=vec3(mod(blood,32.),mod(floor(blood/32.),2.),floor(blood/64.)/7.);
   evoRest=clamp((position-evoMin)*evoInv,0.,1.);`);
- const vary='flat varying float evoWound;flat varying vec4 evoDye;varying vec3 evoParts;flat varying float evolutionFinish;flat varying vec3 evoVessel;varying vec3 evoRest;';
+ const vary='varying vec2 evoFilm;flat varying float evoWound;flat varying vec4 evoDye;varying vec3 evoParts;flat varying float evolutionFinish;flat varying vec3 evoVessel;varying vec3 evoRest;';
  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+vary+'uniform vec3 evoMin;uniform vec3 evoInv;');
- shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+vary);
+ shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+vary+venomPigmentShader);
  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',`
 
   float shellPlate=0.;
-  if(evolutionFinish>=10.0){
+  if(evolutionFinish>=10.0 && evolutionFinish<12.0){
    float depth=fract(evolutionFinish);
    bool brood=evolutionFinish>=11.0;
    vec3 source=diffuseColor.rgb;
@@ -183,6 +185,16 @@ export function compileEvolutionMetal(shader:UnitShader,box:Box3){
    if(evolutionFinish<-.5)coverage*=.32+.36*recess;
    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.94,.20,.24)+vec3(.046,.002,.006)*sqrt(max(0.,grain)),coverage);
    roughnessFactor=mix(roughnessFactor,.23,coverage*.85);
+  }
+  if(evoFilm.x>.5&&evoFilm.y>.01){
+   float style=floor((evoFilm.x-1.)/8.);
+   float amount=(1.+mod(evoFilm.x-1.,8.))/8.;
+   float w=smoothstep(.18,.92,evoFilm.y)*amount;
+   vec3 ink=style<.5?vec3(.46,.068,.083):style<1.5?vec3(.32,.038,.063):style<2.5?vec3(.27,.40,.115):vec3(.70,.28,.056);
+   float grain=sqrt(clamp(dot(diffuseColor.rgb,vec3(.25,.60,.15)),0.,1.));
+   if(style>=3.)ink=venomPigment(vec3(.85),evoRest.xy,style-2.,evoRest.z*2.);
+   diffuseColor.rgb=mix(diffuseColor.rgb,ink*(.28+1.28*grain)+diffuseColor.rgb*.34,w*.76);
+   roughnessFactor=mix(roughnessFactor,.19,w*.85);
   }
   #include <lights_physical_fragment>`);
  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>

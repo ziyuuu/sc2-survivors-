@@ -1,3 +1,4 @@
+import {statLoss as plagueLoss,boss as plagueBoss} from './plague-ledger';
 import {resetInterference} from './terran-six';
 import {fieldRooted} from '../field-events/pickups';
 import {funRelation} from '../encounters/relations';
@@ -42,7 +43,7 @@ export class EnemySpecials {
   if(u.windup>0||w.time<(u.specialReady??0))return false;
   if(type==='queen'){
    let ally:Entity|undefined,ratio=Infinity;for(const b of w.entities.values())if(b.id!==u.id&&b.owner==='zerg'&&b.hp>0&&b.hp<b.maxHp&&b.enemyTier!=='boss'&&b.enemyTier!=='lord'&&!b.attributes.includes('Structure')&&distance(u,b)<=8&&this.clear(u,b)){const next=b.hp/b.maxHp;if(!ally||next<ratio||next===ratio&&b.id<ally.id){ally=b;ratio=next;}}
-   if(ally){ally.hp=Math.min(ally.maxHp,ally.hp+Math.min(1200,ally.maxHp*.08));w.effect('heal',u,ally,1,.5);w.visual('skill-heal',u,ally);resetInterference(u,'specialReady');u.specialReady=w.time+8;u.lastSkillAt=w.time;}return false;
+   if(ally){const s=w.expedition.plague,blocked=s&&(s.locks[ally.id]??0)>s.tick&&!plagueBoss(ally);ally.hp=Math.min(ally.maxHp,ally.hp+(blocked?0:Math.min(1200,ally.maxHp*.08)*(1-plagueLoss(w,ally,'healing'))));w.effect('heal',u,ally,1,.5);w.visual('skill-heal',u,ally);resetInterference(u,'specialReady');u.specialReady=w.time+8;u.lastSkillAt=w.time;}return false;
   }
   const range=type==='lurker'?14:10,ground=type!=='mutalisk';let target:Body|undefined,nearest=Infinity;
   for(const collection of [w.entities,w.fortifications])for(const b of collection.values())if(b.owner==='terran'&&b.hp>0&&(!ground||!b.flying)&&w.visibleTo(b,'zerg')){const d=distance(u,b);if(d<=range+b.unitRadius&&this.clear(u,b)&&(!target||d<nearest||d===nearest&&b.id<target.id)){target=b;nearest=d;}}
@@ -50,7 +51,7 @@ export class EnemySpecials {
   const kind=type==='lurker'?'spikes':type==='ultralisk'?'charge':type==='mutalisk'?'fan':'acid',delay=type==='lurker'?1.2:type==='mutalisk'?1:1.5,data=bossFor(type as SpecialType),angle=Math.atan2(target.x-u.x,target.z-u.z),point={x:target.x,z:target.z};
   this.addCast(u,{id:++this.serial,source:u.id,tier:u.enemyTier!,kind,origin:{x:u.x,z:u.z},point,points:[point],angle,at:w.time+delay,damage:data.damage*(u.specialDamageMultiplier??1)*w.enemyDamageFactor(u),count:kind==='spikes'||kind==='fan'?3:1,range,radius:kind==='acid'?3:kind==='spikes'?.6:1,level:1,percent:0},target);resetInterference(u,'specialReady');u.specialReady=w.time+data.cooldown;u.lastSkillAt=w.time;u.facing=angle;u.action='skill';u.velocity={x:0,z:0};return true;
  }
- act(u:Entity,dt:number){if(u.arenaHero||u.arenaElite)return false;if(u.heldBy||u.fun?.kind==='cruelQueen')return false;if(u.owner==='terran'&&this.w.missions.fleet.ceasefire)return false;if(!u.enemyTier||!bossFor(u.unitType as SpecialType))return false;const w=this.w,charge=this.charges.get(u.id),targetOwner=charge?this.target(charge):u.owner==='terran'?'zerg':'terran';
+ act(u:Entity,dt:number){if(this.w.expedition.plague?.converted[u.id])return false;if(u.arenaHero||u.arenaElite)return false;if(u.heldBy||u.fun?.kind==='cruelQueen')return false;if(u.owner==='terran'&&this.w.missions.fleet.ceasefire)return false;if(!u.enemyTier||!bossFor(u.unitType as SpecialType))return false;const w=this.w,charge=this.charges.get(u.id),targetOwner=charge?this.target(charge):u.owner==='terran'?'zerg':'terran';
   if(charge&&fieldRooted(w,u)){this.charges.delete(u.id);return false;}
   if(charge){const before={x:u.x,z:u.z},step=Math.min(charge.remaining,12*dt);if(u.unitType==='ultralisk'&&!clearLine(before,{x:u.x+Math.sin(charge.angle)*step,z:u.z+Math.cos(charge.angle)*step},u.unitRadius,w.obstacles,w.terrain)){this.charges.delete(u.id);u.action='idle';u.velocity={x:0,z:0};return true;}translate(u,{x:Math.sin(charge.angle)*step,z:Math.cos(charge.angle)*step},u.unitRadius,false,w.obstacles,w.mapHalf,w.terrain);const moved=distance(before,u);charge.remaining-=moved;u.facing=charge.angle;u.action='move';u.velocity={x:(u.x-before.x)/dt,z:(u.z-before.z)/dt};u.distanceWalked+=moved;
    w.hash.query(u,u.unitRadius+2,b=>{if(this.matches(b,charge,targetOwner)&&b.hp>0&&!b.flying&&!charge.hits.has(b.id)&&distance(u,b)<=u.unitRadius+b.unitRadius+.15&&this.clear(u,b)){charge.hits.add(b.id);this.damage(b,charge.damage,charge.percent,charge);const target=w.entities.get(b.id);if(target&&target.hp>0&&charge.level>=2)w.applyStatus(target,u,'bleed',[0,.2,.25,.3,.4][charge.level-1],3);if(charge.level>=3)w.applyStatus(u,u,'bloodlust',.25,3);}},w.encounters.expanded.short||w.encounters.expanded.queen?undefined:targetOwner);

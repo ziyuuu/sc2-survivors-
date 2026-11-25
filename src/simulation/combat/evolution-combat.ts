@@ -31,12 +31,12 @@ export function recordRepair(w:World,u:Entity,source:Entity|number|string|undefi
  const healer=typeof source==='object'?source:typeof source==='number'?w.entities.get(source):undefined;
  if(healer&&healer!==u&&eligible(w,healer)){const h=evoBody(healer);h.cooldowns.active=w.time+6;h.repaired+=n;}
 }
-export function restoreLife(w:World,u:Entity,raw:number,source:Entity|number|string|undefined,count=true){
+export function restoreLife(w:World,u:Entity,raw:number,source:Entity|number|string|undefined,count=true,limit=Infinity,onOverflow?:(left:number)=>void){
  const s=w.expedition.evolution;
  if(raw<=0||u.hp<=0)return 0;
  const finish=(gain:number)=>{if(gain>0){if(count)w.stats.healed+=gain;observeRecovery(w,source,u,gain);}return gain;};
- if(!s||(!eligible(w,u)&&!inPool(w,u))){const gain=Math.max(0,Math.min(u.maxHp-u.hp,raw));u.hp+=gain;return finish(gain);}
- const b=evoBody(u),amount=raw*(eligible(w,u)?1+value(s,'W04',.1,.15,.2)+value(s,'N03',.15,.25,.35)+(b.healBoost>w.time?value(s,'B08',.15,.25,.35):0):1);
+ if(!s||(!eligible(w,u)&&!inPool(w,u))){const gain=Math.max(0,Math.min(u.maxHp-u.hp,raw,limit));u.hp+=gain;onOverflow?.(Math.max(0,Math.min(raw,limit)-gain));return finish(gain);}
+ const b=evoBody(u),amount=Math.min(limit,raw*(eligible(w,u)?1+value(s,'W04',.1,.15,.2)+value(s,'N03',.15,.25,.35)+(b.healBoost>w.time?value(s,'B08',.15,.25,.35):0):1));
  const pool=applyPoolHealing(w,u,amount),use=pool??Math.min(amount,Math.max(0,u.maxHp-u.hp));
  if(pool===undefined)u.hp+=use;measure(s,pool===undefined?'实际恢复':'共享生命恢复',use);
  if(use>0&&rank(s,'W04')&&eligible(w,u))markFluid(u,'recover',w.time);
@@ -50,9 +50,9 @@ export function restoreLife(w:World,u:Entity,raw:number,source:Entity|number|str
  if(extra>0&&cap>b.reserve&&w.time-(s.familyQuiet[u.unitType]??-100)>=6){
   const speed=(value(s,'B05',.03,.04,.05)||.02)*u.maxHp;
   const remaining=Math.max(0,(b.cooldowns.fillAt??w.time)-w.time)*speed;
-  const gain=Math.min(cap-b.reserve,extra,Math.max(0,speed-remaining));b.reserve+=gain;if(gain>0)markFluid(u,'fill',w.time);measure(s,'储血充入',gain);b.cooldowns.fillAt=w.time+(remaining+gain)/speed;
+  const gain=Math.min(cap-b.reserve,extra,Math.max(0,speed-remaining));b.reserve+=gain;extra-=gain;if(gain>0)markFluid(u,'fill',w.time);measure(s,'储血充入',gain);b.cooldowns.fillAt=w.time+(remaining+gain)/speed;
  }
- return finish(use);
+ onOverflow?.(extra);return finish(use);
 }
 function strike(w:World,u:Entity,b:Body,factor:number,cue:EvolutionCue,level=1,origin:Body=u){
  if(factor<=0||b.hp<=0)return;const before=b.hp;

@@ -97,7 +97,10 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
  for(const h of [f.horde,f.lastHorde])if(h&&(!HORDE_RULES[h.kind]||!Number.isInteger(h.spawned)||h.spawned<0||h.spawned>HORDE_RULES[h.kind].total))throw Error('替代虫群累计数量无效');
  if(!(f?.rootGenerations instanceof Map)||!(f.rootPositions instanceof Map)||[...f.rootGenerations].some(([id,t])=>!Number.isSafeInteger(id)||!Number.isFinite(t))||[...f.rootPositions].some(([id,p])=>!Number.isSafeInteger(id)||![p.x,p.z].every(Number.isFinite)))throw Error('定身身份记录无效');
  if(!f||!(f.roots instanceof Map)||!Array.isArray(f.pickups)||f.pickups.length>3||![f.stage,f.nextPickup,f.nextHorde,f.attackUntil,f.armorUntil].every(Number.isFinite)||f.pickups.some(p=>!['medical','firepower','armor','nuke','root'].includes(p.kind)||![p.id,p.x,p.z,p.born].every(Number.isFinite))||[...f.roots].some(([id,t])=>!Number.isSafeInteger(id)||!Number.isFinite(t))||[f.horde,f.lastHorde].some(h=>h&&(!['zerglings','roachHydra','mutalisks','ultralisks'].includes(h.kind)||![h.started,h.until,h.next,h.spawned,h.replaced].every(Number.isFinite)||Math.abs(h.until-h.started-20)>1e-6)))throw Error('地图拾取物或虫群状态无效');
- validateFunShop(data.funShop);validateEncounterState(data.encounters,data.entities);validateExpedition(data.expedition,data.tick);validateMissionState(data.missions);
+ validateFunShop(data.funShop);validateEncounterState(data.encounters,data.entities);validateExpedition(data.expedition,data.tick);
+ for(const [id,es] of Object.entries(data.expedition.plague?.hosts??{})){const t=data.entities.get(+id);if(!t||t.hp<=0||t.owner!=='zerg'||es.some(e=>e.target.born!==t.bornAt))throw Error('瘟疫宿主与存档身体不符');}
+ for(const id of Object.keys(data.expedition.plague?.converted??{})){const u=data.entities.get(+id);if(!u||u.hp<=0||u.owner!=='terran'||!u.temporary||u.enemyTier==='boss'||u.enemyTier==='lord')throw Error('倒戈者状态无效');}
+ validateMissionState(data.missions);
  const attacks=new Map(equipment?.weak.find(w=>w.name==='attacks')?.entries??[]);
  const areaFactors=(u:import('../types').Entity)=>{const effects=(attacks.get(u) as AttackBudget|undefined)?.effects??[];return {radius:1+effects.filter(e=>e.key==='weapon_area').reduce((n,e)=>n+e.values[0],0),damage:1+effects.filter(e=>e.key==='weapon_area').reduce((n,e)=>n+e.values[1],0)};};
  validateProtossEliteRun(data.protossElites,data.time,data.entities,data.nextId);validateTeamAuraRun(data.teamAuras,data.time,data.entities);validateZergEliteRun(data.zergElites,areaFactors);validateTerranEliteRun(data.terranElites);validateEliteSupport(data.eliteSupport);validateSwarm(data.swarm);validateWeaponFlights(data.weaponFlights);validateHeroAttacks(data.heroAttacks);validateZergHeroRun(data.zergHeroes);validateProtossHeroRun(data.protossHeroes);
@@ -143,7 +146,8 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
   const sixBody=isZergSixBody(u.unitType),child=u.zergSix?.temp;
   const validSix=sixBody&&(isZergSixFamily(u.unitType)?u.owner==='terran'||u.owner==='zerg'&&!!u.enemySix
    :child?.kind===(u.unitType==='zerg_locust'?'locust':'broodling'));
-  const combatBody=sixBody?validSix:isAirHeroType(u.unitType)?u.owner==='terran'&&(u.heroId===u.unitType||equipmentLeviathan)
+  const plagueLarva=u.plagueLarva===true&&u.unitType==='zerg_broodling'&&u.owner==='terran'&&u.temporary&&!!data.expedition.plague?.ranks['ZPL-O03']&&(!!data.expedition.plague.larvae[id]||u.hp<=0&&u.deadAt!==null);
+  const combatBody=sixBody?(validSix||plagueLarva):isAirHeroType(u.unitType)?u.owner==='terran'&&(u.heroId===u.unitType||equipmentLeviathan)
    :isSupportCombatType(u.unitType)&&u.temporary?u.owner==='terran'&&u.temporaryKind==='armed'&&['B06','O02'].includes(u.armed?.cardId??'')
    :u.unitType==='evolution_queen'||u.unitType==='evolution_xenomorph'?u.owner==='terran'&&!!data.expedition.evolution?.ranks[u.unitType==='evolution_queen'?'EVO-O01':'EVO-O03']:ALL_FAMILIES.includes(u.unitType as FamilyId);
   if(!Number.isSafeInteger(id)||u?.id!==id||!combatBody||u.race!==combatRace(u.unitType)||u.team!==(u.owner==='terran'?'player':'enemy')

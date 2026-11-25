@@ -19,7 +19,7 @@ export function compileUnitPose(shader:UnitShader,pose:UnitPoseUniforms){
    if(skinWeight.w>0.0)a+=unitBone(skinIndex.w,frame)*skinWeight.w;return a;}
   mat4 unitSkin(){mat4 a=unitFrame(unitPose.x);
    if(unitPose.z>0.001)a=a*(1.0-unitPose.z)+unitFrame(unitPose.y)*unitPose.z;
-   if(unitBlend.w>0.001&&unitUpper.x>0.001){mat4 b=unitFrame(unitBlend.x);if(unitBlend.z>0.001)b=b*(1.0-unitBlend.z)+unitFrame(unitBlend.y)*unitBlend.z;float w=unitBlend.w*unitUpper.x;a=a*(1.0-w)+b*w;}
+   if(unitBlend.w>0.001&&mod(unitUpper.x,2.)>0.001){mat4 b=unitFrame(unitBlend.x);if(unitBlend.z>0.001)b=b*(1.0-unitBlend.z)+unitFrame(unitBlend.y)*unitBlend.z;float w=unitBlend.w*mod(unitUpper.x,2.);a=a*(1.0-w)+b*w;}
    return unitAsset*a*unitBind;}`)
   .replace(/void main\(\)\s*\{/, 'void main() {\nmat4 unitTransform=unitSkin();')
   .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=mat3(unitTransform)*objectNormal;objectNormal=mix(objectNormal,aimTurret(objectNormal),unitTurret.x);')

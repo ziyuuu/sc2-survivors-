@@ -110,7 +110,8 @@ export class SourceEffectPlayer {decorationFraction=1;displacementEnabled=true;
    if(request.particleOpacity!==undefined)quad.color[3]*=request.particleOpacity;
    const route=routes.get(quad.materialReference)!;
    if(route.displacement){if(!this.displacementEnabled)continue;displacementQuads++;}
-   for(const batch of route.batches)batch.add(request.colorize?{...quad,tint:request.colorize}:quad);
+   const tint=request.colorize&&(!request.colorizeRefs||request.colorizeRefs.includes(quad.materialReference))?request.colorize:undefined;
+   for(const batch of route.batches)batch.add(tint?{...quad,tint}:quad);
   }
   const model=this.modelCounts.get(def.id)??{requests:0,meshes:0,particles:0,ribbons:0,projections:0,displacementMeshes:0,displacementQuads:0};model.requests++;model.meshes+=Number(hasMesh);model.particles+=particles.length;model.ribbons+=ribbons.length;model.projections+=projections.length;model.displacementMeshes+=this.displacementEnabled&&meshActive&&resource.displacementGltf?(this.meshPools.get(def.id+':displacement')?.[0].surfaces.length??0):0;model.displacementQuads+=displacementQuads;this.counts.displacementQuads+=displacementQuads;this.modelCounts.set(def.id,model);
  }
@@ -120,7 +121,7 @@ export class SourceEffectPlayer {decorationFraction=1;displacementEnabled=true;
   // cancels that wrapper once before applying the same transform as emitters.
   instance.root.matrix.copy(sourcePlacement(resource.definition,request.placement,request.age)).multiply(new THREE.Matrix4().makeRotationX(Math.PI/2));instance.root.matrixWorldNeedsUpdate=true;
   const action=instance.actions.get(phase.clip.name);if(instance.activeClip!==phase.clip.name){instance.mixer.stopAllAction();action?.reset().setLoop(THREE.LoopOnce,1).play();if(action)action.clampWhenFinished=true;instance.activeClip=phase.clip.name;}if(action){action.enabled=true;action.paused=false;action.time=phase.seconds;instance.mixer.update(0);}
-  for(const surface of instance.surfaces){surface.write(0,{clip:phase.clip.name,seconds:phase.seconds});surface.flush();}
+  for(const surface of instance.surfaces){surface.write(0,{clip:phase.clip.name,seconds:phase.seconds},request.weaponSurface);surface.flush();}
   for(const billboard of resource.definition.billboards??[]){const name=resource.definition.bones[billboard.bone]?.name;if(!name)continue;let node:THREE.Object3D|undefined;instance.root.traverse(n=>{if(n.name===name||n.userData.originalName===name)node=n;});if(node?.parent){instance.root.updateMatrixWorld(true);const parent=node.parent.getWorldQuaternion(new THREE.Quaternion()).invert(),rotation=this.camera.getWorldQuaternion(new THREE.Quaternion());node.quaternion.copy(parent.multiply(rotation));}}
   if(displacement)this.counts.displacementMeshes+=instance.surfaces.length;else this.counts.meshes++;
  }

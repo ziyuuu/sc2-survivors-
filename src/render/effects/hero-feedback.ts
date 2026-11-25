@@ -1,3 +1,4 @@
+import type {WeaponFlight} from '../../simulation/combat/weapon-flight';
 import type {Entity,HeroCast,VisualEvent} from '../../simulation/types';
 import {AIR_HEIGHT} from '../../data/terrain';
 import {HEROES} from '../../data/heroes';
@@ -6,6 +7,14 @@ import {HEROES} from '../../data/heroes';
 export function heroFeedbackEvent(event:VisualEvent,entities:ReadonlyMap<number,Entity>):VisualEvent{
  const source=entities.get(event.entityId),owner=source?.summonOwnerId===undefined?undefined:entities.get(source.summonOwnerId);
  return !event.heroId&&source?.summonKind==='interceptor'&&owner?.heroId==='purifier_flagship'?{...event,heroId:'purifier_flagship'}:event;
+}
+/** Rebuild the release from the saved firing body, even after the live attacker turns or dies. */
+export function venomLaunchEvent(f:WeaponFlight):VisualEvent{
+ const u=f.source;
+ return {kind:'attack',serial:f.id,entityId:u.id,unitType:u.unitType,time:f.start,
+  ...f.from,y:0,end:{...f.lastSeen},endY:0,shotSequence:u.shotSequence,attackId:f.attackId,
+  facing:u.attackFacing??u.facing,flying:u.flying,siege:false,modelKey:u.modelKey,eliteId:u.eliteId,
+  heroId:u.heroId,visualScale:u.visualScale,nativeMode:u.nativeMode,targetFlying:f.targetFlying};
 }
 /** Original weapon attachment transformed by the same fixed scale, facing and altitude as the body. */
 export function weaponWorldPoint(event:VisualEvent,weapon:{x:number;y:number;z:number},scale:number,ground:number){

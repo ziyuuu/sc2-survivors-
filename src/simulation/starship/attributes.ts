@@ -30,15 +30,15 @@ export function validAffixes(item:EquipmentItem,count:number){
  const pool=isOffensiveSlot(item.slot)?OFFENSIVE_AFFIXES:DEFENSIVE_AFFIXES;
  return item.affixes.length===count&&new Set(item.affixes.map(a=>a.key)).size===count&&item.affixes.every(a=>(pool as readonly string[]).includes(a.key)&&Number.isInteger(a.score)&&a.score>=100&&a.score<=200&&(item.pollution==='none'||a.score===200));
 }
-export function identityFactors(u:Pick<Entity,'rank'|'heroId'|'eliteId'>&Partial<Pick<Entity,'enemyTier'>>){
+export function identityFactors(u:Pick<Entity,'rank'|'heroId'|'eliteId'>&Partial<Pick<Entity,'enemyTier'|'plagueQueen'|'plagueHeroRank'>>){
  const r=Math.max(1,u.rank);
- if(u.heroId){const growth=heroGrowth(r);return {dps:20*growth.damage/growth.period,hp:12*growth.health,armor:1.5};}
+ if(u.heroId||u.plagueQueen){const growth=heroGrowth(u.plagueHeroRank??r);return {dps:20*growth.damage/growth.period,hp:12*growth.health,armor:1.5};}
  if(u.eliteId||u.enemyTier==='elite')return {dps:4*(1+.35*(r-1)),hp:3*(1+.3*(r-1)),armor:1.25};
  const growth=rankStats(r);return {dps:growth.damage*growth.attackSpeed,hp:growth.health,armor:1};
 }
 /** Extra growth of purple/orange additive gear pools only; native identity growth stays intact. */
-export function rankEquipmentBonus(u:Pick<Entity,'rank'|'heroId'|'eliteId'>&Partial<Pick<Entity,'enemyTier'>>){
- return u.heroId||u.eliteId||u.enemyTier==='elite'?Math.max(0,Math.trunc(u.rank)-1)*.05:0;
+export function rankEquipmentBonus(u:Pick<Entity,'rank'|'heroId'|'eliteId'>&Partial<Pick<Entity,'enemyTier'|'plagueQueen'|'plagueHeroRank'>>){
+ return u.heroId||u.plagueQueen||u.eliteId||u.enemyTier==='elite'?Math.max(0,Math.trunc(u.plagueHeroRank??u.rank)-1)*.05:0;
 }
 
 /** Count completions before choosing each coordinate: every permitted ordered score tuple is equiprobable. */

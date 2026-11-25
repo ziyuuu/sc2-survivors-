@@ -14,6 +14,8 @@ import {mapAnimations,sourceAnimationName} from '../loaders/animations';
 import type {AnimationMode} from '../settings/quality';
 import {createUnitMaterialSurface,type UnitMaterialSurface} from '../materials/unit-material-batch';
 import type {UnitMaterialContext} from '../materials/source-tracks';
+import {plagueJoints} from './plague-joints';
+import {compilePlagueWax} from '../materials/plague-wax';
 import {compileEvolutionMetal,evolutionPaintRegion} from '../materials/evolution-metal';
 import {doomsdayPaintRegion} from '../materials/doomsday-material';
 
@@ -42,6 +44,7 @@ export class AnimatedBatch {
  private simplePose=false;
  private bioRig=false;
  private evolutionSurface=false;
+ private filmProfile?:string;
  private limbRig=false;
  static async create(gltf:GLTF,scene:THREE.Scene,height:number,normalization?:THREE.Matrix4,unitScale=1,profile?:string,referenceBodyHeight?:number,control:PosePreparationControl={}){
   const data=await preparePoseDataAsync([gltf,height,normalization,unitScale,profile,referenceBodyHeight],control);
@@ -50,7 +53,7 @@ export class AnimatedBatch {
   catch(error){batch.dispose();throw error;}
  }
  constructor(gltf:GLTF,scene:THREE.Scene,height:number,normalization?:THREE.Matrix4,unitScale=1,profile?:string,referenceBodyHeight?:number,prepared?:PosePreparation,deferred=false){
-  this.bioRig=bioRig(profile);
+  this.filmProfile=profile;this.bioRig=bioRig(profile);
   this.evolutionSurface=!profile||/^hero\.(kerrigan|zagara|dehaka|stukov|niadra|hots_leviathan)(\.|$)/.test(profile)||/^(?:elite\.)?(?:hydralisk|ultralisk|mutalisk|brood_lord|aberration|lurker|zerg_broodling|evolution_queen|evolution_xenomorph|roach|queen|ravager|infestor|swarm_host|viper|devourer|baneling|corruptor|zergling)(\.|$)/.test(profile);
   this.limbRig=!!profile&&this.evolutionSurface&&!profile.endsWith('.death');
   this.simplePose=!!profile&&(profile.startsWith('fun-')||profile==='overlord'||profile==='overlord.death');
@@ -59,7 +62,7 @@ export class AnimatedBatch {
   if(!deferred)for(const _ of this.buildMeshes(data,scene)){}
  }
  private *buildMeshes(data:PosePreparation,scene:THREE.Scene){
-  const nodes=data.nodes,turretBones=data.turretBones,paletteKey=posePaletteKey,textures=new Map<string,THREE.DataTexture>();
+  const profile=this.filmProfile,nodes=data.nodes,turretBones=data.turretBones,paletteKey=posePaletteKey,textures=new Map<string,THREE.DataTexture>();
   for(const [key,palette]of data.palettes){const tex=new THREE.DataTexture(palette.packed,palette.bones*4,data.totalFrames,THREE.RGBAFormat,THREE.HalfFloatType);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.needsUpdate=true;textures.set(key,tex);this.ownedPoseTextures.push(tex);this.textureBytes+=palette.packed.byteLength;}
   for(const n of nodes){const geometry=n.geometry.clone(),pose=new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY*4),4).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('unitPose',pose);
    const apparition=new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY*4).fill(1),4).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('unitApparition',apparition);this.apparitionAttributes.push(apparition);
@@ -70,6 +73,14 @@ export class AnimatedBatch {
    const vertices=geometry.attributes.position.count,weights=new Float32Array(vertices*4),indices=geometry.getAttribute('skinIndex'),skin=geometry.getAttribute('skinWeight');
    const regions=n.skeleton.bones.map(bone=>this.evolutionSurface?evolutionPaintRegion(bone.name):doomsdayPaintRegion(bone.name));
    for(let v=0;v<vertices;v++)for(let k=0;k<4;k++){const bone=n.skeleton.bones[indices.getComponent(v,k)];if(!bone)continue;const w=skin.getComponent(v,k);if(/spine|shoulder|arm|hand|head|weapon/i.test(bone.name))weights[v*4]+=w;const region=regions[indices.getComponent(v,k)];for(let c=0;c<3;c++)weights[v*4+1+c]+=region[c]*w;}
+   const joints=plagueJoints(this.filmProfile,n.skeleton.bones);
+   if(joints){
+    const distal=new Set<THREE.Object3D>();for(const joint of joints)joint?.traverse(node=>distal.add(node));
+    const masked=n.skeleton.bones.map(b=>distal.has(b));
+    for(let v=0;v<vertices;v++){let film=0;for(let k=0;k<4;k++)if(masked[indices.getComponent(v,k)])film+=skin.getComponent(v,k);
+     weights[v*4]+=2*Math.round(255*Math.min(1,film));
+    }
+   }
    geometry.setAttribute('unitUpper',new THREE.BufferAttribute(weights,4));
    const limb=this.limbRig?limbCoordinates(n,limbRoot(n.skeleton.bones)):undefined;
    const stride=this.bioRig||this.limbRig?3:2,mountWeights=new Float32Array(vertices*stride);
@@ -94,8 +105,9 @@ export class AnimatedBatch {
      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float unitHit; varying float specialTier; varying float localAccent;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nfloat hitRim=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),3.0); totalEmissiveRadiance += (diffuseColor.rgb*.32+vec3(.18,.07,.025))*unitHit*(.12+.88*hitRim); if(specialTier<-.5){float dissolve=clamp(-specialTier-1.0,0.0,1.0);float grain=fract(sin(dot(vViewPosition.xy,vec2(12.9898,78.233)))*43758.5453);if(grain<dissolve)discard;totalEmissiveRadiance+=vec3(.15,.5,.68)*sin(dissolve*3.14159)*.8;} if(specialTier>0.5&&specialTier<4.5){float rim=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),2.0);vec3 glow=specialTier>2.5?vec3(1.0,.58,.12):specialTier>1.5?vec3(1.0,.32,.03):vec3(.54,.1,.85);totalEmissiveRadiance += glow*(specialTier>2.5?.2+rim*2.1:.12+rim*1.5);} if(specialTier>14.5){float phase=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);if(phase<.7)discard;totalEmissiveRadiance+=vec3(.12,.35,.6)*.45;} if(specialTier>13.5){float heroRim=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),7.0);totalEmissiveRadiance+=vec3(1.0,.49,.10)*heroRim*.72;}');
      surface?.compile(shader,geometry);if(this.bioRig)compileBioArmor(shader);if(!surface)compileFallbackApparition(shader);
      if(this.evolutionSurface&&mat instanceof THREE.MeshStandardMaterial)compileEvolutionMetal(shader,geometry.boundingBox!);
-    };mat.customProgramCacheKey=()=> 'sc2-original-gpu-bones-v16:'+(this.limbRig?'limb:':'')+(this.evolutionSurface?'hydra-shell:':'')+(this.bioRig?'bio-skin:':'')+(this.simplePose?'fun-simple:':'')+(surface?.programKey(geometry)??m.customProgramCacheKey());
-    bindSourceDepth(mat,{key:()=>surface?'sc2-original-gpu-bones-depth-v12:'+(this.limbRig?'limb:':'')+(this.simplePose?'fun-simple:':'')+surface.programKey(geometry,true,true):mat.customProgramCacheKey(),compile:(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);surface?.compile(shader,geometry,true,true);if(!surface)compileFallbackApparition(shader);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float specialTier;').replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(specialTier<-.5||specialTier>14.5)discard;');}});return mat;});
+     if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight);
+    };mat.customProgramCacheKey=()=> 'sc2-original-gpu-bones-v16:'+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.evolutionSurface?'hydra-shell:':'')+(this.bioRig?'bio-skin:':'')+(this.simplePose?'fun-simple:':'')+(surface?.programKey(geometry)??m.customProgramCacheKey());
+    bindSourceDepth(mat,{key:()=>surface?'sc2-original-gpu-bones-depth-v12:'+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.simplePose?'fun-simple:':'')+surface.programKey(geometry,true,true):mat.customProgramCacheKey(),compile:(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);surface?.compile(shader,geometry,true,true);if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight,true);if(!surface)compileFallbackApparition(shader);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float specialTier;').replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(specialTier<-.5||specialTier>14.5)discard;');}});return mat;});
    const mesh=new THREE.InstancedMesh(geometry,materials.length===1?materials[0]:materials,CAPACITY);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);this.meshes.push(mesh);this.attributes.push(pose);this.blendAttributes.push(blend);this.aimAttributes.push(aim);yield;
   }
   this.ownedPoseTextures=[...textures.values()];

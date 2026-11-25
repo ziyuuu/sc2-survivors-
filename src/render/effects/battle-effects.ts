@@ -11,6 +11,9 @@ import {OriginalProjectiles} from './original-projectiles';
 import {isZergEliteId} from '../../data/zerg-elites';
 import {commitInstances,uploadActive} from '../units/instance-updates';
 import * as THREE from 'three';
+import {venomLaunchEvent} from './hero-feedback';
+import type {WeaponFlight} from '../../simulation/combat/weapon-flight';
+import {venomPigmentShader} from '../materials/plague-pigment';
 import {ASSETS,assetUrl} from '../../assets/manifest';
 import type {World} from '../../simulation/world';
 import type {Point,VisualEvent} from '../../simulation/types';
@@ -22,7 +25,7 @@ import {AIR_HEIGHT} from '../../data/terrain';
 type Priority='decoration'|'trail'|'core';
 const priorityRank={decoration:0,trail:1,core:2};
 const counters=()=>({decoration:0,trail:0,core:0});
-type Particle={opacity?:number;longitudinalY?:boolean;neutralize?:boolean;to?:{x:number;y:number;z:number};priority?:Priority;aspect?:number;asset:string;x:number;y:number;z:number;vx:number;vy:number;vz:number;start:number;life:number;size:number;growth:number;color:number;ground:boolean;angle:number};
+type Particle={venom?:number;opacity?:number;longitudinalY?:boolean;neutralize?:boolean;to?:{x:number;y:number;z:number};priority?:Priority;aspect?:number;asset:string;x:number;y:number;z:number;vx:number;vy:number;vz:number;start:number;life:number;size:number;growth:number;color:number;ground:boolean;angle:number};
 type Batch={mesh:THREE.InstancedMesh;data:THREE.InstancedBufferAttribute;count:number;cells:number;start:number;end:number};
 const object=new THREE.Object3D(),color=new THREE.Color(),rotation=new THREE.Quaternion(),axis=new THREE.Vector3(0,0,1);
 const along=new THREE.Vector3(),across=new THREE.Vector3(),normal=new THREE.Vector3(),basis=new THREE.Matrix4();
@@ -53,15 +56,18 @@ export class BattleEffects {
    const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,forceSinglePass:true,blending:additive.has(a.id)||(a.id.startsWith('fx.hero-basic.')||a.id.startsWith('fx.hero-skill.'))&&!a.id.includes('smoke')?THREE.AdditiveBlending:THREE.NormalBlending,side:THREE.DoubleSide,uniforms:{map:{value:texture},grid:{value:new THREE.Vector2(sprite.columns,sprite.rows)},cellInset:{value:inset},edgeFade:{value:zergSprite?.13:0}},
     vertexShader:`attribute vec3 spriteFrame; varying vec2 vUv; varying vec3 vColor; varying float vOpacity; varying float vNeutralize; varying vec2 vCell; uniform vec2 grid; uniform vec2 cellInset;
      void main(){float f=spriteFrame.x;vCell=uv;vUv=(mix(cellInset,1.0-cellInset,uv)+vec2(mod(f,grid.x),grid.y-1.0-floor(f/grid.x)))/grid;vOpacity=spriteFrame.y;vNeutralize=spriteFrame.z;vColor=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);}`,
-    fragmentShader:`uniform sampler2D map;varying vec2 vUv;varying vec3 vColor;varying float vOpacity;varying float vNeutralize;varying vec2 vCell;uniform float edgeFade;
+    fragmentShader:`${venomPigmentShader}
+     uniform sampler2D map;varying vec2 vUv;varying vec3 vColor;varying float vOpacity;varying float vNeutralize;varying vec2 vCell;uniform float edgeFade;
      void main(){vec4 p=texture2D(map,vUv);
        if(edgeFade>0.0){vec2 edge=min(vCell,1.0-vCell);p.a*=smoothstep(0.0,edgeFade,min(edge.x,edge.y));}
-       p.rgb=mix(p.rgb,vec3(max(p.r,max(p.g,p.b))),vNeutralize);gl_FragColor=vec4(p.rgb*vColor,p.a*vOpacity);if(gl_FragColor.a<0.01)discard;#include <tonemapping_fragment>
+       if(vNeutralize<-.5){
+        p.rgb=venomPigment(p.rgb,vCell,floor(-vNeutralize+.00001),fract(-vNeutralize)*5.);
+       }else p.rgb=mix(p.rgb,vec3(max(p.r,max(p.g,p.b))),vNeutralize);gl_FragColor=vec4(p.rgb*vColor,p.a*vOpacity);if(gl_FragColor.a<0.01)discard;#include <tonemapping_fragment>
      #include <colorspace_fragment>}`.replace(';#include',';\n#include')});
    const mesh=new THREE.InstancedMesh(geometry,material,CAPACITY);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.setColorAt(0,color.set(0xffffff));mesh.count=0;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.renderOrder=2;this.scene.add(mesh);this.batches.set(a.id,{mesh,data,count:0,cells:sprite.columns*sprite.rows,start:sprite.startFrame??0,end:sprite.endFrame??sprite.columns*sprite.rows-1});this.loaded++;
   }catch(e){this.errors.push(a.id+': '+String(e));}}
  }
- emit(p:Particle){if(!this.batches.has(p.asset))return;const priority=p.priority??'decoration';if(this.particles.length>=POOL_SIZE){const index=this.particles.findIndex(item=>priorityRank[item.priority??'decoration']<priorityRank[priority]);this.stats.dropped++;if(index<0){this.stats.droppedByClass[priority]++;return;}const [discarded]=this.particles.splice(index,1);this.stats.droppedByClass[discarded.priority??'decoration']++;this.pool.push(discarded);}const item=this.pool.pop()??{} as Particle;Object.assign(item,{aspect:1,to:undefined,neutralize:false,opacity:1,longitudinalY:false},p,{priority});this.particles.push(item);}
+ emit(p:Particle){if(!this.batches.has(p.asset))return;const priority=p.priority??'decoration';if(this.particles.length>=POOL_SIZE){const index=this.particles.findIndex(item=>priorityRank[item.priority??'decoration']<priorityRank[priority]);this.stats.dropped++;if(index<0){this.stats.droppedByClass[priority]++;return;}const [discarded]=this.particles.splice(index,1);this.stats.droppedByClass[discarded.priority??'decoration']++;this.pool.push(discarded);}const item=this.pool.pop()??{} as Particle;Object.assign(item,{aspect:1,to:undefined,neutralize:false,venom:0,opacity:1,longitudinalY:false},p,{priority});this.particles.push(item);}
  burst(event:VisualEvent&{y?:number},asset:string,count:number,size:number,tint=0xffffff,life=.5,ground=false,priority:Priority='decoration',neutralize=false){for(let i=0;i<count;i++){const a=(event.serial*2.399+i*2.74),r=(i+1)/(count+1),core=priority==='core';this.emit({asset,x:event.x,y:event.y??(event.flying?AIR_HEIGHT+.6:.6),z:event.z,vx:core?0:Math.sin(a)*r*1.8,vy:core?0:ground?0:.5+r,vz:core?0:Math.cos(a)*r*1.8,start:event.time,life:life*(core?1:.8+r*.4),size,growth:core?.2:.8,color:tint,ground,angle:core?event.facing:a,priority,neutralize});}}
  trace(e:VisualEvent,from:{x:number;y:number;z:number},asset:string,tint:number,width:number){
   this.emit({asset,...from,to:{...e.end,y:e.endY},vx:0,vy:0,vz:0,start:e.time,life:.085,size:width,growth:0,color:tint,ground:false,angle:0,priority:'core'});
@@ -77,18 +83,20 @@ export class BattleEffects {
   const material=this.batches.get('fx.blood.0')?.mesh.material;
   return material instanceof THREE.ShaderMaterial?material.uniforms.map.value:undefined;
  }
- private viperSpray(e:VisualEvent,mount:{x:number;y:number;z:number}|null){
+ private venomMounts=new WeakMap<WeaponFlight,{x:number;y:number;z:number}>();
+ plague?:import('./plague-views').PlagueViews;
+ private viperSpray(e:VisualEvent,mount:{x:number;y:number;z:number}|null,venom:number){
   const from=mount??{x:e.x+Math.sin(e.facing)*.55,y:e.y,z:e.z+Math.cos(e.facing)*.55};
   const dx=e.end.x-from.x,dy=e.endY-from.y,dz=e.end.z-from.z,length=Math.hypot(dx,dz);
   const spread=Math.min(.4,length*.12),lateralX=length?dz/length:0,lateralZ=length?-dx/length:0;
   for(let i=0;i<=6;i++){
    const t=i/6,side=t>0&&t<1?(i%2?1:-1)*spread*t:0;
    this.emit({asset:'fx.acid.0',x:from.x+dx*t+lateralX*side,y:from.y+dy*t,z:from.z+dz*t+lateralZ*side,
-    vx:0,vy:0,vz:0,start:e.time+t*.09,life:.15,size:.22+.23*t,growth:.35,color:0xa5d076,opacity:.78,
+    vx:0,vy:0,vz:0,start:e.time+t*.09,life:.15,size:.22+.23*t,growth:.35,venom,color:venom?0xffffff:0xa5d076,opacity:.78,
     ground:false,angle:e.facing,priority:'core'});
   }
  }
- event(e:VisualEvent,mount:{x:number;y:number;z:number}|null=null,leftMount:{x:number;y:number;z:number}|null=null){
+ event(e:VisualEvent,mount:{x:number;y:number;z:number}|null=null,leftMount:{x:number;y:number;z:number}|null=null,venom=0){
   if(e.doomsdayEffect)return;
   if(e.zergCue){
    if(e.zergCue==='enemy-warning'){
@@ -130,7 +138,7 @@ export class BattleEffects {
   if(!e.heroId&&isTerranEliteId(e.eliteId)&&(['support-impact','strategic-impact','weapon-area','skill-impact'].includes(e.kind)||e.kind==='attack'&&e.unitType==='hellion')){if(e.kind==='attack')this.stats.attack++;return;}
   if(e.kind==='attack'&&e.unitType==='viper'&&!e.heroId){
    this.stats.attack++;
-   this.viperSpray(e,mount);
+   this.viperSpray(e,mount,venom);
    return;
   }
   this.heroBasic.event(e,mount);
@@ -207,7 +215,14 @@ export class BattleEffects {
   }
  }
  render(w:World,camera:THREE.Camera,visible:(p:Point)=>boolean,muzzle:(e:VisualEvent,side?:'Left'|'Right')=>{x:number;y:number;z:number}|null=()=>null){
-  for(const e of w.visualEvents){if(e.serial<=this.lastSerial)continue;this.lastSerial=e.serial;const paired=e.unitType==='reaper'||e.heroId==='yamato_battlecruiser';if((visible(e)||visible(e.end))&&w.time-e.time<1.5)this.event(heroFeedbackEvent(e,w.entities),muzzle(e,paired&&e.kind==='attack'?'Right':undefined),paired?muzzle(e,'Left'):null);}
+  let sprayShots:Map<number,number>|undefined;
+  if(this.plague&&w.expedition.plague)for(let i=w.visualEvents.length-1;i>=0;i--){
+   const e=w.visualEvents[i],age=w.time-e.time;if(age>.23)break;
+   if(e.unitType!=='viper'||e.kind!=='attack'||!visible(e))continue;
+   const mask=this.plague.weapon.spray(w.entities.get(e.entityId),e,age);
+   if(mask)(sprayShots??=new Map()).set(e.serial,mask);
+  }
+  for(const e of w.visualEvents){if(e.serial<=this.lastSerial)continue;this.lastSerial=e.serial;const paired=e.unitType==='reaper'||e.heroId==='yamato_battlecruiser';if((visible(e)||visible(e.end))&&w.time-e.time<1.5)this.event(heroFeedbackEvent(e,w.entities),muzzle(e,paired&&e.kind==='attack'?'Right':undefined),paired?muzzle(e,'Left'):null,sprayShots?.get(e.serial));}
   for(const u of w.entities.values()){if(u.hp<=0||u.flying||!visible(u))continue;const last=this.steps.get(u.id)??u.distanceWalked;if(u.distanceWalked-last>.7){this.stats.movement++;this.steps.set(u.id,u.distanceWalked);this.emit({asset:'fx.impact.1',x:u.x,y:(w.terrain?.height(u)??0)+.13,z:u.z,vx:-u.velocity.x*.12,vy:.2,vz:-u.velocity.z*.12,start:w.time,life:.5,size:u.unitType==='tank'?.8:.3,growth:.7,color:0x77726a,ground:false,angle:u.facing});}else if(!this.steps.has(u.id))this.steps.set(u.id,last);}
   for(const id of this.steps.keys())if(!w.entities.has(id))this.steps.delete(id);
   this.sculptures.heroDetail=this.heroQuality;if(!this.confirmedHeroes)this.heroBasic.render(w,visible,this.sculptures.mounts);this.projectiles.renderFlights(w,visible,this.sculptures.mounts,this.heroBasic.flights);this.sculptures.render(this.confirmedHeroes?Object.assign(Object.create(w),{heroCasts:w.heroCasts.filter(c=>!isRevisedHero(c.hero)&&!(this.zergHeroes&&isZergHero(c.hero))&&!(this.protossHeroes&&isProtossHero(c.hero)))}):w,visible,muzzle);
@@ -222,9 +237,21 @@ export class BattleEffects {
    const progress=Math.min(1,Math.hypot(p.point.x-p.from.x,p.point.z-p.from.z)/total);
    const height=(at:Point,flying:boolean)=>flying?AIR_HEIGHT+.65:(w.terrain?.height(at)??0)+.65;
    object.position.set(p.point.x,THREE.MathUtils.lerp(height(p.from,p.source.flying),height(p.lastSeen,!!p.targetFlying),progress),p.point.z);
+   if(!p.evolutionAmmo&&(family==='devourer'||family==='infestor')){
+    let mount=this.venomMounts.get(p);
+    if(!mount){const side=family==='devourer'?((p.source.shotSequence??1)%2?'Left':'Right'):undefined;
+     mount=muzzle(venomLaunchEvent(p),side)??undefined;if(mount)this.venomMounts.set(p,mount);
+    }
+    if(mount){
+     const remaining=1-progress;
+     object.position.x+=(mount.x-p.from.x)*remaining;object.position.z+=(mount.z-p.from.z)*remaining;
+     object.position.y=THREE.MathUtils.lerp(mount.y,height(p.lastSeen,!!p.targetFlying),progress);
+    }
+   }
+   const film=family==='zerg_locust'?0:this.plague?.weapon.spriteFilm(p,w.time-p.start)??0;
    const size=p.zergVolley?.57:family==='devourer'?.55:.42;
    object.scale.set(size,size,1);object.quaternion.copy(camera.quaternion);object.updateMatrix();
-   batch.mesh.setMatrixAt(batch.count,object.matrix);batch.mesh.setColorAt(batch.count,color.set(0xffffff));batch.data.setXYZ(batch.count++,batch.start,1,0);
+   batch.mesh.setMatrixAt(batch.count,object.matrix);batch.mesh.setColorAt(batch.count,color.set(0xffffff));batch.data.setXYZ(batch.count++,batch.start,1,film);
   }
   if(!this.supportPresentation){
   const support=w.expedition.support,tint=w.expedition.race==='zerg'?0xb4ed67:w.expedition.race==='protoss'?0x86d9ff:0xffc271;
@@ -254,7 +281,7 @@ export class BattleEffects {
    object.position.set(p.x+p.vx*age,p.y+p.vy*age,p.z+p.vz*age);const size=p.size*(1+t*p.growth);object.scale.set(size*(p.aspect??1),size,size);
    if(p.to){along.set(p.to.x-p.x,p.to.y-p.y,p.to.z-p.z);const length=along.length();if(length<.001)continue;along.divideScalar(length);object.position.set((p.x+p.to.x)/2,(p.y+p.to.y)/2,(p.z+p.to.z)/2);normal.copy(camera.position).sub(object.position).normalize();across.crossVectors(normal,along).normalize();normal.crossVectors(along,across).normalize();if(p.longitudinalY){basis.makeBasis(across,along,normal);object.scale.set(size,length,1);}else{basis.makeBasis(along,across,normal);object.scale.set(length,size,1);}object.quaternion.setFromRotationMatrix(basis);}
    else if(p.ground)object.rotation.set(-Math.PI/2,0,p.angle);else{object.quaternion.copy(camera.quaternion);rotation.setFromAxisAngle(axis,p.angle);object.quaternion.multiply(rotation);}object.updateMatrix();
-   b.mesh.setMatrixAt(b.count,object.matrix);b.mesh.setColorAt(b.count,color.set(p.color));b.data.setXYZ(b.count,Math.min(b.end,b.start+Math.floor(t*(b.end-b.start+1))),Math.min(1,(1-t)*2)*(p.opacity??1),p.neutralize?1:0);b.count++;
+   b.mesh.setMatrixAt(b.count,object.matrix);b.mesh.setColorAt(b.count,color.set(p.color));b.data.setXYZ(b.count,Math.min(b.end,b.start+Math.floor(t*(b.end-b.start+1))),Math.min(1,(1-t)*2)*(p.opacity??1),p.venom?-p.venom-Math.min(.99,t):p.neutralize?1:0);b.count++;
   }
   for(const b of this.batches.values()){commitInstances(b.mesh,b.count);uploadActive(b.data,b.count);}
  }
