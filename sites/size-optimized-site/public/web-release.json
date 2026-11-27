@@ -1,5 +1,5 @@
 {
-  "appBuildId": "61038d13bdfd29415fbaaa299aacb529482427628b0c5e86ece980e4a5440ee9",
+  "appBuildId": "d397f7365b7881ab397efc73080f41cc11d382acfb26feafb08fe6c52f8782c2",
   "runSchema": 30,
   "rulesId": "mvp-1.0",
   "mapId": "campaign-five-v3",
@@ -12,7 +12,7 @@
   "release": "e6644ad4a031c338991797fc485e1121997bc83337f2b0a1b5acbea353702fb2",
   "source": "reports/local/asset-reachability.json",
   "sourceWebRelease": "53655980c7fba4daff5b32ef4befbdf5e185a972390d660be5fed8bdebd8a1a6",
-  "compressedEntrySha256": "7d3dd106bef8c30c46238eac69eddb3b6287087491e3c7ad3836e2e0fae0240c",
+  "compressedEntrySha256": "0e05140043322835a95b964cb7eccf48a308831424440b3bc7f6207995b7eaab",
   "qualityVariants": true,
   "packedBytes": 543983943,
   "variantRecordCount": 1545,

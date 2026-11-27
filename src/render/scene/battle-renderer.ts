@@ -80,7 +80,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ConfirmedHeroEffects} from '../effects/confirmed-hero/controller';
 import {MeshoptSimplifier} from 'meshoptimizer';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
-import {waitForAsset} from '../../assets/preparation-wait';
+import {verifyShaderLink,waitForShaderLinks} from './shader-preparation';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl,ASSETS,icon} from '../../assets/manifest';
 import {prepareEmbeddedAssetIds} from '../../assets/offline-pack';
@@ -279,13 +279,15 @@ export class BattleRenderer {
  setAnimationMode(mode:AnimationMode){this.markGraphicsCustom();this.animationMode=mode;saveAnimationMode(mode);}
  private filterTextures(root:THREE.Object3D){const limit=Math.min(this.renderer.capabilities.getMaxAnisotropy(),(this.quality==='native'||this.quality==='high'||this.quality==='adaptive')?8:this.quality==='balanced'?4:1),seen=new Set<THREE.Texture>();root.traverse(n=>{if(!(n instanceof THREE.Mesh))return;for(const m of Array.isArray(n.material)?n.material:[n.material])for(const t of [...['map','normalMap','specularColorMap','emissiveMap','alphaMap'].map(key=>(m as unknown as Record<string,THREE.Texture>)[key]),...unitMaterialTextures(m),...sceneMaterialTextures(m)])if(t&&!seen.has(t)){seen.add(t);if(t.anisotropy!==limit){t.anisotropy=limit;t.needsUpdate=true;}}});}
  private async preloadTextures(root:THREE.Object3D,openedOnly=false){const seen=new Set<THREE.Texture>();root.traverse(n=>{if(!(n instanceof THREE.Mesh)||openedOnly&&n instanceof THREE.InstancedMesh&&n.count===0)return;for(const m of Array.isArray(n.material)?n.material:[n.material])for(const t of [...['map','normalMap','specularColorMap','emissiveMap','alphaMap'].map(key=>(m as unknown as Record<string,THREE.Texture>)[key]),...unitMaterialTextures(m),...sceneMaterialTextures(m)])if(t&&!seen.has(t)){seen.add(t);}});for(const texture of seen){this.renderer.initTexture(texture);if(optimizedGraphics())await new Promise<void>(resolve=>setTimeout(resolve,0));}}
- /** Start shader compilation with the same linear target as gameplay. compileAsync
-  * creates programs synchronously before polling, so restore the target immediately
-  * and let normal frames continue safely while the returned promise is pending. */
- compilePresentation(object:THREE.Object3D,camera:THREE.Camera,targetScene?:THREE.Scene){
-  const target=this.renderer.getRenderTarget();
-  try{this.renderer.setRenderTarget(this.heroComposer.readBuffer);return waitForAsset(this.renderer.compileAsync(object,camera,targetScene),'着色器编译');}
-  finally{this.renderer.setRenderTarget(target);}
+ /** Submit all gameplay HDR variants, then release the target before waiting on the GPU. */
+ compilePresentation(object:THREE.Object3D,camera:THREE.Camera,targetScene?:THREE.Scene,progress?:(done:number,total:number)=>void){
+  const renderer=this.renderer,target=renderer.getRenderTarget(),epoch=this.contextEpoch,control=this.preparationControl;
+  let materials:Set<THREE.Material>;
+  try{
+   renderer.setRenderTarget(this.heroComposer.readBuffer);
+   materials=renderer.compile(object,camera,targetScene);
+  }finally{renderer.setRenderTarget(target);}
+  return waitForShaderLinks(renderer,materials,()=>epoch!==this.contextEpoch||!!control?.cancelled?.(),progress).then(()=>object);
  }
  /** Compile and make the first draw with the actual batches while the loading gate is active. */
  private async prewarmBatches(meshes:THREE.InstancedMesh[],includeTemplates=false,extraRoots:THREE.Object3D[]=[]){
@@ -552,13 +554,14 @@ export class BattleRenderer {
  /** The target and camera belong to this job. Only synchronous draw sections
   * touch renderer state; every await leaves the live frame free to render. */
  private async compileDetached(object:THREE.Object3D,camera:THREE.Camera,scene:THREE.Scene,wait:()=>Promise<void>){
-  type Program={id:number;program:WebGLProgram;isReady:()=>boolean;getUniforms:()=>unknown};
+  type Program={id:number;program?:WebGLProgram;getUniforms:()=>unknown};
   const programs=()=>this.renderer.info.programs as unknown as Program[],before=new Set(programs().map(p=>p.id));
   const pending=this.compilePresentation(object,camera,scene),created=programs().filter(p=>!before.has(p.id));await pending;
-  const gl=this.renderer.getContext(),deadline=performance.now()+60000;
+  const gl=this.renderer.getContext();
   for(const program of created){
-   do{await wait();if(performance.now()>deadline)throw Error('后台着色器准备超时');}while(!program.isReady());
-   if(gl.isContextLost()||!gl.getProgramParameter(program.program,gl.LINK_STATUS))throw Error('后台着色器链接失败：'+(gl.getProgramInfoLog(program.program)??''));
+   await wait();
+   if(!program.program)continue;
+   verifyShaderLink(gl,program.program);
    // Completion and LINK_STATUS are checked above. Successful diagnostic-log
    // reads force a long driver synchronization in Chromium; cache first-use
    // uniforms without those redundant log reads, restoring diagnostics before

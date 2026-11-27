@@ -10,11 +10,14 @@ test('parallel audio and model batches produce ordered steps and one monotonic e
  const audio={prepareBanks:async(_plan:any,cb:any)=>{sound=cb;cb(0,1,'音效');}};
  const view:any={initialAssetsLoaded:true,modelErrors:[],preparationKey:'same-roster',
   prepareNewRunAssets:async(_:any,_hero:any,cb:any)=>{calls.push('troops');for(let i=0;i<=999;i++){sound!(1,1,'音效');cb(i,999,'body');}cb(0,4,'forts');cb(4,4,'forts');},
-  prepareCampaignAssets:async()=>{calls.push('field');},waitForPendingAssets:async()=>{},compilePresentation:async()=>{calls.push('compile');},warmPresentationBatches:async(cb:any)=>{cb(1,1,'mesh');return 0;}};
+  prepareCampaignAssets:async()=>{calls.push('field');},waitForPendingAssets:async()=>{},
+  compilePresentation:async(_scene:unknown,_camera:unknown,_target:unknown,progress:(done:number,total:number)=>void)=>{calls.push('compile');progress(1,2);progress(2,2);},
+  warmPresentationBatches:async(cb:any)=>{cb(1,1,'mesh');return 0;}};
  const gate=new AssetReadinessCoordinator({expedition:{race:'terran'},entities:new Map()}as any,view,audio as any);
  gate.onChange=()=>{rendered++;seen.push({phase:gate.state.phase,progress:gate.state.progress??0});};
  assert.ok(await gate.prepare('new',{race:'terran',campaignMap:{version:3,seed:1,theme:'industrial'}}));
  assert.deepEqual(calls,['troops','field','compile']);assert.equal(gate.state.progress,1);assert.ok(rendered<60,'unchanged displayed percent should not rebuild the HUD');
+ assert.ok(seen.some(s=>s.phase==='gpu'&&Math.round(s.progress*100)===78));
  const phases=['read','models','audio','gpu','validate','ready'];for(let i=1;i<seen.length;i++){assert.ok(seen[i].progress>=seen[i-1].progress);assert.ok(phases.indexOf(seen[i].phase)>=phases.indexOf(seen[i-1].phase));}
  gate.cancel();calls.length=0;assert.ok(await gate.prepare('new',{race:'terran'}));assert.deepEqual(calls,['troops'],'same GPU preparation key reuses scene compilation');
 });

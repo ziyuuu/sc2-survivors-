@@ -40,7 +40,7 @@ async function connect(){
  sendBudget();
  const controller=new AbortController();
  try{
-  return await bounded((async()=>{const r=await fetch(new URL('./sc2-entry.7d3dd106bef8c30c.js.gz',import.meta.url),{signal:controller.signal});if(!r.ok)throw Error('游戏程序下载失败');let bytes=await r.arrayBuffer();if(new Uint8Array(bytes)[0]===31&&new Uint8Array(bytes)[1]===139)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return bytes;})(),'游戏程序下载超时');
+  return await bounded((async()=>{const r=await fetch(new URL('./sc2-entry.0e05140043322835.js.gz',import.meta.url),{signal:controller.signal});if(!r.ok)throw Error('游戏程序下载失败');let bytes=await r.arrayBuffer();if(new Uint8Array(bytes)[0]===31&&new Uint8Array(bytes)[1]===139)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return bytes;})(),'游戏程序下载超时');
  }finally{controller.abort();}
 }
 function recover(unsupported=false){
