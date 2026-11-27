@@ -2,6 +2,8 @@ import {pendingBuildChoice} from '../src/simulation/combat/armed-support';
 import {updateExpeditionProduction} from '../src/simulation/expedition-production';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {chromium} from '@playwright/test';
 import {World} from '../src/simulation/world';
@@ -87,6 +89,15 @@ if(process.argv.includes('--browser')){
  const browser=await chromium.launch({channel:'chrome',args:['--no-proxy-server','--disable-background-timer-throttling','--disable-renderer-backgrounding',...(process.env.SC2_QA_SYNC_SHADERS?['--disable-webgl-extensions=KHR_parallel_shader_compile']:[])]});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});const errors:string[]=[];page.setDefaultTimeout(180000);
+  const holdCompletion=process.argv.includes('--hold-shader-completion');
+  const trace=process.argv.includes('--trace-shaders')||holdCompletion;
+  if(trace){
+   if(holdCompletion)await page.addInitScript(()=>{(window as any).__SC2_HOLD_SHADER_COMPLETION__=true;});
+   if(process.argv.includes('--probe-shader-link'))await page.addInitScript(()=>{(window as any).__SC2_PROBE_LINK_STATUS__=true;});
+   if(process.argv.includes('--probe-shader-submit'))await page.addInitScript(()=>{(window as any).__SC2_PROBE_SHADER_SUBMIT__=true;});
+   await page.addInitScript({path:fileURLToPath(new URL('./fixtures/shader-poll-trace.js',import.meta.url))});
+   page.on('console',msg=>{if(msg.text().startsWith('SC2_SHADER_'))console.log(msg.text());});
+  }
   const low=process.argv.includes('--low');
   if(low)await page.addInitScript(()=>{
    localStorage.setItem('sc2.combatDetail','low');
@@ -102,8 +113,46 @@ if(process.argv.includes('--browser')){
   page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(server.url))errors.push(r.status()+' '+r.url());});
   const settings=async()=>{if(!await page.locator('[data-action=settings]:visible').count())await page.locator('[data-action=pause]:visible').first().click();await page.locator('[data-action=settings]:visible').first().click();await page.locator('[data-action=settings-tab][data-tab=saves]').click();};
   const report=()=>page.evaluate(()=>(window as any).__SC2_REPORT__());
-  const ready=async()=>{for(let attempt=0;attempt<2;attempt++){await page.waitForFunction(()=>{const r=(window as any).__SC2_REPORT__?.();return r?.readiness.phase==='ready'||r?.readiness.phase==='error'||r?.phase==='reward'&&!r.readiness.kind||r?.phase==='battle'&&!r.readiness.kind&&r.assetsReady;},null,{timeout:850000}).catch(async err=>{const r=await report();console.error('载入状态',r.phase,r.readiness,JSON.stringify(r.errors),await page.locator('body').innerText().then(t=>t.slice(-650)));throw err;});const state=await report();if(!attempt&&state.readiness.phase==='error'&&state.readiness.error?.includes('着色器编译等待超时')){console.log('冷启动着色器重试');await page.locator('[data-action=flow-retry]').click({noWaitAfter:true});continue;}assert.notEqual(state.readiness.phase,'error',JSON.stringify({readiness:state.readiness,errors:state.errors,shown:(await page.locator('body').innerText()).slice(-600)}));if(await page.locator('[data-action=flow-continue]:visible').count())await page.locator('[data-action=flow-continue]:visible').click();break;}};
-  const load=async(buffer:Buffer)=>{await page.goto(server.url);await page.waitForFunction(()=>(window as any).__SC2_REPORT__?.().phase==='menu',null,{timeout:150000});await settings();const picker=page.waitForEvent('filechooser');await page.locator('[data-action=menu-load-file]').click();await(await picker).setFiles({name:'protoss.json',mimeType:'application/json',buffer});await ready();console.log('导入后', (await report()).phase);};
+  const ready=async()=>{
+   for(let attempt=0;attempt<2;attempt++){
+    await page.waitForFunction(observe=>{
+     const r=(window as any).__SC2_REPORT__?.();
+     if(observe&&r?.readiness?.label==='准备战场着色器'&&r.readiness.total>0){
+      const now=performance.now(),diagnostics=window as any;
+      const batch=diagnostics.__SC2_QA_SHADER_BATCH__??={first:now,last:now,done:0,total:r.readiness.total};
+      if(r.readiness.done>batch.done){batch.done=r.readiness.done;batch.last=now;}
+     }
+     return r?.readiness.phase==='ready'||r?.readiness.phase==='error'||
+      !r?.readiness.kind&&(r?.phase==='reward'||r?.phase==='battle'&&r.assetsReady);
+    },trace,{timeout:850000}).catch(async error=>{
+     const r=await report();console.error('载入状态',r.phase,r.readiness,r.errors,(await page.locator('body').innerText()).slice(-650));throw error;
+    });
+    const state=await report();
+    if(trace){
+     const shaders=await page.evaluate(()=>({...((window as any).__SC2_SHADER_TRACE__()),sceneBatch:(window as any).__SC2_QA_SHADER_BATCH__}));
+     console.log('SC2_SHADER_STAGE',JSON.stringify(shaders));
+     if(holdCompletion&&state.readiness.phase!=='error')assert.ok(shaders.heldVerified,'held KHR flag must pass a real LINK_STATUS check');
+    }
+    if(state.readiness.phase==='error'){
+     if(attempt===0&&!process.argv.includes('--no-load-retry')&&state.readiness.error?.includes('着色器编译等待超时')){
+      console.log('冷启动着色器重试');await page.locator('[data-action=flow-retry]').click({noWaitAfter:true});continue;
+     }
+     assert.fail(JSON.stringify({readiness:state.readiness,errors:state.errors,shown:(await page.locator('body').innerText()).slice(-600)}));
+    }
+    const button=page.locator('[data-action=flow-continue]:visible');
+    if(await button.count())await button.click();
+    return;
+   }
+  };
+  const load=async(buffer:Buffer)=>{
+   await page.goto(server.url);
+   await page.waitForFunction(()=>(window as any).__SC2_REPORT__?.().phase==='menu',null,{timeout:150000});
+   await settings();const picker=page.waitForEvent('filechooser');
+   await page.locator('[data-action=menu-load-file]').click();
+   const started=performance.now();
+   await(await picker).setFiles({name:'protoss.json',mimeType:'application/json',buffer});
+   await ready();console.log('导入后',(await report()).phase,'读档秒数',Math.round((performance.now()-started)/1000));
+  };
   const fixture=fixtures[1];await load(Buffer.from(fixture.shelf));
   const card=page.locator('[data-card-id="'+fixture.cardOffer+'"]');
   await card.locator('.im-card-action').click();await settings();
@@ -111,7 +160,15 @@ if(process.argv.includes('--browser')){
   await page.waitForFunction(()=>{const s=(window as any).__SC2_REPORT__().save;return s.message.includes('已保存')&&!s.busy;});
   const pending=page.waitForEvent('download');
   await page.locator('[data-action=save-export]').click();const bytes=await fs.readFile((await(await pending).path())!);
-  assert.equal(readArchive(bytes.toString()).bundle.run?.state.expedition.psionic?.ranks[fixture.cardId],1);console.log('购卡回执已从实际导出文件核对',fixture.cardId);await load(bytes);
+  assert.equal(readArchive(bytes.toString()).bundle.run?.state.expedition.psionic?.ranks[fixture.cardId],1);console.log('购卡回执已从实际导出文件核对',fixture.cardId);
+  let reload=bytes;
+  if(process.env.SC2_QA_SHADER_SAVE){
+   const file=process.env.SC2_QA_SHADER_SAVE;
+   try{await fs.writeFile(file,bytes,{flag:'wx'});}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;}
+   reload=await fs.readFile(file);assert.equal(readArchive(reload.toString()).bundle.run?.state.expedition.psionic?.ranks[fixture.cardId],1);
+   console.log('复测存档 SHA256',createHash('sha256').update(reload).digest('hex'));
+  }
+  await load(reload);
   await page.locator('[data-action=skip]:visible').first().click();
   // The reinforcement loader commits the next battle asynchronously after shader preparation.
   // A ready or still visible intermission screen is not a stage-transition receipt.
@@ -119,7 +176,7 @@ if(process.argv.includes('--browser')){
    const r=await report();console.error('进入下一战时',r.phase,r.stage,r.readiness,await page.locator('body').innerText().then(t=>t.slice(-900)));throw error;
   });
   const battle=await report();assert.equal(battle.phase,'battle');assert.equal(battle.stage,protossProfiles.supplicant.firstBattle);
-  if(low)assert.equal(battle.combatDetail,'low');
+  if(low||!release.packedWorker)assert.equal(battle.combatDetail,low?'low':'full');
   if(release.packedWorker){
    const controller=await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL);
    assert.ok(controller);assert.equal(new URL(controller).pathname.split('/').pop(),release.packedWorker);

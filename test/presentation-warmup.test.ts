@@ -1,27 +1,98 @@
-import test from 'node:test';
+import test, {type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {BattleRenderer} from '../src/render/scene/battle-renderer';
 
-test('shader compilation uses gameplay HDR and releases the target before asynchronous completion or failure',async()=>{
- const prior={},hdr={},scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();let current=prior,resolve!:()=>void;
- const pending=new Promise<void>(r=>resolve=r),view:any={heroComposer:{readBuffer:hdr},renderer:{getRenderTarget:()=>current,setRenderTarget:(v:any)=>current=v,compileAsync(){assert.equal(current,hdr);return pending;}}};
- const result=(BattleRenderer.prototype as any).compilePresentation.call(view,scene,camera);
- // The entrance now wraps compilation with a deadline; the fulfilled value and
- // immediate render-target restoration remain the contract.
- assert.equal(current,prior);let complete=false;result.then(()=>complete=true);await Promise.resolve();assert.equal(complete,false);resolve();assert.equal(await result,undefined);
- view.renderer.compileAsync=()=>{throw Error('compile failure');};
- assert.throws(()=>(BattleRenderer.prototype as any).compilePresentation.call(view,scene,camera),/compile failure/);assert.equal(current,prior);
+function shaderFixture(t: TestContext, parallel=true) {
+ t.mock.timers.enable({apis:['setTimeout']});
+ let now=0;
+ t.mock.method(performance,'now',()=>now);
+ const nextTurn=async(ms:number)=>{now+=ms;t.mock.timers.tick(ms);await Promise.resolve();};
+ const prior={},hdr={},scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+ const state={current:prior,flushes:0,polls:0,lost:false,cancelled:false};
+ const queried:string[]=[];
+ const program=(name:string)=>({program:{name,valid:true},ready:false,isReady(){state.polls++;return this.ready;}});
+ const first=program('front'),second=program('back');
+ const materials=new Set([{},{}]),variants=new Map([['front',first],['back',second]]);
+ const gl={LINK_STATUS:1,isContextLost:()=>state.lost,
+  flush(){assert.equal(state.current,prior);state.flushes++;},
+  getProgramParameter(handle:typeof first.program,key:number){assert.equal(key,1);queried.push(handle.name);return handle.valid;},
+  getProgramInfoLog:()=> 'native driver link error'};
+ const renderer={
+  getRenderTarget:()=>state.current,setRenderTarget:(target:object)=>{state.current=target;},
+  compile(){assert.equal(state.current,hdr);return materials;},getContext:()=>gl,
+  extensions:{has:(name:string)=>parallel&&name==='KHR_parallel_shader_compile'},
+  properties:{get:()=>({programs:variants,currentProgram:second})}
+ };
+ const view:any={heroComposer:{readBuffer:hdr},renderer,contextEpoch:0,preparationControl:{cancelled:()=>state.cancelled}};
+ const compile=(progress?:(done:number,total:number)=>void)=>BattleRenderer.prototype.compilePresentation.call(view,scene,camera,undefined,progress);
+ return {nextTurn,prior,scene,state,queried,first,second,renderer,view,compile};
+}
+
+test('HDR compilation submits without drawing, restores the target and awaits the actual linked variants',async t=>{
+ const f=shaderFixture(t),work=f.compile();
+ assert.equal(f.state.current,f.prior);assert.equal(f.state.flushes,1);assert.deepEqual(f.queried,[]);
+ f.first.ready=true;await f.nextTurn(16);assert.deepEqual(f.queried,['front']);
+ f.second.ready=true;await f.nextTurn(16);assert.equal(await work,f.scene);assert.deepEqual(f.queried,['front','back']);
+ f.renderer.compile=()=>{throw Error('compile failure');};
+ assert.throws(f.compile,/compile failure/);assert.equal(f.state.current,f.prior);assert.equal(f.state.flushes,1);
 });
 
-test('shader deadline rejects a stalled compile without retaining the HDR target or accepting its late completion',async t=>{
- t.mock.timers.enable({apis:['setTimeout']});
- const prior={},hdr={},scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();let current=prior,finish!:(value:unknown)=>void,completed=0;
- const view:any={heroComposer:{readBuffer:hdr},renderer:{getRenderTarget:()=>current,setRenderTarget:(v:any)=>current=v,compileAsync:()=>new Promise(resolve=>finish=resolve)}};
- const result=(BattleRenderer.prototype as any).compilePresentation.call(view,scene,camera);result.then(()=>completed++,()=>{});
- assert.equal(current,prior);const failure=assert.rejects(result,/着色器编译等待超时/);t.mock.timers.tick(60000);await failure;
- finish(scene);await Promise.resolve();assert.equal(completed,0);assert.equal(current,prior);
+test('a stuck KHR flag falls back to one real link per turn and shared variants are verified only once',async t=>{
+ const f=shaderFixture(t),work=f.compile();
+ await f.nextTurn(1400);assert.deepEqual(f.queried,[]);
+ await f.nextTurn(100);assert.deepEqual(f.queried,['front']);
+ await f.nextTurn(16);assert.equal(await work,f.scene);assert.deepEqual(f.queried,['front','back']);
+ const polls=f.state.polls;assert.equal(await f.compile(),f.scene);assert.equal(f.state.polls,polls);
+ assert.deepEqual(f.queried,['front','back']);
 });
+
+test('even signalled links yield between native driver checks',async t=>{
+ const f=shaderFixture(t);f.first.ready=f.second.ready=true;
+ const work=f.compile();
+ assert.deepEqual(f.queried,['front']);await f.nextTurn(16);
+ assert.equal(await work,f.scene);assert.deepEqual(f.queried,['front','back']);
+});
+
+test('a large batch can make verified progress across 60 seconds, even with a stuck parallel flag',async t=>{
+ const f=shaderFixture(t),counts:number[][]=[];
+ const work=f.compile((done,total)=>counts.push([done,total]));
+ await f.nextTurn(45000);assert.deepEqual(f.queried,['front']);
+ await f.nextTurn(45000);assert.equal(await work,f.scene);
+ assert.deepEqual(counts,[[0,2],[1,2],[2,2]]);
+});
+
+test('without KHR, native link results are checked one at a time and retain the driver error',async t=>{
+ const f=shaderFixture(t,false);f.second.program.valid=false;
+ const failure=assert.rejects(f.compile(),/native driver link error/);
+ assert.deepEqual(f.queried,['front']);await f.nextTurn(16);await failure;
+ assert.equal(f.state.polls,0);assert.deepEqual(f.queried,['front','back']);
+});
+
+test('discarded programs drop out of a wait and replacement handles get their own link check',async t=>{
+ const f=shaderFixture(t),work=f.compile();
+ Reflect.deleteProperty(f.first,'program');f.second.ready=true;
+ await f.nextTurn(16);assert.equal(await work,f.scene);assert.deepEqual(f.queried,['back']);
+ f.second.program={name:'replacement',valid:false};
+ await assert.rejects(f.compile(),/native driver link error/);
+ assert.deepEqual(f.queried,['back','replacement']);
+});
+
+for(const mode of ['timeout','cancelled','restored','lost','failed link'] as const)
+ test('shader preparation ends polling on '+mode,async t=>{
+  const f=shaderFixture(t);
+  const message={timeout:/着色器编译等待超时/,cancelled:/已取消/,restored:/已取消/,lost:/上下文丢失/,'failed link':/native driver link error/}[mode];
+  const failure=assert.rejects(f.compile(),message);
+  if(mode==='cancelled')f.state.cancelled=true;
+  if(mode==='restored')f.view.contextEpoch++;
+  if(mode==='lost')f.state.lost=true;
+  if(mode==='failed link')f.first.program.valid=false;
+  await f.nextTurn(mode==='timeout'?60000:1500);await failure;
+  const polls=f.state.polls;
+  assert.deepEqual(f.queried,mode==='failed link'?['front']:[]);
+  f.first.ready=f.second.ready=true;await f.nextTurn(60000);
+  assert.equal(f.state.polls,polls);assert.equal(f.state.current,f.prior);
+ });
 
 function fixture(fail=false,lost=false){
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),meshes=Array.from({length:9},(_,i)=>{const geometry=new THREE.BufferGeometry();geometry.setAttribute('unitPose',new THREE.InstancedBufferAttribute(new Float32Array(48),4));const mesh=new THREE.InstancedMesh(geometry,new THREE.MeshBasicMaterial(),12);mesh.count=i+1;mesh.visible=i%2===0;mesh.setMatrixAt(0,new THREE.Matrix4().makeTranslation(i,2,3));scene.add(mesh);return mesh;});

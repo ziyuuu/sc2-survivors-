@@ -135,7 +135,11 @@ export class AssetReadinessCoordinator {
    report('gpu',.76,0)(0,1,'准备战场');
    if(desiredMap)await this.view.prepareCampaignAssets(desiredMap);
    if(generation!==this.generation)return false;
-   const prepareKey=this.view.preparationKey;if(this.preparedKey!==prepareKey)await this.view.compilePresentation(this.view.scene,this.view.camera);
+   const prepareKey=this.view.preparationKey;
+   if(this.preparedKey!==prepareKey){
+    const shaderProgress=report('gpu',.76,.04);
+    await this.view.compilePresentation(this.view.scene,this.view.camera,undefined,(done,total)=>shaderProgress(done,total,'准备战场着色器'));
+   }
    if(generation!==this.generation)return false;
    // The snapshot's World is installed after the GPU gate.
    const counterattack=kind==='load'&&request.snapshot?!!request.snapshot.state?.expedition?.support?.armed?.ranks?.O01:undefined;
