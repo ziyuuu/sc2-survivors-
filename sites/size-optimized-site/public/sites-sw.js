@@ -1,4 +1,4 @@
-importScripts("./sites-pack-index.e81906785668797be814.js");
+importScripts("./sites-pack-index.8bf9ff58ce053cefc7b5.js");
 // Inflight identities are separate from the evictable byte LRU.
 globalThis.performance?.setResourceTimingBufferSize?.(4096);
 const inflight=new Map(),bundles=new Map(),clientsBudget=new Map();

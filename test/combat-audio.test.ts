@@ -1,3 +1,5 @@
+import protossAssets from '../deploy/runtime/protoss-six-assets.json';
+import protossCues from '../tools/protoss-six-audio.json';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {World} from '../src/simulation/world';
@@ -30,9 +32,10 @@ test('all audio routes resolve to original banks, with distinct hero ability fee
  for(const [hero,s]of Object.entries(SOUND_DATA.skills))for(const [kind,id]of Object.entries(s))if(kind!=='note'){assert.ok(banks.has(id),hero+':'+kind);assert.notEqual(id,SOUND_DATA.weapons['hero:'+hero]?.attack);}
  for(const rows of [SOUND_DATA.deaths,SOUND_DATA.special])for(const [key,ids]of Object.entries(rows))for(const id of ids)assert.ok(banks.has(id),key+':'+id);
  const zergAssets=new Set(ZERG_SIX_ASSETS.filter(a=>a.kind==='audio').map(a=>a.id));
+ const protossSamples=new Set(protossCues.filter(c=>protossAssets.some(a=>a.kind==='audio'&&a.id==='audio.'+c.id)).map(c=>c.id));
  const zergSamples=new Set(ZERG_SIX_AUDIO.map(a=>a.asset));
  for(const id of Object.values(ZERG_SIX_SOUND_CUES))assert.ok(banks.has(id),id);
- for(const b of Object.values(SOUND_DATA.banks))assert.ok(b.samples.length&&b.samples.every(s=>/^sc2\.source\.[a-f0-9]{24}$/.test(s.asset)||zergSamples.has(s.asset)&&zergAssets.has('audio.'+s.asset)),b.id);
+ for(const b of Object.values(SOUND_DATA.banks))assert.ok(b.samples.length&&b.samples.every(s=>/^sc2\.source\.[a-f0-9]{24}$/.test(s.asset)||protossSamples.has(s.asset)||zergSamples.has(s.asset)&&zergAssets.has('audio.'+s.asset)),b.id);
 });
 test('forms, target types and hero carrier children select their actual weapon identity',()=>{
  for(const [u,key]of [[{unitType:'hellion',nativeMode:'hellbat'},'hellbat'],[{unitType:'tank',mode:'siege'},'tank-siege'],[{unitType:'thor',activeWeapon:'LanceMissileLaunchers'},'thor-high-impact'],[{unitType:'thor',activeWeapon:'JavelinMissileLaunchers'},'thor-air'],[{unitType:'viking',nativeMode:'viking_assault'},'viking-assault'],[{unitType:'queen',activeWeapon:'Talons'},'queen-melee'],[{unitType:'hydralisk',targetFlying:true},'hydralisk-air'],[{heroId:'yamato_battlecruiser',targetFlying:true},'hero:yamato_battlecruiser-air'],[{heroId:'purifier_flagship',summonKind:'interceptor',rewardSourceKind:'hero'},'interceptor']] as const)assert.equal(weaponSoundKey(u as any),key);

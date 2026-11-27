@@ -1,3 +1,5 @@
+import {localCrystal} from '../../simulation/combat/psionic-state';
+import {PsionicScene} from '../effects/psionic-scene';
 import {PlagueViews} from '../effects/plague-views';
 import {swarmSize} from '../../simulation/combat/zerg-swarm-density';
 import {doomsdayMaterial} from '../materials/doomsday-material';
@@ -138,7 +140,7 @@ import {restoreMaterialUploads,materialUploadTotals} from '../materials/unit-mat
 // Presentation owns its geometry, textures and sampled poses. Keep clip metadata,
 // not the loader parser/decoded scene, after creating the animated batches.
 type UnitBatch={gltf:Pick<GLTF,'animations'>;meshes:THREE.InstancedMesh[];data:THREE.InstancedBufferAttribute[];scale:number;center:THREE.Vector3;minY:number;clips:ReturnType<typeof mapAnimations>};
-const heights:Record<UnitType,number>={evolution_queen:1,evolution_xenomorph:1.55,aberration:2.1,devourer:2.1,infestor:1.3,swarm_host:1.6,viper:1.9,brood_lord:2,zerg_locust:.55,zerg_broodling:.55,ghost:1.4,widow_mine:.85,cyclone:1.35,raven:1.45,liberator:1.9,battlecruiser:3.2,science_vessel:1.8,reaper:1.4,thor:3.2,viking:1.4,banshee:1.3,queen:1.6,lurker:1.5,mutalisk:1.6,corruptor:1.7,ultralisk:3,zealot:1.6,adept:1.6,stalker:1.8,sentry:1.2,high_templar:1.6,immortal:2,colossus:3.5,phoenix:1.4,void_ray:2,carrier:3.5,marine:1.35,marauder:1.6,hydralisk:1.55,hellion:.9,tank:1.25,medivac:1.05,zergling:.68,roach:1,baneling:.7,ravager:1.45,yamato_battlecruiser:4.5,hots_leviathan:4.5,purifier_flagship:3.5};
+const heights:Record<UnitType,number>={dark_templar:1.65,supplicant:1.55,reaver:1.75,disruptor:1.6,tempest:3,mothership:3.8,evolution_queen:1,evolution_xenomorph:1.55,aberration:2.1,devourer:2.1,infestor:1.3,swarm_host:1.6,viper:1.9,brood_lord:2,zerg_locust:.55,zerg_broodling:.55,ghost:1.4,widow_mine:.85,cyclone:1.35,raven:1.45,liberator:1.9,battlecruiser:3.2,science_vessel:1.8,reaper:1.4,thor:3.2,viking:1.4,banshee:1.3,queen:1.6,lurker:1.5,mutalisk:1.6,corruptor:1.7,ultralisk:3,zealot:1.6,adept:1.6,stalker:1.8,sentry:1.2,high_templar:1.6,immortal:2,colossus:3.5,phoenix:1.4,void_ray:2,carrier:3.5,marine:1.35,marauder:1.6,hydralisk:1.55,hellion:.9,tank:1.25,medivac:1.05,zergling:.68,roach:1,baneling:.7,ravager:1.45,yamato_battlecruiser:4.5,hots_leviathan:4.5,purifier_flagship:3.5};
 const ordinaryLodKeys=new Set<string>(EXPANSION_FAMILIES.flatMap(family=>[family,family+'.death']));
 for(const key of ['tank.siege','tank.morph','hellion.hellbat','viking.assault'])ordinaryLodKeys.add(key);
 const _obj=new THREE.Object3D(),_color=new THREE.Color(),_vec=new THREE.Vector3();
@@ -152,7 +154,7 @@ export class BattleRenderer {
  setCameraShake(enabled:boolean){this.cameraShake=enabled;try{localStorage.setItem('sc2.cameraShake',String(enabled));}catch{}}
  private viewportWidth=1;private viewportHeight=1;
  private viewportObserver:ResizeObserver;private readonly resizeFromBrowser=()=>this.resize();
- renderer:THREE.WebGLRenderer;scene=new THREE.Scene();readonly effectScene=new THREE.Scene();private lowSince:number|null=null;readonly lowDanger:LowDangerEffects;camera=new THREE.PerspectiveCamera();private lighting:SceneLighting;private sceneShadows:SceneShadows;private contact:SceneContact;
+ renderer:THREE.WebGLRenderer;scene=new THREE.Scene();private psionicScene=new PsionicScene(this.scene);readonly effectScene=new THREE.Scene();private lowSince:number|null=null;readonly lowDanger:LowDangerEffects;camera=new THREE.PerspectiveCamera();private lighting:SceneLighting;private sceneShadows:SceneShadows;private contact:SceneContact;
  batches=new Map<UnitType,UnitBatch>();gpu=new Map<string,AnimatedBatch>();
  private animationStates=new Map<number,{action:string;since:number;modeDuration:number;playback:AttackPlaybackState;poseClock:PoseClockState;sampled?:{at:number;action:keyof ReturnType<typeof mapAnimations>;seconds:number;once:boolean;attackSeconds:number;attackKey:keyof ReturnType<typeof mapAnimations>}}>();
  private friendlyLabels:FriendlyLabels;
@@ -227,6 +229,7 @@ export class BattleRenderer {
   canvas.addEventListener('webglcontextrestored',()=>{restoreMaterialUploads();this.adaptiveTimer?.restore();this.adaptive.reset();this.resize();this.sceneShadows.restore();this.contact.restore();world.announce('画面连接已恢复，请准备画面后继续');});
  }
  /** Retain GPU programs, original map and decoded models when starting a fresh run. */
+ psionicVisualReport(){return {cards:[...this.psionicScene.visibleCards],detail:this.combatDetail,vertices:this.psionicScene.strokes,clipped:this.psionicScene.clipped};}
  resetRun(){this.plagueViews?.reset(this.world.expedition.plague);this.evolutionViews?.reset();this.lowSince=this.combatDetail==='low'?this.world.time:null;this.lowDanger.reset();this.stillPresentation=null;this.adaptiveTimer?.clear();this.adaptive.reset();this.resize();this.sourceCombatEffects.reset();this.distress.reset();this.distressLayer.hidden=true;this.nonHeroEffects.reset();this.protossEliteEffects.reset();this.zergEliteEffects.reset();this.eliteSupportEffects.reset();this.terranEliteEffects.reset();
   for(const v of this.missionViews.values())releaseBuildingView(v.root,v.mixer);this.missionViews.clear();
   for(const v of this.missionDeaths.values())releaseBuildingView(v.root,v.mixer);this.missionDeaths.clear();
@@ -1044,6 +1047,9 @@ export class BattleRenderer {
    }
   }
   for(const entry of content?.models??[])required.set(...entry);
+  if(this.world.expedition.psionic?.ranks['PSI-G01'])required.set('psionic.crystal','sentry');
+  if(required.has('mothership'))required.set('psionic.time-field','sentry');
+  if(this.world.expedition.psionic||required.has('disruptor'))await this.psionicScene.prepare();
   if(content)completeSnapshotModelForms(required);
   this.retainRequiredUnits([...required.keys(),...supportKeys]);
   await this.prepareCommonAssets(combatPreloadPlan({race:this.world.expedition.race,stage:this.world.stage+(this.world.phase==='reward'?1:0),difficulty:this.world.difficulty,plannedHeroes:content?.heroes,models:required,identities:[this.world.heroes,this.world.heroCasts,this.world.expedition,this.world.heroAttacks,selectEquipmentEffects(equippedItems(this.world.starship.account,this.world.expedition.race))]}));
@@ -1065,6 +1071,9 @@ export class BattleRenderer {
   for(const entry of armedSupportModels(snapshot.state.expedition,planned))required.set(...entry);
   for(const entry of content?.models??[])required.set(...entry);
   for(const family of snapshot.state.expedition.familySlots)required.set(family,family);
+  if(snapshot.state.expedition.psionic?.ranks['PSI-G01'])required.set('psionic.crystal','sentry');
+  if(required.has('mothership'))required.set('psionic.time-field','sentry');
+  if(snapshot.state.expedition.psionic||required.has('disruptor'))await this.psionicScene.prepare();
   for(const entry of snapshot.state.expedition.bossLootQueue){const effect=entry.reward.expeditionEffect;if(effect.kind==='elite')for(const elite of Object.values(ELITES).filter(e=>e.family===effect.family))required.set(elite.model,elite.family);else if(effect.kind==='hero'){const hero=HEROES[effect.heroId as HeroId];required.set(displayLoadModelKey(hero.model,hero.baseFamily),hero.baseFamily);}}
   for(const family of selectedProductionFamilies(snapshot.state.expedition))required.set(family,family);
   for(const job of snapshot.state.expedition.ledger)if(job.state!=='settled')required.set(job.family,job.family);
@@ -1202,6 +1211,7 @@ export class BattleRenderer {
   this.encounterVisuals.update(world,this.camera,this.viewportWidth,this.viewportHeight,p=>this.ground(p),u=>(this.gpu.get(this.modelKey(u))?.bodyHeight??1)*this.unitScale(u),u=>this.bodyVisible(u)&&world.visibleTo(u,'terran'),!low);
   this.funVisuals??=new FunVisuals(this.scene,this.labelLayer,this.funProps);
   const funPoses=new Map<number,FunBodyPose>();
+  const protection=this.psionicScene.quantumProtection(world);
   const bioMounts=world.expedition.bio?new Map<number,BioMounts>():undefined;
   const health=(b:Body,y:number,outline?:THREE.Vector3[])=>{if(this.visible(b)&&world.phase==='battle')this.healthBars.add(b,{x:b.x,y,z:b.z},this.camera,this.viewportHeight,selected.has(b.id),outline);};
   for(const u of world.entities.values()){const held=heldPose(world,u);if(held===null)continue;const batch=this.batches.get(u.unitType);if(!batch&&!this.gpu.has(displayModelKey(u))||!this.bodyVisible(u)||!world.visibleTo(u,'terran'))continue;const fleetPose=this.protossHeroes.childPresentation(u),dying=u.hp<=0,death=dying?Math.max(0,1-(world.time-(u.deadAt??world.time))/1.3):1,presentationScale=(held?.scale??1)*(fleetPose?.scale??this.unitScale(u))*(u.hp>0&&u.team==='player'&&world.expedition.race==='zerg'&&u.attributes.includes('Biological')&&world.expedition.support.unique.activeUntil>world.time?1.12:1),recoveryScale=u.unitType==='baneling'&&(u.recoveryUntil??0)>world.time?.84+.04*Math.sin(world.time*5):1;
@@ -1210,6 +1220,10 @@ export class BattleRenderer {
    if(!this.sceneShadows.enabled&&u.hp>0&&shadows<1400)this.shadows.setMatrixAt(shadows++,this.matrix(x,this.ground({x,z})+.012,z,u.unitRadius*1.9,1,u.unitRadius*1.7));
    if(this.gpu.has(displayModelKey(u))){
     const baseKey=displayModelKey(u);if(u.modelKey&&!this.gpu.has(baseKey)){void this.ensureUnitVariant(baseKey,u.unitType);continue;}
+    if(dying&&u.psi?.quantum){const age=world.time-(u.deadAt??world.time);if(age<.35)this.gpu.get(baseKey)?.add(x,y,z,u.facing,'idle',0,false,0,presentationScale,true,-1,0,0,'attack',false,{entityId:u.id,runId:world.runId??'',time:world.time,quantum:[u.id*.137,1-age/.35,0]});continue;}
+    if(dying&&u.psi?.spirit&&u.psi.spirit.until>world.time){
+     this.corpses.delete(u.id);this.gpu.get(this.modelKey(u))?.add(x,y+.15,z,u.facing,'idle',0,false,0,presentationScale,true,-1,0,-1,'attack',false,{entityId:u.id,runId:world.runId??'',time:world.time,apparition:{tint:[.35,.8,1.3],opacity:.45}});continue;
+    }
     if(dying){if(u.modelKey==='fun-cocoon'||sourceHologramDeath(u))continue;if(!this.corpses.has(u.id))this.corpses.set(u.id,{...doomsdayMaterial(world,u),evolutionFinish:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u),evolutionVessels:evolutionVessels(evolution,u,world.time),metalShell:u.unitType==='evolution_xenomorph',apparition:unitMaterialIdentity(u,world.time).apparition??equipmentApparition(world,u.id),revealed:world.visibleTo(u,'terran'),scale:presentationScale,type:displayDeathModelKey(u),teamColor:unitMaterialIdentity(u,world.time).teamColor,x,z,y,facing:u.facing,at:u.deadAt??world.time});continue;}
     const key=fleetPose&&world.entities.get(u.summonOwnerId??-1)?.heroId==='purifier_flagship'?'hero.purifier_flagship':fleetPose?.modelKey??this.modelKey(u);if(!this.gpu.has(key)){void this.ensureUnitVariant(key,u.unitType);continue;}
     const model=this.gpu.get(key)??this.gpu.get(baseKey)!;let state=this.animationStates.get(u.id);const signature=key+':'+(u.zergSix?.burrow??'')+':'+(u.zergEliteCombat?.burrowPhase??0)+':'+u.nativeMode+':'+u.desiredNativeMode+':'+u.nativeModeUntil+':'+u.action+(u.action==='attack'?':'+u.lastShotAt:'');
@@ -1250,7 +1264,7 @@ export class BattleRenderer {
     }
     const wet=!held&&world.expedition.plague?this.plagueViews?.weapon.body(world,u,model,sampled.action,sampled.seconds,this.animationMode==='complete',{x,y,z},sword?.facing??fleetPose?.facing??redirect??u.facing,presentationScale*recoveryScale)??0:0;
     if(!held)this.evolutionViews?.body(u,x,y,z,redirect??u.facing,model.bodyHeight*presentationScale,model.bodyRadius*presentationScale);
-    const mounts=model.add(x,y,z,sword?.facing??fleetPose?.facing??(u.unitType==='tank'?u.facing:redirect??u.facing),sampled.action,sampled.seconds,sampled.once,hit,presentationScale*recoveryScale,this.animationMode==='complete',sampled.attackSeconds,u.unitType==='tank'&&u.modeTimer<=0?(redirect??u.attackFacing)-u.facing:0,modelPresentationAccent(u)||(u.enemyTier==='boss'||u.enemyTier==='lord'?2:u.enemyTier==='elite'?1:0),sampled.attackKey,true,u.plagueQueen||wet||evolution&&u.team==='player'&&u.race==='zerg'||u.unitType==='evolution_xenomorph'||skin!==undefined||model.materialSurfaces.length||world.starship.projections.has(u.id)?{bioSurface:skin,evolutionWound:evolutionWound(evolution,u,world.time),evolutionFinish:u.plagueQueen?12+(world.time%4)/4:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u)+256*wet,evolutionVessels:evolutionVessels(evolution,u,world.time),entityId:u.id,runId:world.runId??'',time:world.time,barrier:low?undefined:this.barrierMaterials.get(u.id),apparition:equipmentApparition(world,u.id),...unitMaterialIdentity(u,world.time),...doomsdayMaterial(world,u)}:undefined);
+    const mounts=model.add(x,y,z,sword?.facing??fleetPose?.facing??(u.unitType==='tank'?u.facing:redirect??u.facing),sampled.action,sampled.seconds,sampled.once,hit,presentationScale*recoveryScale,this.animationMode==='complete',sampled.attackSeconds,u.unitType==='tank'&&u.modeTimer<=0?(redirect??u.attackFacing)-u.facing:0,modelPresentationAccent(u)||(u.enemyTier==='boss'||u.enemyTier==='lord'?2:u.enemyTier==='elite'?1:0),sampled.attackKey,true,u.psi?.quantum||u.plagueQueen||wet||evolution&&u.team==='player'&&u.race==='zerg'||u.unitType==='evolution_xenomorph'||skin!==undefined||model.materialSurfaces.length||world.starship.projections.has(u.id)?{bioSurface:skin,evolutionWound:evolutionWound(evolution,u,world.time),evolutionFinish:u.plagueQueen?12+(world.time%4)/4:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u)+256*wet,evolutionVessels:evolutionVessels(evolution,u,world.time),entityId:u.id,runId:world.runId??'',time:world.time,barrier:low?undefined:this.barrierMaterials.get(u.id),apparition:equipmentApparition(world,u.id),...unitMaterialIdentity(u,world.time),...doomsdayMaterial(world,u),...(u.psi?.quantum?{quantum:[(u.id*.137+world.time*.13)%6,Math.min(1,(world.time-u.bornAt)/.35),protection] as const}:{})}:undefined);
     if(mounts)bioMounts?.set(u.id,mounts);
     const sever=u.evolutionInjury?.sever;
     if(sever&&u.hp>0&&!held){
@@ -1313,6 +1327,19 @@ export class BattleRenderer {
   for(const event of world.visualEvents)if(event.kind==='scv-rescue'&&event.rescueModel&&world.time-event.time<3.5){const age=world.time-event.time;this.gpu.get(event.rescueModel)?.add(event.x+age*.4,this.ground(event),event.z,0,'move',age*1.4,false,0,Math.min(1,3.5-age));}
   for(const e of world.economicTargets.values()){if(!this.bodyVisible(e))continue;const age=world.time-(e.resolvedAt??world.time),model=this.gpu.get(e.kind);if(e.status==='active'){model?.add(e.x,this.ground(e),e.z,e.facing,e.kind==='drone'?'move':'idle',world.time*1.4,false,0,1,true,-1,0,0,'attack',false,e.kind==='egg'?rescueEggMaterial(e.id,world.runId,world.time):undefined);health(e,this.ground(e)+(model?.bodyHeight??1.65),model?this.transformOutline(model.bodyOutline,this.matrix(e.x,this.ground(e),e.z,1,1,1,e.facing)):undefined);}else if(e.kind==='egg'&&e.status==='rescued'&&age<3.8){this.gpu.get(RESCUE_PRESENTATION[world.expedition.race].workerModel)?.add(e.x,this.ground(e),e.z,e.facing,'idle',age*1.4,false,0,age>3.4?Math.max(.01,(3.8-age)/.4):1);}else {const death=this.gpu.get(e.kind+'.death')??model,life=Math.min(5,death?.pose('dead')?.duration??1.5);if(age<life+.3)death?.add(e.x,this.ground(e),e.z,e.facing,'dead',deathPoseTime(age,death?.pose('dead')?.duration??life,life),true,0,age>life?Math.max(.01,1-(age-life)/.3):1,true,-1,0,0,'attack',false,e.kind==='egg'?rescueEggMaterial(e.id,world.runId,world.time):undefined);}}
   if(!low&&world.expedition.race==='zerg')for(const impact of world.expedition.support.impacts)if(impact.kind==='strategic'&&this.visible(impact.point))this.gpu.get('egg')?.add(impact.point.x,this.ground(impact.point)+Math.max(0,impact.at-world.time)*6,impact.point.z,world.time,'idle',world.time,false,0,2);
+  const psi=world.expedition.psionic,crystal=localCrystal(world);
+  if(crystal)this.gpu.get('psionic.crystal')?.add(crystal.x,this.ground(crystal),crystal.z,0,'idle',world.time,false,0,1.6);
+  let weaponEvents:Map<string,VisualEvent>|undefined;
+  this.psionicScene.render(world,p=>this.ground(p),this.camera,low,p=>this.visible(p),e=>{
+   if(!e.from.id||!e.root.startsWith(e.from.id+':weapon:')||(e.phase!=='hit'&&e.phase!=='chain'))return;
+   if(!weaponEvents){weaponEvents=new Map();for(let i=world.visualEvents.length-1;i>=0;i--){const v=world.visualEvents[i];if(world.time-v.time>8)break;if(v.kind==='attack'&&v.attackId)weaponEvents.set(v.attackId,v);}}
+   const shot=weaponEvents.get(e.root.replace(':weapon:',':'));if(!shot)return;
+   const p=weaponMount(shot);return [p.x,p.y,p.z];
+  });
+  for(const field of psi?.actions??[])if(field.kind==='field'&&field.at<=world.time){
+   const mesh=this.gpu.get('psionic.time-field');
+   if(mesh)mesh.add(field.x,this.ground(field)+.03,field.z,0,'idle',world.time-field.at,false,0,field.radius/Math.max(.1,mesh.bodyRadius));
+  }
   if(world.expedition.race!=='protoss')for(const mine of world.expedition.support.mines){if(!this.visible(mine.point))continue;this.gpu.get(world.expedition.race==='terran'?'support.mine':'egg')?.add(mine.point.x,this.ground(mine.point)+(world.expedition.race==='terran'?(mine.phase==='buried'?-.22:mine.phase==='emerging'?-.22*Math.max(0,Math.min(1,(mine.emergeAt-world.time)/.25)):0):0),mine.point.z,mine.facing,'idle',world.time,false,0,world.expedition.race==='zerg'?.4:1);}
   for(const mine of world.eliteSupport.mines){if(!this.visible(mine.point))continue;this.gpu.get('support.mine')?.add(mine.point.x,this.ground(mine.point)+(mine.phase==='buried'?-.3:mine.phase==='emerging'?-.3*Math.max(0,Math.min(1,(mine.emergeAt-world.time)/.25)):0),mine.point.z,mine.facing,mine.phase==='chasing'?'move':'idle',world.time,false,0,1.6);}
   for(const d of world.expedition.support.armed?.deployments??[])if(d.phase==='falling'&&['P02','B08','B06','O02'].includes(d.cardId)&&this.bodyVisible(d.point)){

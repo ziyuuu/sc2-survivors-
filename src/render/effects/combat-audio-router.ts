@@ -61,6 +61,8 @@ export class CombatAudioRouter {
     else if(e.zergCue==='counter')emit(weapon(u)?.attack,e,2);
     continue;
    }
+   if(e.kind==='skill-launch'&&e.unitType==='disruptor'){emit(weapon(u)?.attack,e,3);continue;}
+   if(e.kind==='support-pulse'&&e.unitType==='mothership'){emit(ZERG_SIX_SOUND_CUES['mothership:skill'],e,3);continue;}
    if(e.sixSkill){const bank=SOUND_DATA.skills[e.sixSkill==='yamato'?'yamato_battlecruiser':'six_'+e.sixSkill],impact=e.kind==='skill-impact'||e.kind==='skill-status';emit(impact?bank?.impact:bank?.launch,impact?e.end:e,3,'six-'+e.sixSkill+':'+e.serial);continue;}
    if(e.kind==='attack'&&((e.doomsdayStyle??0)&DOOMSDAY_STYLE.sword))continue;
    if(e.doomsdayEffect==='sword-hit'){emit(SOUND_DATA.weapons.zealot?.impact,e.end,2,'sword-impact:'+e.castId+':'+e.targetId);continue;}

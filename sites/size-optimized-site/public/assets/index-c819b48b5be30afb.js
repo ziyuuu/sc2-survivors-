@@ -1,7 +1,7 @@
 
 globalThis.__SC2_PACKED_GRAPHICS__=true;
-globalThis.__SC2_PACK_INDEX_FILE__="sites-pack-index.e81906785668797be814.js";
-globalThis.__SC2_PACK_WORKER_FILE__="sites-sw.13152d072799173ce822.js";
+globalThis.__SC2_PACK_INDEX_FILE__="sites-pack-index.8bf9ff58ce053cefc7b5.js";
+globalThis.__SC2_PACK_WORKER_FILE__="sites-sw.6b69bea38c1dc2b9d774.js";
 const connectPackedWorker=async function connectPackedWorker(workerURL,scope,timeoutMs=25000){
  const service=navigator.serviceWorker,expected=new URL(workerURL).href,deadline=Date.now()+timeoutMs;
  const remaining=()=>Math.max(1,deadline-Date.now());
@@ -40,7 +40,7 @@ async function connect(){
  sendBudget();
  const controller=new AbortController();
  try{
-  return await bounded((async()=>{const r=await fetch(new URL('./sc2-entry.fd092b5737a0247c.js.gz',import.meta.url),{signal:controller.signal});if(!r.ok)throw Error('游戏程序下载失败');let bytes=await r.arrayBuffer();if(new Uint8Array(bytes)[0]===31&&new Uint8Array(bytes)[1]===139)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return bytes;})(),'游戏程序下载超时');
+  return await bounded((async()=>{const r=await fetch(new URL('./sc2-entry.7d3dd106bef8c30c.js.gz',import.meta.url),{signal:controller.signal});if(!r.ok)throw Error('游戏程序下载失败');let bytes=await r.arrayBuffer();if(new Uint8Array(bytes)[0]===31&&new Uint8Array(bytes)[1]===139)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return bytes;})(),'游戏程序下载超时');
  }finally{controller.abort();}
 }
 function recover(unsupported=false){

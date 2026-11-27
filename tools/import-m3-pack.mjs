@@ -18,7 +18,7 @@ import {adaptM3Scene} from './m3-scene.mjs';
 import {DOMParser} from '@xmldom/xmldom';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {QuaternionKeyframeTrack,AnimationClip,Group,Mesh,PlaneGeometry,MeshStandardMaterial} from 'three';
-import {M3_TOOL_REVISION,M3_MODELS,M3_EFFECTS,EXPANSION_MODELS,TERRAN_SIX_MODELS,ZERG_SIX_MODELS} from './m3-catalog.mjs';
+import {M3_TOOL_REVISION,M3_MODELS,M3_EFFECTS,EXPANSION_MODELS,TERRAN_SIX_MODELS,ZERG_SIX_MODELS,PROTOSS_SIX_MODELS} from './m3-catalog.mjs';
 import {inspectGlb} from './glb-inspect.mjs';
 
 const provider='https://dist.sc2arcade.com/star-assets/';
@@ -57,11 +57,11 @@ const modelDefinitions=new Map();
 await fs.mkdir('.cache/sc2-data',{recursive:true});
 for(const layer of ['liberty','swarm','void'])await get('https://raw.githubusercontent.com/Joshua-Leibold/SC2Data/fbbd6429b1eb6978c78a092dc68ba09029d03171/mods/'+layer+'.sc2mod/base.sc2data/gamedata/modeldata.xml','.cache/sc2-data/'+layer+'-modeldata.xml',b=>{if(!b.toString().includes('<Catalog'))throw Error('Invalid ModelData XML');});
 for(const layer of ['liberty','swarm','void']){try{const doc=new DOMParser().parseFromString(await fs.readFile('.cache/sc2-data/'+layer+'-modeldata.xml','utf8'),'text/xml');for(const n of Array.from(doc.getElementsByTagName('CModel'))){const id=n.getAttribute('id');if(!id)continue;const prev=modelDefinitions.get(id)??{};const scale=Array.from(n.childNodes).find(n=>n.nodeName==='ScaleMin')?.getAttribute('value');modelDefinitions.set(id,{parent:n.getAttribute('parent')||prev.parent,scale:scale?Number(scale.split(',')[0]):prev.scale});}}catch{}}
-function sourceScale(id){const expansion=[...EXPANSION_MODELS,...ZERG_SIX_MODELS].find(a=>a.id===id);if(expansion?.sourceScale)return Number(expansion.sourceScale.split(',')[0]);const names={marine:'Marine',marauder:'Marauder',hydralisk:'Hydralisk',hellion:'Hellion',tank:'SiegeTank',medivac:'Medivac',zergling:'Zergling',roach:'Roach',baneling:'Baneling',ravager:'Ravager',scv:'SCV',drone:'Drone',probe:'Probe',barracks:'Barracks',hatchery:'Hatchery',pylon:'Pylon'};let name=names[id.replace('model.','').split('.')[0]];for(let n=0;name&&n<12;n++){const d=modelDefinitions.get(name);if(!d)break;if(d.scale>0)return d.scale;name=d.parent;}return name?1:undefined;}
+function sourceScale(id){const expansion=[...EXPANSION_MODELS,...ZERG_SIX_MODELS,...PROTOSS_SIX_MODELS].find(a=>a.id===id);if(expansion?.sourceScale)return Number(expansion.sourceScale.split(',')[0]);const names={marine:'Marine',marauder:'Marauder',hydralisk:'Hydralisk',hellion:'Hellion',tank:'SiegeTank',medivac:'Medivac',zergling:'Zergling',roach:'Roach',baneling:'Baneling',ravager:'Ravager',scv:'SCV',drone:'Drone',probe:'Probe',barracks:'Barracks',hatchery:'Hatchery',pylon:'Pylon'};let name=names[id.replace('model.','').split('.')[0]];for(let n=0;name&&n<12;n++){const d=modelDefinitions.get(name);if(!d)break;if(d.scale>0)return d.scale;name=d.parent;}return name?1:undefined;}
 async function layerPixels(id,layer,normal=false){const name=layer.filename.toLowerCase(),requested='assets/private/dds/'+name,file=sixModelIds.has(id)?sixSourceFiles.get(requested)??requested:requested;const bytes=await get(provider+'textures/'+encodeURIComponent(name),file,b=>{if(b.length<128||b.subarray(0,4).toString()!=='DDS ')throw Error('Invalid DDS '+name);});return convertMaterialPixels(decodeDds(bytes),{normal,channel:normal?0:layer.channel});}
 async function extraAnimations(id,base){
  const legacy={'model.marine':'marine_swarmanims','model.hellion':'hellion_swarmanims','model.tank':'tank_swarmanims','model.baneling':'baneling_voidanims'};
- const definition=[...EXPANSION_MODELS,...ZERG_SIX_MODELS].find(a=>a.id===id);
+ const definition=[...EXPANSION_MODELS,...ZERG_SIX_MODELS,...PROTOSS_SIX_MODELS].find(a=>a.id===id);
  const paths=definition?.requiredAnimations?.length?definition.requiredAnimations:legacy[id]?[legacy[id]+'.m3a']:[];
  const clips=[],reports=[];
  for(const originalPath of paths){const name=path.basename(originalPath.replaceAll('\\','/')),source=provider+'models/'+name.toLowerCase(),file=privateDir+'/'+name.toLowerCase();

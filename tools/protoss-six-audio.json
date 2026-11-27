@@ -1,0 +1,114 @@
+[
+  {
+    "id": "sc2.psi.dark_templar.attack",
+    "unit": "dark_templar",
+    "kind": "attack",
+    "module": "mods/liberty.sc2mod",
+    "path": "Assets/Sounds/Protoss/DarkTemplar/DarkTemplar_AttackLaunch0.wav"
+  },
+  {
+    "id": "sc2.psi.dark_templar.death",
+    "unit": "dark_templar",
+    "kind": "death",
+    "module": "mods/liberty.sc2mod",
+    "path": "LocalizedData/Sounds/ProtossUnitVO/DarkTemplar/DarkTemplar_Death00.wav"
+  },
+  {
+    "id": "sc2.psi.supplicant.attack",
+    "unit": "supplicant",
+    "kind": "attack",
+    "module": "mods/starcoop/starcoop.sc2mod",
+    "path": "Assets/Sounds/Supplicant_AttackLaunch01.wav"
+  },
+  {
+    "id": "sc2.psi.supplicant.death",
+    "unit": "supplicant",
+    "kind": "death",
+    "module": "mods/starcoop/starcoop.sc2mod",
+    "path": "Assets/Sounds/Adept_DeathFX00.wav"
+  },
+  {
+    "id": "sc2.psi.supplicant.impact",
+    "unit": "supplicant",
+    "kind": "impact",
+    "module": "mods/starcoop/starcoop.sc2mod",
+    "path": "Assets/Sounds/Supplicant_AttackImpact01.wav"
+  },
+  {
+    "id": "sc2.psi.reaver.attack",
+    "unit": "reaver",
+    "kind": "attack",
+    "module": "campaigns/void.sc2campaign",
+    "path": "Assets/Sounds/Reaver_AttackLaunch00.wav"
+  },
+  {
+    "id": "sc2.psi.reaver.death",
+    "unit": "reaver",
+    "kind": "death",
+    "module": "campaigns/void.sc2campaign",
+    "path": "Assets/Sounds/Reaver_Death00.wav"
+  },
+  {
+    "id": "sc2.psi.disruptor.attack",
+    "unit": "disruptor",
+    "kind": "attack",
+    "module": "mods/liberty.sc2mod",
+    "path": "Assets/Sounds/Disruptor_Attack_01.ogg"
+  },
+  {
+    "id": "sc2.psi.disruptor.death",
+    "unit": "disruptor",
+    "kind": "death",
+    "module": "mods/liberty.sc2mod",
+    "path": "Assets/Sounds/Protoss/SharedEffects/Explosions/Protoss_ExplosionSmall3.wav"
+  },
+  {
+    "id": "sc2.psi.mothership.attack",
+    "unit": "mothership",
+    "kind": "attack",
+    "module": "mods/liberty.sc2mod",
+    "path": "Assets/Sounds/Protoss/Mothership/Mothership_BeamAttackLaunch0.wav"
+  },
+  {
+    "id": "sc2.psi.mothership.death",
+    "unit": "mothership",
+    "kind": "death",
+    "module": "mods/liberty.sc2mod",
+    "path": "LocalizedData/Sounds/ProtossUnitVO/Mothership/Mothership_Death00.wav"
+  },
+  {
+    "id": "sc2.psi.mothership.impact",
+    "unit": "mothership",
+    "kind": "impact",
+    "module": "mods/liberty.sc2mod",
+    "path": "Assets/Sounds/Protoss/Colossus/Colossus_AttackImpact0.wav"
+  },
+  {
+    "id": "sc2.psi.mothership.skill",
+    "unit": "mothership",
+    "kind": "skill",
+    "module": "mods/liberty.sc2mod",
+    "path": "Assets/Sounds/Protoss/Obelisk/Obelisk_ArgusLinkLaunch0.wav"
+  },
+  {
+    "id": "sc2.psi.tempest.attack",
+    "unit": "tempest",
+    "kind": "attack",
+    "module": "mods/liberty.sc2mod",
+    "path": "Assets/Sounds/Tempest_AirAttackLaunch_06.wav"
+  },
+  {
+    "id": "sc2.psi.tempest.death",
+    "unit": "tempest",
+    "kind": "death",
+    "module": "mods/liberty.sc2mod",
+    "path": "LocalizedData/Sounds/VO/zVO_ProtossTempest_CarrierShip_040.ogg"
+  },
+  {
+    "id": "sc2.psi.tempest.impact",
+    "unit": "tempest",
+    "kind": "impact",
+    "module": "mods/liberty.sc2mod",
+    "path": "Assets/Sounds/Tempest_AirAttackImpact_05.wav"
+  }
+]

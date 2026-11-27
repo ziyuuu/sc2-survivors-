@@ -1,3 +1,5 @@
+import {capturePsiNavigation,restorePsiNavigation,validPsiNavigation} from './combat/psionic-navigation';
+import {protossSix,REAVER_MAGAZINE} from '../data/protoss-six';
 import {blast as plagueBlast,finishPlagueRounds,capturePlague,plagueDeath,plagueDefense,plagueHit,plagueStruck,plagueThreshold,tickPlague} from './combat/plague-combat';
 import {statLoss as plagueLoss,bonus as plagueBonus} from './combat/plague-ledger';
 import {evolutionCue,noteEvolutionInjury} from './combat/evolution-presentation';
@@ -92,6 +94,11 @@ import {tickZergHero,tickZergHeroState,zergEffectiveDamage,zergHeroDeath,zergBef
 import {zergRevivalSeats} from './combat/zerg-hero-revival';
 import {launchHeroAttacks,tickHeroAttacks,newHeroAttackState} from './combat/hero-attack-upgrades';
 import {refreshGroundHeroBuffs,rememberGroundHeroBuff,rebuildGroundHeroBuffs,heroGroundSlow,heroGroundSuppression,heroWeaponVulnerability} from './combat/hero-ground-auras';
+import {sixTick as protossSixTick,sixFire as protossSixFire,protossTarget,scarabCanReach,timeSlow} from './combat/protoss-six';
+import {psionicTick} from './combat/psionic-spells';
+import {formal as psiFormal,rangeReturn as psiRangeReturn,nativeHit as psiNativeHit,prepared as psiPrepared} from './combat/psionic-effects';
+import {member as psiMember,param as psiParam} from './combat/psionic-state';
+import {psiDodge,incoming as psiIncoming} from './combat/psionic-defense';
 import {launchWeaponFlight,tickWeaponFlights,weaponFlightSpeed} from './combat/weapon-flight';
 import {canSetFamilyMode,familyActionBodies,familyAbilityState,familyModeState,type ModeFamily} from './combat/family-actions';
 import {routeDirection} from './movement/direction-route';
@@ -207,6 +214,8 @@ export class World extends RunState {
  get spawnLocations(){return this.spawnCells;}
  get endlessField(){return this.endlessTerrain;}
  get contentSeed(){return this.seed;}
+ battlefieldCursorUntil=0;
+ battlefieldPointerHeld=false;
  private seed:number;private readonly sandbox:boolean;
  readonly permanentProfile:PermanentProfile;
  private selectedRace:Race;
@@ -308,7 +317,9 @@ export class World extends RunState {
   if(this.specialStages.active)throw Error('特殊关使用进入前的关间检查点，返回后在下一次关间保存');
   if(!this.runId||this.phase==='menu')throw Error('尚未开始战局');
   if(!this.runConfig)throw Error('战局配置缺失');
-  const state=selectRunData(this);return structuredClone({schema:RUN_SCHEMA,rules:RUN_RULES,config:this.runConfig,map:this.mapIdentity(),seed:this.runConfig.seed,autoWaves:this.autoWaves,sandbox:this.sandbox,state,statuses:this.statuses.snapshot(),specials:this.enemySpecials.snapshot(),...(this.starship.enabled?{starship:captureStarship(this.starship,state,this.terrain)}:{})});
+  const state=selectRunData(this);const snap:RunSnapshot=structuredClone({schema:RUN_SCHEMA,rules:RUN_RULES,config:this.runConfig,map:this.mapIdentity(),seed:this.runConfig.seed,autoWaves:this.autoWaves,sandbox:this.sandbox,state,statuses:this.statuses.snapshot(),specials:this.enemySpecials.snapshot(),...(this.starship.enabled?{starship:captureStarship(this.starship,state,this.terrain)}:{})});
+  if(snap.state.expedition.psionic?.ranks['PSI-O01'])snap.state.expedition.psionic.navigation=capturePsiNavigation(this);
+  return snap;
  }
  /** Validate detached state before touching the live World or its listeners. */
  restoreRun(snapshot:RunSnapshot,validateOnly=false){
@@ -325,6 +336,9 @@ export class World extends RunState {
   restoreArmedShieldRecords(data.state.expedition.support.armed,data.state.tick);
   const equipment=data.starship?restoreStarship(data.starship,terrain):undefined;
   if(equipment&&(equipment.account.run?.id!==data.state.runId||equipment.account.run.race!==data.config.race))throw Error('装备与战局身份不一致');
+  const psiNav=data.state.expedition.psionic?.navigation;
+  if(psiNav!==undefined&&!validPsiNavigation(psiNav))throw Error('量子小队接敌路线无效');
+  if(data.state.expedition.psionic)delete data.state.expedition.psionic.navigation;
   statuses.restore(data.statuses);specials.restore(data.specials);if(validateOnly)return;
   // Earlier swarm strikes saved a visual as a second bile attack with no caster.
   if(data.config.race==='zerg')data.state.effects=data.state.effects.filter(fx=>fx.kind!=='bile'||fx.source!==0||fx.owner!=='terran');
@@ -355,7 +369,7 @@ export class World extends RunState {
   if(this.phase==='reward'&&this.rewardRound==='random'&&this.rewards.length>3&&this.rewards.some(r=>'expeditionEffect' in r&&(r as import('./progression/expedition-drafts').ExpeditionReward).expeditionEffect.kind==='specialTicket'))this.rewards=withSpecialTicket(this,this.rewards);
   rebuildGroundHeroBuffs(this);
   clearTactics(this);
-  this.initialTerrain=campaign;this.seed=data.seed;this.terrain=terrain;this.obstacles=data.state.battlefield.mode==='endless'?[]:[...this.initialObstacles];this.terrain?.setStage?.(this.terrainStage);this.input={x:0,z:0};if(this.phase==='battle')this.paused=true;
+  this.initialTerrain=campaign;this.seed=data.seed;this.terrain=terrain;this.obstacles=data.state.battlefield.mode==='endless'?[]:[...this.initialObstacles];this.terrain?.setStage?.(this.terrainStage);this.input={x:0,z:0};this.battlefieldPointerHeld=false;this.battlefieldCursorUntil=0;if(this.phase==='battle')this.paused=true;
   if(build){
    if(build.main&&!build.orange&&build.orangeAt===undefined&&build.milestones.filter(m=>m.claimed).length>=ARMED_RULES.orangeClaims){
     // Old saves recorded the earned thresholds, but not the third claim's purchase count.
@@ -373,6 +387,7 @@ export class World extends RunState {
   }
   this.spawnCells=connectedSpawnCells(this.terrain,this.anchor,this.mapHalf,this.obstacles);
   const bodies:Body[]=[...this.entities.values(),...this.pods.filter(p=>p.status==='active'||p.status==='opening'),...[...this.economicTargets.values()].filter(e=>e.status==='active'),...this.expansionHives.values(),...this.fortifications.values(),...missionBodies(this),...[...(this.specialStages.active?.resources.values()??[])].filter(b=>b.hp>0)];if(this.hive&&this.hive.hp>0)bodies.push(this.hive);this.hash.rebuild(bodies);
+  if(psiNav)restorePsiNavigation(this,psiNav);
   this.atomicMutation(()=>{for(const u of this.entities.values())if(u.hp>0&&u.eliteId==='reaper.3'){const ratio=u.hp/u.maxHp;this.refreshStats(u);u.hp=u.maxHp*ratio;}settlePendingLoot(this);this.changed();});
  }
  get config(){const key=this.stage+(this.endless?this.endless.round*100:0);if(this.configStage!==key||this.configDifficulty!==this.difficulty||!!this.endless!==('endlessId' in (this.stageData??{}))){this.stageData=this.endless?endlessConfig(this.difficulty,this.endless.round,this.endless.pacing):campaign18StageConfig(this.stage,this.difficulty);this.configStage=key;this.configDifficulty=this.difficulty;}return this.stageData;}
@@ -633,6 +648,8 @@ export class World extends RunState {
    slot:owner==='terran'?slot:0,trailIndex:Math.max(0,this.trail.length-1),action:'spawn',mode:'tank',desiredMode:'tank',modeTimer:0,
    windup:0,attackLock:0,pendingTarget:null,lastShotAt:-100,nextShotAt:0,shotInterval:d.attackPeriod,repositionUntil:0,aimStartedAt:null,energy:unitType==='medivac'?HEAL.startEnergy:0,maxEnergy:HEAL.maxEnergy,energyRegen:HEAL.regen,healRate:HEAL.hpPerSecond,healTarget:null,bileCooldown:3,
    guardianPod:null,stimUntil:0,deadAt:null,bornAt:this.time,thinkAt:0,distanceWalked:0};
+  if(unitType==='dark_templar')u.cloaked=true;
+  if(unitType==='reaver'&&u.team==='player')psiMember(u).ammo=REAVER_MAGAZINE.starts;
   if(scope){u.temporary=true;u.temporaryKind=scope;}
   else inheritZergSixSeat(this,u);
   if(!isAirHeroType(unitType))this.refreshStats(u,true);if(owner==='zerg'){
@@ -695,11 +712,13 @@ export class World extends RunState {
   const u=this.addFamilyMember(type,pos);u.eliteId=id;u.rank=targetRank??u.rank;u.modelKey=ELITES[id].model;u.specialReady=this.time+15;this.refreshStats(u);if(ELITES[id].family==='reaper'){const hunter=this.eliteOwned('reaper.3');if(hunter)absorbCurrentReapers(this,hunter);}this.announce(ELITES[id].name+' · 已加入队伍');
  }else {this.pendingElites.push(id);this.announce(ELITES[id].name+' · 选择替换队员；已付费增援优先保留');}this.changed();return true;}
  replaceWithElite(id:EliteId,targetId:number,targetRank?:5){if(!this.pendingElites.includes(id)||!this.eliteCandidates(id).some(u=>u.id===targetId))return false;const u=this.entities.get(targetId)!;u.eliteId=id;u.rank=targetRank??1;u.modelKey=ELITES[id].model;u.specialReady=this.time+15;this.refreshStats(u);if(id==='reaper.3')absorbCurrentReapers(this,u);this.pendingElites=this.pendingElites.filter(e=>e!==id);this.changed();return true;}
- attackHit(u:Entity,target:Body,damage:number,bonuses:{attribute:string;amount:number}[],hits=1,shieldBonus=0,primary=true,crit=1,frozen?:{enemyFactor:number;apm:boolean;ordinary?:boolean;armorPen?:number;direct?:boolean;plaguePrimary?:boolean}){const mechanical=doomsdayDirectPacket(u,(primary||!!frozen?.direct)&&frozen?.ordinary!==false);if(mechanical){damage*=mechanical.damageFactor;bonuses=bonuses.map(b=>({...b,amount:b.amount*mechanical.damageFactor}));}if(this.expedition.plague&&primary){const shot=u.plagueShot,add=shot?.gain??plagueBonus(this,u,'attack'),loss=shot?.loss??plagueLoss(this,u,'attack');damage=(damage+add)*(1-loss);bonuses=bonuses.map(b=>({...b,amount:b.amount*(1-loss)}));}
+ attackHit(u:Entity,target:Body,damage:number,bonuses:{attribute:string;amount:number}[],hits=1,shieldBonus=0,primary=true,crit=1,frozen?:{enemyFactor:number;apm:boolean;ordinary?:boolean;armorPen?:number;direct?:boolean;plaguePrimary?:boolean}){if(primary&&u.psi?.charge&&this.expedition.psionic)damage*=u.psi.charge;const mechanical=doomsdayDirectPacket(u,(primary||!!frozen?.direct)&&frozen?.ordinary!==false);if(mechanical){damage*=mechanical.damageFactor;bonuses=bonuses.map(b=>({...b,amount:b.amount*mechanical.damageFactor}));}if(this.expedition.plague&&primary){const shot=u.plagueShot,add=shot?.gain??plagueBonus(this,u,'attack'),loss=shot?.loss??plagueLoss(this,u,'attack');damage=(damage+add)*(1-loss);bonuses=bonuses.map(b=>({...b,amount:b.amount*(1-loss)}));}
   const previousPacket=this.missions.packetSource;this.missions.packetSource=u;try{rememberObservationSource(this,u);const source=u.swarmAttack,swarmNative=primary&&source?.target===target.id&&source.round===u.shotSequence&&frozen?.ordinary!==false&&this.starship.combat.derivedDepth===0;const factor=(swarmNative?swarmDirectFactor(this,u,target):1)*((primary||!!frozen?.direct)&&frozen?.ordinary!==false?bioNativeFactor(this,u,target):1)*(primary?heroMainFactor(u,target)*protossMainFactor(this,u,target):1)*eliteMainFactor(u,target)*zergEliteMainFactor(u,target)*protossEliteMainFactor(u,target)*(frozen?.enemyFactor??this.enemyDamageFactor(u)),before=target.hp,beforeShield=(this.entities.get(target.id)?.shield??0),penetration=Math.max(equipmentWeaponPenetration(this,u,target),frozen?.armorPen??0,mechanical?.penetration??0,dehakaPenetration(u),(u.owner==='zerg'||this.starship.captured.has(u.id))&&u.unitType==='hydralisk'&&(u.enemyTier==='elite'||u.enemyTier==='lord')&&u.enemyLevel&&u.enemyLevel>=3?[0,0,.25,.35,.4][u.enemyLevel-1]:0),scaled=bonuses.map(b=>({...b,amount:b.amount*factor*crit}));if(primary&&frozen?.ordinary!==false&&u.unitType==='evolution_xenomorph')alienAttack(this,u,target);if(primary){zergBeforePrimary(this,u,target);armedPounce(this,u,target);}noteEquipmentWeaponPacket(this,u,damage,bonuses,factor,primary);const fury=doomsdayFuryFraction(this,u,primary||!!frozen?.direct);this.hit(target,damage*factor*crit*(1-fury),scaled.map(b=>({...b,amount:b.amount*(1-fury)})),hits,u.owner,.5,penetration,u.id,false,false,shieldBonus*factor*crit*(1-fury),frozen?.ordinary??true,false,false,{direct:primary||!!frozen?.direct,swarmOrigin:swarmNative?source:undefined});if(fury&&target.hp>0)this.hit(target,damage*factor*crit*fury,scaled.map(b=>({...b,amount:b.amount*fury})),hits,u.owner,0,1,u.id,false,false,shieldBonus*factor*crit*fury,false);
   const nativeHealthLoss=Math.max(0,before-target.hp),nativeVitalLoss=nativeHealthLoss+Math.max(0,beforeShield-(this.entities.get(target.id)?.shield??0));
   if((primary||!!frozen?.direct)&&frozen?.ordinary!==false)bioNativeHit(this,u,target,u.weaponDamage*(u.bio?.stableDamageShare??1)*unitData(u).attacks,nativeHealthLoss,nativeVitalLoss,primary);
+  if(!primary&&u.unitType==='reaver'&&this.expedition.psionic&&nativeVitalLoss>0&&'unitType' in target){const live=this.entities.get(u.id);if(live)psiRangeReturn(this,live,target as Entity,'weapon:'+u.shotSequence);}
   doomsdayNativeHit(this,u,target,damage*factor*crit,scaled,primary||!!frozen?.direct,nativeVitalLoss);
+  if(this.expedition.psionic&&primary&&frozen?.ordinary!==false&&!this.starship.combat.derivedDepth&&nativeVitalLoss>0&&'unitType' in target){const live=this.entities.get(u.id);if(live){const round=u.shotSequence;psiNativeHit(this,live,target as Entity,damage*(u.unitType==='mothership'?4:hits)*factor,false,'weapon:'+round);}}
   applyEquipmentTrueHit(this,u,target,hits,crit);if(primary)equipmentVeilAttack(this,u,target,damage*factor,bonuses.map(b=>({...b,amount:b.amount*factor})),this.starship.attacks.get(u)?.hits??hits,crit);if(this.expedition.plague&&primary&&(frozen?.ordinary!==false||frozen.plaguePrimary)&&'unitType' in target)plagueHit(this,u,target as Entity,nativeHealthLoss,nativeVitalLoss,damage*hits*factor*crit);
   if(target.owner===u.owner)return;
   protossEliteAfterHit(this,u,target,nativeVitalLoss,primary);
@@ -717,7 +736,7 @@ export class World extends RunState {
  reservedRanks(type:UnitType){return paidReservations(this,type)+reservedEliteRanks(this,type);}
  familyBodies(type:UnitType){return [...this.entities.values()].filter(u=>u.owner==='terran'&&u.hp>0&&u.unitType===type&&!u.heroId&&!u.temporary&&equipmentRosterMember(this,u));}
  familyUnits(type:UnitType){return rosterMembers(this,this.familyBodies(type));}
- familySeatCount(type:UnitType){return (this.expedition?.bio?.appointments?.filter(a=>a.body.unitType===type).length??0)+this.familyUnits(type).length+reservedEliteSeats(this,type)+zergRevivalSeats(this,type)+equipmentReservedSeats(this,type)+swarmReservedSeats(this,type);}
+ familySeatCount(type:UnitType){return (this.expedition?.psionic?[...this.entities.values()].filter(u=>u.unitType===type&&u.psi?.spirit&&u.psi.spirit.until>this.time).length:0)+(this.expedition?.bio?.appointments?.filter(a=>a.body.unitType===type).length??0)+this.familyUnits(type).length+reservedEliteSeats(this,type)+zergRevivalSeats(this,type)+equipmentReservedSeats(this,type)+swarmReservedSeats(this,type);}
  adoptRescuedElite(u:Entity){
   if(!u.eliteId||!this.canAcquireElite(u.eliteId))return false;const twin=u.unitType==='zergling'?this.freePosition('zergling',u,.65,3):null;if(u.unitType==='zergling'&&!twin)return false;const id=u.eliteId,hp=u.hp/u.maxHp,shield=(u.shield??0)/(u.maxShield||1);u.temporary=false;u.mission=undefined;
   if(u.unitType==='zergling'){const pair=joinPair(this,u);pair.eliteId=id;u.eliteId=id;const second=this.addUnit('zergling','terran',twin!.x,twin!.z,u.rank);joinPair(this,second,pair.id);second.modelKey=u.modelKey;this.refreshStats(second);second.hp=second.maxHp*hp;second.weaponCooldown=u.weaponCooldown;}
@@ -802,7 +821,7 @@ export class World extends RunState {
  effectiveArmor(target:Body){const acid=this.statuses.value(target.id,'acidArmor',this.time);const base=Math.max(0,((target.armor+((this.entities.get(target.id)?.doomsday?.nanoArmorUntilTick??0)>this.tick?2:0))*(1-Math.max(eliteDebuffValue(this,target,'armor'),zergEliteDebuff(this,target,'armor'),compositeHeroDebuff(this,target,'armorReduction'),compositeEliteDebuff(this,target,'armor')))+this.armorAura(target))*fieldArmorFactor(this,target)-Math.max(Math.min(3,acid),armedDebuff(this,target).armor)-corrosionArmor(this,target)-((this.entities.get(target.id)?.six?.armorUntil??0)>this.time?TERRAN_SIX_NATIVE.raven.reduction:0));const s=this.expedition?.plague,u=s?this.entities.get(target.id):undefined;return u?(base+plagueBonus(this,u,'armor'))*(1-plagueLoss(this,u,'armor')):base;}
  edgeDistance(a:Body,b:Body){return Math.max(0,distance(a,b)-a.unitRadius-b.unitRadius);}
  hasAttackLine(u:Entity,b:Body){return (!this.terrain||this.attackLines.clear(this.terrain,this.stage,u,b))&&(!(revisedElite(u)||revisedZergElite(u)||revisedProtossElite(u))||u.flying||b.flying||clearLine(u,b,0,this.obstacles));}
- canFireAt(u:Entity,b:Body,tolerance=0){const d=this.edgeDistance(u,b);return funFlightReady(u,b)&&eliteCanFire(this,u)&&zergEliteCanFire(this,u)&&(unitData(u).targetType!=='none'&&!(u.unitType==='lurker'&&u.owner!=='terran'&&u.nativeMode!=='lurker_burrowed'))&&u.unitType!=='medivac'&&this.targetAllowed(u,b)&&d<=(u.unitType==='cyclone'&&u.six?.lock===b.id?Math.max(u.attackRange,TERRAN_SIX_NATIVE.cyclone.maintainRange):u.attackRange)+tolerance&&d>=(u.mode==='siege'||revisedElite(u)&&u.eliteId==='tank.1'?SIEGE.minRange:0)&&this.hasAttackLine(u,b);}
+ canFireAt(u:Entity,b:Body,tolerance=0){const d=this.edgeDistance(u,b);return funFlightReady(u,b)&&eliteCanFire(this,u)&&zergEliteCanFire(this,u)&&(unitData(u).targetType!=='none'&&!(u.unitType==='lurker'&&u.owner!=='terran'&&u.nativeMode!=='lurker_burrowed'))&&u.unitType!=='medivac'&&this.targetAllowed(u,b)&&d<=(u.unitType==='cyclone'&&u.six?.lock===b.id?Math.max(u.attackRange,TERRAN_SIX_NATIVE.cyclone.maintainRange):u.attackRange)+tolerance&&d>=(u.mode==='siege'||revisedElite(u)&&u.eliteId==='tank.1'?SIEGE.minRange:0)&&this.hasAttackLine(u,b)&&(u.unitType!=='reaver'||scarabCanReach(this,u,b));}
  findTarget(u:Entity,range:number,defenseOnly=false){const specialTarget=funPriorityTarget(this,u)??encounterPriorityTarget(this,u);if(specialTarget)return specialTarget;let best:Body|undefined,score=Infinity,tier=Infinity;const candidates:Candidate[]=[];
   if(u.mission?.rescueAttacker){const r=this.missions.active?.rescue,near=r?.friends.map(id=>this.entities.get(id)).filter((b):b is Entity=>!!b&&this.targetAllowed(u,b)&&this.hasAttackLine(u,b)).sort((a,b)=>distance(u,a)-distance(u,b))[0];if(near)return near;}
   const repair=this.missions.active?.kind==='repair'&&this.missions.active.phase==='active'?this.missions.bodies.get(this.missions.active.bodyIds[0]):undefined;if(u.owner==='zerg'&&repair&&this.targetAllowed(u,repair)&&(!this.terrain||this.terrain.walkLine(u,repair,0)))return repair;
@@ -820,8 +839,12 @@ export class World extends RunState {
    if(u.owner==='zerg'&&this.missions.bodies.get(b.id)?.role==='repair')s-=10000;
    if(u.guardianPod&&b.id===u.guardianPod)s-=u.id%3===0?0:8;
    // Expensive terrain sampling only matters when this candidate can beat the current choice.
-   if(squadActor(u))s-=threatPreference(this,u,b);
-   const role=squadActor(u)?responsibility(this,u,b):0;
+   const blade=u.team==='player'&&u.unitType==='dark_templar'&&!u.heroId&&!u.eliteId;
+   // A committed blade has to finish closing the last fraction of a tile. Prefer
+   // contact over a new back-line threat; the planner still checks routes and overkill.
+   if(blade)s=edge-(u.attackTarget===b.id?.72:0);
+   else if(squadActor(u))s-=threatPreference(this,u,b);
+   const role=blade?(inRange?0:edge<=1?1:2):squadActor(u)?responsibility(this,u,b):0;
    if((squadActor(u)||role<tier||role===tier&&s<score)&&!(u.team==='player'&&this.engagement.unavailable(u.id,b.id,this.time))&&(this.hasAttackLine(u,b)||u.team==='player'&&u.mode!=='siege'&&(meleeAttacker(u)?!manualMovement(this,u):this.anchorStoppedFor>.15)&&distance(b,this.anchor)<=TUNING.softLeash+Math.max(3,u.attackRange))){if(squadActor(u)){candidates.push({target:b,role,score:s});candidates.sort((a,b)=>a.role-b.role||a.score-b.score||a.target.id-b.target.id);if(candidates.length>8)candidates.pop();}if(role<tier||role===tier&&s<score){score=s;tier=role;best=b;}}
   },this.encounters.expanded.short||this.encounters.expanded.queen?undefined:u.owner==='terran'?'zerg':'terran');return squadActor(u)?planTarget(this,u,candidates):best;
  }
@@ -889,6 +912,7 @@ export class World extends RunState {
   if(ordinaryWeapon&&sourceOwner==='terran'){const factor=fieldAttackFactor(this,{owner:sourceOwner} as Body);damage*=factor;shieldBonus*=factor;bonuses=bonuses.map(b=>({...b,amount:b.amount*factor}));}
   if(sourceOwner==='terran'&&target.owner==='zerg'&&this.missions.fleet.ceasefire&&!this.missions.fleet.committed)return;
   if(!funBeforeDamage(this,target,sourceOwner,sourceId)||!encounterDamageAllowed(this,target,sourceOwner,sourceId))return;
+  if(this.expedition.psionic&&sourceOwner==='zerg'&&target.owner==='terran'&&!forced&&!transferred&&'unitType' in target&&psiDodge(this,target as Entity,!impact?.dot))return;
   if(hitMissionBody(this,target,damage,hits,sourceOwner,sourceId))return;
   if(sourceOwner==='terran'&&this.missions.active?.kind==='fleet'&&this.entities.get(target.id)?.mission?.taskId===this.missions.active.id)this.missions.active.phase='active';
   const missionSource=this.missions.packetSource?.id===sourceId?this.missions.packetSource:sourceId===undefined?undefined:this.entities.get(sourceId);if(missionSource?.mission?.holdout){damage*=.25;bonuses=bonuses.map(b=>({...b,amount:b.amount*.25}));shieldBonus*=.25;}
@@ -924,6 +948,7 @@ export class World extends RunState {
   const shared=friendly&&!forced&&this.expedition.evolution?.hero?sharedHit(this,friendly,total):undefined;
   if(!shared)target.hp=Math.max(0,target.hp-total);else{for(const member of shared.dead){notePairDeath(this,member);this.commitUnitDeath(member,sourceId,false);}}
   let settledLife=shared?.actual??Math.max(0,before-target.hp);
+  if(this.expedition.psionic&&friendly&&sourceOwner!==friendly.owner&&!forced&&!transferred)psiIncoming(this,friendly,attacker,beforeShield,settledLife);
   if(appliedCharge&&(settledLife>0||beforeShield>Number((target as Entity).shield??0))){const live=this.entities.get(sourceId!);if(live&&appliedCharge.boost)evoBody(live).healBoost=this.time+5;}
   if(settledLife>0&&!impact?.derived)this.expedition.evolution&&recordArcHit(this,sourceId,target);
   if(friendly&&!forced&&!isExperience(attacker)&&evoMember(this,friendly)&&settledLife>0){
@@ -999,6 +1024,10 @@ export class World extends RunState {
   rememberZergSixSeat(this,e);if(e.zergSix?.temp){e.action='dead';e.velocity={x:0,z:0};this.statuses.removeTarget(e.id);this.visual('death',e,e);return;}if(!forced){doomsdayDeath(this,e);if(e.owner==='zerg'){bioOnEnemyDeath(this,e,sourceId);bioDeath(this,e,sourceId);}}e.action='dead';e.velocity={x:0,z:0};this.statuses.removeTarget(e.id);if(e.owner==='zerg')this.nextAuraUpdate=this.time;
     if(this.campaign18Runtime?.finalBossId===e.id&&e.owner==='zerg')this.campaign18Runtime.finalBossKilled=true;
     if(e.owner==='terran'&&!e.temporary&&!e.summonKind)observeAmount(this,e,'deaths',1);recordArmedFormalDeath(this,e,forced);armedMemberDeath(this,e);this.visual('death',e);if(e.specialNoLoot)return;funDeath(this,e,sourceId);advancedEquipmentDeath(this,e);zergEliteDeath(this,e);if(!e.arenaHero){protossDeath(this,e);zergHeroDeath(this,e,sourceId);}if(!forced){if(!noteSwarmHeroDeath(this,e)){equipmentPermanentDeath(this,e);equipmentBodyDied(this,e);}if(e.owner==='terran')bioDeath(this,e,sourceId);}
+
+    if(!forced&&e.hp<=0&&this.expedition.psionic&&psiFormal(e)&&!this.starship.life.pending.has(e.id)&&psiParam(this,'N05','windowS')&&this.time>=(e.psi?.clocks.spirit??0)){
+     const m=psiMember(e);m.spirit={until:this.time+30,charge:0};m.clocks.spirit=this.time+psiParam(this,'N05','cooldownS');m.extraShield=0;
+    }
     if(e.owner==='zerg'&&!e.summonKind&&!e.fun&&e.encounter?.role!=='subject'){
      glandDeath(this,e,sourceId);uniqueDeath(this,e,sourceId);const companion=isDensityCompanion(e);if(!companion)dropEnemyEquipment(this,e);this.stats.kills++;
      const drop=e.enemySix&&isZergSixFamily(e.unitType)?ZERG_ENEMY_DROPS[e.unitType]:(e.guardOrigin||e.guardianPod!==null?DROPS.guard:DROPS.ambient)[e.unitType as ZergType]??[1,0],factor=e.mission?.resourceFactor??(e.enemyTier==='boss'?20:e.enemyTier==='lord'?24:e.enemyTier==='elite'?3:1),density=e.enemySpawn?.density??1;
@@ -1035,10 +1064,13 @@ export class World extends RunState {
   if(isInterceptor(u)){fireInterceptor(this,u,target);return;}
   if(u.unitType==='carrier'&&!u.heroId||u.heroId==='purifier_flagship')return;
   if(!this.targetAllowed(u,target)||!this.hasAttackLine(u,target))return;
+  if(u.unitType==='reaver'&&u.psi?.ammo===0)return;
   const d=unitData(u);
   this.stats.shots++;
   if(u.unitType!=='aberration'||!u.windup&&!u.pendingTarget)u.attackFacing=Math.atan2(target.x-u.x,target.z-u.z);u.lastShotAt=this.time;u.shotSequence=(u.shotSequence??0)+1;chargeEvolutionRound(this,u,target);captureSwarmAttack(this,u,target,d.attacks);if(this.expedition.plague)capturePlague(this,u,target,d.attacks);beginDoomsdayRound(this,u,target);recordArmedFire(this,u);beginHeroAttack(this,u,target);protossBeforeAttack(this,u);u.nextShotAt=this.time+u.shotInterval;if(u.unitType==='widow_mine'){u.six??={};u.six.reloadReady=this.time+SC2_UNITS.widow_mine.attackPeriod;u.nextShotAt=Math.max(u.nextShotAt,u.six.reloadReady);}this.visual('attack',u,target);
   const gearCrit=equipmentCrit(this,u),nativeBonus=expeditionWeaponBonuses(this,u),bonus=nativeBonus.bonuses,critChance=u.unitType==='baneling'?0:Math.min(1,(talentModifiers(this,u).critChance??0)+gearCrit.chance),crit=equipmentCritResult(this,u,critChance,1.75+gearCrit.damage);const shot=this.starship.attacks.get(u);if(shot)shot.bonuses=bonus.map(b=>({...b}));let primary=true;
+  if(u.team==='player'&&u.race==='protoss'&&this.expedition.psionic){const m=psiMember(u);m.charge=psiPrepared(this,u);}
+  if(protossSixFire(this,u,target,crit))return;
   if(zergSixInstant(this,u,target,crit))return;
   if(fireDoomsdayOrange(this,u,target,bonus,nativeBonus.shieldBonus,crit))return;
   if(launchHeroAttacks(this,u,target,bonus,nativeBonus.shieldBonus,crit))return;
@@ -1137,7 +1169,7 @@ export class World extends RunState {
  }
  separation(u:Entity){const v={x:0,z:0};let n=0;this.hash.queryPlane(u,2.8,u.flying,b=>{if(n>=12)return false;if(b.id===u.id||swarmCanCross(this,u,b)||equipmentIgnoreContact(this,u,b))return;const dx=u.x-b.x,dz=u.z-b.z,d2=dx*dx+dz*dz,min=(swarmContactSpan(this,u,b)+(u.team==='player'&&b.owner!==u.owner?Math.min(.15,u.attackRange*.3):.15))*(this.specialStages.active?.kind==='crossing'?.6:1);if(d2<min*min){if(!u.flying&&this.terrain&&!this.terrain.sameContactLayer(u,b))return;const d=Math.sqrt(d2),strength=Math.min(3,(min-d)*5);if(d>.001){v.x+=dx/d*strength;v.z+=dz/d*strength;}else{const a=(Math.min(u.id,b.id)*7+Math.max(u.id,b.id)*13)*2.399,sign=u.id<b.id?1:-1;v.x+=Math.sin(a)*strength*sign;v.z+=Math.cos(a)*strength*sign;}n++;}});return v;}
  private moveWhileAiming(u:Entity,dt:number){
-  const before={x:u.x,z:u.z},speed=(this.expedition.plague?(u.moveSpeed+plagueBonus(this,u,'move'))*(1-plagueLoss(this,u,'move')):u.moveSpeed)*swarmSpeed(this,u,'move')*enemyCloudMoveFactor(this,u)*armedDebuff(this,u).move*equipmentCatchUp(this,u)*(bioStimFactor(this,u))*(this.zoneSlowed.has(u.id)?.8:1)*(this.time<(u.moveSlowUntil??0)?1-(u.moveSlowFactor??0):1);
+  const before={x:u.x,z:u.z},speed=(this.expedition.plague?(u.moveSpeed+plagueBonus(this,u,'move'))*(1-plagueLoss(this,u,'move')):u.moveSpeed)*swarmSpeed(this,u,'move')*timeSlow(this,u)*enemyCloudMoveFactor(this,u)*armedDebuff(this,u).move*equipmentCatchUp(this,u)*(bioStimFactor(this,u))*(this.zoneSlowed.has(u.id)?.8:1)*(this.time<(u.moveSlowUntil??0)?1-(u.moveSlowFactor??0):1);
   const goal=this.moveGoal(u),d=distance(u,goal),direction=Math.hypot(this.marchDirection.x,this.marchDirection.z)>.01?this.marchDirection:{x:(goal.x-u.x)/Math.max(.001,d),z:(goal.z-u.z)/Math.max(.001,d)};
   translate(u,{x:direction.x*Math.min(speed*dt,d),z:direction.z*Math.min(speed*dt,d)},movementRadius(u),u.flying,this.obstacles,this.mapHalf,this.terrain);
   u.velocity.x=(u.x-before.x)/dt;u.velocity.z=(u.z-before.z)/dt;u.distanceWalked+=distance(before,u);
@@ -1153,7 +1185,7 @@ export class World extends RunState {
   if(u.recoveryUntil){if(this.time+1e-8<u.recoveryUntil){this.clearInterruptedHealing(u);u.weaponCooldown=Math.max(0,u.weaponCooldown-dt);u.attackLock=Math.max(0,u.attackLock-dt);u.prev={x:u.x,z:u.z};u.velocity={x:0,z:0};u.action='idle';return;}u.recoveryUntil=undefined;}
   if(talentTransferContains(this,u.id)){this.clearInterruptedHealing(u);u.weaponCooldown=Math.max(0,u.weaponCooldown-dt);u.attackLock=Math.max(0,u.attackLock-dt);u.prev={x:u.x,z:u.z};u.velocity={x:0,z:0};u.action='idle';return;}
   if(tickZergSixUnit(this,u,dt))return;
-  tickSix(this,u);planNativeMode(this,u);const micro=talentModifiers(this,u);if(u.owner!=='terran'||!this.missions.fleet.ceasefire||u.unitType==='queen'||u.unitType==='sentry')tickAutoAbilities(this,u);if((u.stoppedUntil??0)>this.time||tickNativeMode(this,u)){this.clearInterruptedHealing(u);u.prev={x:u.x,z:u.z};u.velocity={x:0,z:0};return;}this.updateElite(u,dt);if(u.owner==='terran'&&!u.flying)this.movementStall.set(u.id,u.action==='move'&&u.mode==='tank'&&u.modeTimer<=0&&distance(u,u.prev)<u.moveSpeed*dt*.15?(this.movementStall.get(u.id)??0)+dt:0);u.prev.x=u.x;u.prev.z=u.z;if(u.unitType!=='medivac')u.healTarget=null;
+  tickSix(this,u);protossSixTick(this,u);planNativeMode(this,u);const micro=talentModifiers(this,u);if(u.owner!=='terran'||!this.missions.fleet.ceasefire||u.unitType==='queen'||u.unitType==='sentry')tickAutoAbilities(this,u);if((u.stoppedUntil??0)>this.time||tickNativeMode(this,u)){this.clearInterruptedHealing(u);u.prev={x:u.x,z:u.z};u.velocity={x:0,z:0};return;}this.updateElite(u,dt);if(u.owner==='terran'&&!u.flying)this.movementStall.set(u.id,u.action==='move'&&u.mode==='tank'&&u.modeTimer<=0&&distance(u,u.prev)<u.moveSpeed*dt*.15?(this.movementStall.get(u.id)??0)+dt:0);u.prev.x=u.x;u.prev.z=u.z;if(u.unitType!=='medivac')u.healTarget=null;
   u.weaponCooldown=Math.max(0,u.weaponCooldown-dt);u.attackLock=Math.max(0,u.attackLock-dt);
   if(u.cliffTransit&&tickCliffTraversal(this,u,u.cliffTransit.to,dt))return;
   if(u.heroId==='nova'&&this.heroCasts.some(c=>c.source===u.id&&c.at>this.time)){u.velocity={x:0,z:0};u.action='skill';return;}
@@ -1163,6 +1195,9 @@ export class World extends RunState {
   if(u.unitType==='ravager'&&!u.enemyTier)this.updateBile(u,dt);
   if(u.owner==='terran'&&this.order?.kind==='move'&&this.order.arrived&&distance(u,this.moveGoal(u))<.45+u.unitRadius*.5)this.movePending.delete(u.id);
   const marching=!autonomous&&u.owner==='terran'&&(Math.hypot(this.marchDirection.x,this.marchDirection.z)>.01||tacticalIntent(this,u).moving&&u.moveSpeed>0)&&u.mode!=='siege';
+  if(marching&&u.windup>0&&u.team==='player'&&protossSix(u.unitType)&&(this.order?.issuedAt??-1)>=(u.aimStartedAt??this.time)){
+   u.windup=0;u.pendingTarget=null;u.attackLock=0;u.aimStartedAt=null;u.thinkAt=this.time;
+  }
   if(u.windup>0&&u.team==='player'&&meleeAttacker(u)){const pending=this.body(u.pendingTarget);if(!pending||!this.targetAllowed(u,pending)){u.windup=0;u.pendingTarget=null;u.attackLock=0;u.aimStartedAt=null;u.weaponCooldown=Math.max(0,u.nextShotAt-this.time);u.thinkAt=this.time;}}
   if(u.windup>0){u.windup-=dt;if(marching)this.moveWhileAiming(u,dt);else u.velocity={x:0,z:0};u.action='attack';
    const pendingBody=this.body(u.pendingTarget),b=pendingBody&&this.targetAllowed(u,pendingBody)?pendingBody:undefined;if(b){const heading=Math.atan2(b.x-u.x,b.z-u.z);u.attackFacing=u.unitType==='aberration'?u.attackFacing:turn(u.attackFacing,heading,(u.unitType==='tank'?6:u.unitType==='hellion'?4.8:u.owner==='terran'?CONTROL.infantryTurnRate:9)*(micro.aimingSpeedMultiplier??1)*dt);if(u.unitType!=='tank')u.facing=u.attackFacing;}
@@ -1176,7 +1211,7 @@ export class World extends RunState {
    u.pendingTarget=null;u.windup=0;u.attackLock=0;u.aimStartedAt=null;if(marching)u.repositionUntil=this.time+((micro.movingFireChance??0)>0&&this.random()<micro.movingFireChance!?0:CONTROL.repositionSeconds);if(u.hp<=0)return;}
   if(u.unitType==='medivac')u.attackTarget=null;
   else if(this.time>=u.thinkAt||u.attackTarget!==null&&(!this.body(u.attackTarget)?.hp||!this.targetAllowed(u,this.body(u.attackTarget)!))){
-   u.attackTarget=(autonomous?this.findTarget(u,Math.max(this.mapHalf*2,u.attackRange+2)):(u.zergSix?.temp&&u.zergSix.temp.kind!=='converted'?zergSixTarget(this,u):zergSixTarget(this,u)??sixTarget(this,u)??this.squadCombatTarget(u)??this.findTarget(u,u.owner==='terran'?u.attackRange+2:16)))?.id??null;u.thinkAt=this.time+(u.owner==='terran'?CONTROL.thinkSeconds+(u.id%4)*CONTROL.thinkSpread:.12+(u.id%5)*.012);
+   u.attackTarget=(autonomous?this.findTarget(u,Math.max(this.mapHalf*2,u.attackRange+2)):(u.zergSix?.temp&&u.zergSix.temp.kind!=='converted'?zergSixTarget(this,u):protossTarget(this,u)??zergSixTarget(this,u)??sixTarget(this,u)??this.squadCombatTarget(u)??this.findTarget(u,u.owner==='terran'?u.attackRange+2:16)))?.id??null;u.thinkAt=this.time+(u.owner==='terran'?CONTROL.thinkSeconds+(u.id%4)*CONTROL.thinkSpread:.12+(u.id%5)*.012);
   }
   let target=this.body(u.attackTarget);if(target&&!this.targetAllowed(u,target))target=undefined;
   const enemyGoal=u.team==='enemy'?enemyRouteGoal(this,u,target):undefined;
@@ -1186,7 +1221,9 @@ export class World extends RunState {
   if(u.unitType==='tank'&&target)u.attackFacing=turn(u.attackFacing,Math.atan2(target.x-u.x,target.z-u.z),6*dt);
   const marchingRearTarget=marching&&u.unitType==='hellion'&&target&&Math.abs(angleDelta(Math.atan2(this.marchDirection.x,this.marchDirection.z),Math.atan2(target.x-u.x,target.z-u.z)))>1.2;
   if(marching&&u.aimStartedAt!==null&&this.time-u.aimStartedAt>CONTROL.maxMovingAim){u.repositionUntil=this.time+CONTROL.repositionSeconds;u.aimStartedAt=null;}
-  if(!(u.owner==='terran'&&isZergSixFamily(u.unitType)&&(movementIntent(this,u)||u.zergSix?.regroup))&&!armedSuppressed(this,u)&&target&&this.canFireAt(u,target)&&!holdForFlight(this,u,target)&&!marchingRearTarget&&(!marching||this.time>=u.repositionUntil)&&(!hard||u.mode==='siege'||u.owner==='zerg'||closeDefense)&&u.weaponCooldown<=1e-8&&this.time+Math.max(dt,SC2_UNITS[u.unitType].damagePoint,marching?CONTROL.movingWindup:0)+1e-8>=u.nextShotAt){
+  const windupLead=Math.max(dt,SC2_UNITS[u.unitType].damagePoint,marching?CONTROL.movingWindup:0);
+  const aimLead=u.team==='player'&&protossSix(u.unitType)?Math.ceil(windupLead/dt-1e-8)*dt:windupLead;
+  if(!(u.owner==='terran'&&isZergSixFamily(u.unitType)&&(movementIntent(this,u)||u.zergSix?.regroup))&&!(u.unitType==='reaver'&&u.psi?.ammo===0)&&!armedSuppressed(this,u)&&target&&this.canFireAt(u,target)&&!holdForFlight(this,u,target)&&!marchingRearTarget&&(!marching||this.time>=u.repositionUntil)&&(!hard||u.mode==='siege'||u.owner==='zerg'||closeDefense)&&u.weaponCooldown<=1e-8&&this.time+aimLead+1e-8>=u.nextShotAt){
    u.aimStartedAt??=this.time;const heading=Math.atan2(target.x-u.x,target.z-u.z);if(u.unitType!=='tank')u.attackFacing=u.facing=turn(u.facing,heading,(u.unitType==='hellion'?4.8:u.owner==='terran'?CONTROL.infantryTurnRate:9)*(micro.aimingSpeedMultiplier??1)*dt);
    if(Math.abs(angleDelta(u.attackFacing,heading))<.3){const data=SC2_UNITS[u.unitType],stim=bioStimFactor(this,u);
     if(this.expedition.plague&&u.unitType==='hydralisk')u.plagueMelee=this.edgeDistance(u,target)<=HYDRALISK_MELEE.range;
@@ -1225,7 +1262,7 @@ export class World extends RunState {
    }
   }
   const yieldGoal=!deploying?yieldingPosition(this,u):undefined;if(yieldGoal)goal=yieldGoal;
-  let speed=(this.expedition.plague?(u.moveSpeed+plagueBonus(this,u,'move'))*(1-plagueLoss(this,u,'move')):u.moveSpeed)*swarmSpeed(this,u,'move')*enemyCloudMoveFactor(this,u)*doomsdaySlow(this,u)*armedDebuff(this,u).move*equipmentCatchUp(this,u)*(1-Math.max(eliteDebuffValue(this,u,'move'),zergEliteDebuff(this,u,'move'),protossEliteDebuff(this,u,'move'),compositeEliteDebuff(this,u,'move'),compositeHeroDebuff(this,u,'moveSlow')))*(bioStimFactor(this,u))*(u.slowUntil&&u.slowUntil>this.time?1-(u.slowFactor??0):1)*(this.zoneSlowed.has(u.id)?.8:1)*(this.time<(u.moveSlowUntil??0)?1-(u.moveSlowFactor??0):1);
+  let speed=(this.expedition.plague?(u.moveSpeed+plagueBonus(this,u,'move'))*(1-plagueLoss(this,u,'move')):u.moveSpeed)*swarmSpeed(this,u,'move')*timeSlow(this,u)*enemyCloudMoveFactor(this,u)*doomsdaySlow(this,u)*armedDebuff(this,u).move*equipmentCatchUp(this,u)*(1-Math.max(eliteDebuffValue(this,u,'move'),zergEliteDebuff(this,u,'move'),protossEliteDebuff(this,u,'move'),compositeEliteDebuff(this,u,'move'),compositeHeroDebuff(this,u,'moveSlow')))*(bioStimFactor(this,u))*(u.slowUntil&&u.slowUntil>this.time?1-(u.slowFactor??0):1)*(this.zoneSlowed.has(u.id)?.8:1)*(this.time<(u.moveSlowUntil??0)?1-(u.moveSlowFactor??0):1);
   if(u.owner==='terran'&&micro.catchupThreshold!==undefined&&distance(u,this.anchor)>micro.catchupThreshold)speed*=1+(micro.catchupSpeedPct??0);
   if(u.owner==='terran'&&hard)speed*=TUNING.catchUp;
   if(u.owner==='zerg'){speed*=this.enemyMoveFactor(u);if(u.enemyOrigin==='special'){speed*=this.config.speed;if(u.unitType==='baneling'&&this.stage>=9)speed*=1.3;}}
@@ -1237,14 +1274,24 @@ export class World extends RunState {
    const rawGoal=!autonomous&&u.owner==='terran'&&this.order?.kind==='move'&&!this.order.arrived?this.order.point:goal;
    if(tickCliffTraversal(this,u,rawGoal,dt)){this.navigation.delete(u.id);return;}
    const cached=this.navigation.get(u.id);
-   if(!cached||this.time>=cached.until||!cached.stalled&&distance(u,cached.goal)<.7&&distance(cached.goal,cached.requested)>.5||distance(goal,cached.requested)>2){
+   const staleContact=deploying&&meleeAttacker(u)&&cached&&distance(u,cached.goal)<.12&&distance(goal,cached.requested)>.005;
+   if(!cached||staleContact||this.time>=cached.until||!cached.stalled&&distance(u,cached.goal)<.7&&distance(cached.goal,cached.requested)>.5||distance(goal,cached.requested)>2){
     const routed=steerGoal(u,goal,movementRadius(u),this.obstacles,this.terrain,this.mapHalf);
     this.navigation.set(u.id,{goal:{x:routed.x,z:routed.z},requested:{x:goal.x,z:goal.z},until:this.time+.15+(u.id%4)*.01,stalled:distance(u,routed)<.02});
    }
    goal=this.navigation.get(u.id)!.goal;
   }
   goal=meleeAttacker(u)&&!u.flying&&u.team==='player'&&target&&(deploying||autonomous)?meleeApproachGoal(this,u,target,goal):this.avoidStationaryBodies(u,goal);
-  if(deploying&&meleeAttacker(u)&&target&&distance(u,goal)<.005&&!this.canFireAt(u,target)){this.engagement.defer(u.id,target.id,this.time);u.thinkAt=this.time;}
+  if(deploying&&meleeAttacker(u)&&target&&distance(u,goal)<.005&&!this.canFireAt(u,target)){
+   // A moving enemy may have stepped just beyond the point reserved for this blade.
+   // Try a legal contact point before deferring that enemy as unreachable.
+   if(u.unitType==='dark_templar'&&!u.heroId&&!u.eliteId&&target.hp+(this.entities.get(target.id)?.shield??0)<=u.weaponDamage&&this.canFireAt(u,target,.12)){
+    const step=(this.edgeDistance(u,target)-u.attackRange*.75)/distance(u,target);
+    const contact={x:u.x+(target.x-u.x)*step,z:u.z+(target.z-u.z)*step};
+    goal=meleeApproachGoal(this,u,target,contact);
+   }
+   if(distance(u,goal)<.005){this.engagement.defer(u.id,target.id,this.time);u.thinkAt=this.time;}
+  }
   locomote(u,goal,speed,this.separation(u),dt,this.obstacles,this.sandbox&&!this.specialStages.active?TUNING.worldHalf:this.mapHalf,this.terrain,deploying&&u.attackRange<1.5?.005:.08);
  }
  updatePods(){this.releaseWaitingPodGuards();for(const p of this.pods){
@@ -1364,7 +1411,7 @@ export class World extends RunState {
   if(!guided(this)&&this.autoWaves)while(this.specialPlan[this.nextSpecial]?.at<=this.stageElapsed){const e=this.specialPlan[this.nextSpecial],spawned=this.spawnCampaignSpecial(e);if(!spawned)break;this.nextSpecial++;if(e.tier==='elite')this.stats.ambientSpawned++;}
   if(!guided(this)&&this.autoWaves&&this.endless)this.updateEndlessSpawns(dt);this.releaseWaitingPodGuards();if(!guided(this)&&this.autoWaves&&this.time>=this.nextWave)this.spawnWave();if(this.ambientBacklog.length)this.releaseAmbient();if(!guided(this)&&this.autoWaves){this.updateHives();if(this.swarm.pending.length)this.releaseSwarm();}
    const sixBorn=admitZergEncounters(this,'mother',8);
-  const bodies:Body[]=[...this.entities.values(),...this.pods.filter(p=>p.status==='active'||p.status==='opening'),...[...this.economicTargets.values()].filter(e=>e.status==='active'),...this.expansionHives.values(),...this.fortifications.values(),...missionBodies(this),...[...(this.specialStages.active?.resources.values()??[])].filter(b=>b.hp>0)];if(this.hive&&this.hive.hp>0)bodies.push(this.hive);this.hash.rebuild(bodies);if(this.expedition.plague)tickPlague(this);interceptDoomsdayFlight(this);const fleetGate=this.missions.active?.kind==='fleet'||this.missions.fleet.ceasefire;if(fleetGate){this.missions.fleet.committed=true;tickAreaSpells(this);tickWeaponAreas(this);tickWeaponFlights(this,dt);this.missions.fleet.committed=false;prepareFleetGate(this);}refreshGroundHeroBuffs(this);this.updateAuras();tickZergSixEffects(this);tickRavenTurrets(this);this.updateTalentSupport();this.missions.fleet.committed=true;this.resolveHeroCasts();this.missions.fleet.committed=false;tickDetection(this);if(!fleetGate){tickAreaSpells(this);tickWeaponAreas(this);tickWeaponFlights(this,dt);}this.missions.fleet.committed=true;if(this.expedition.plague)finishPlagueRounds(this);tickTerranEliteState(this);tickZergEliteState(this,dt);tickProtossEliteState(this);tickTeamAuras(this,dt);tickHeroAttacks(this);tickZergHeroState(this);if(!this.specialStages.active){tickZergSwarm(this);if(this.expedition.evolution)tickEvolution(this);}tickProtossHeroState(this);this.enemySpecials.update(dt);this.updateCorrosionZones();this.missions.fleet.committed=false;
+  const bodies:Body[]=[...this.entities.values(),...this.pods.filter(p=>p.status==='active'||p.status==='opening'),...[...this.economicTargets.values()].filter(e=>e.status==='active'),...this.expansionHives.values(),...this.fortifications.values(),...missionBodies(this),...[...(this.specialStages.active?.resources.values()??[])].filter(b=>b.hp>0)];if(this.hive&&this.hive.hp>0)bodies.push(this.hive);this.hash.rebuild(bodies);if(this.expedition.psionic)psionicTick(this);if(this.expedition.plague)tickPlague(this);interceptDoomsdayFlight(this);const fleetGate=this.missions.active?.kind==='fleet'||this.missions.fleet.ceasefire;if(fleetGate){this.missions.fleet.committed=true;tickAreaSpells(this);tickWeaponAreas(this);tickWeaponFlights(this,dt);this.missions.fleet.committed=false;prepareFleetGate(this);}refreshGroundHeroBuffs(this);this.updateAuras();tickZergSixEffects(this);tickRavenTurrets(this);this.updateTalentSupport();this.missions.fleet.committed=true;this.resolveHeroCasts();this.missions.fleet.committed=false;tickDetection(this);if(!fleetGate){tickAreaSpells(this);tickWeaponAreas(this);tickWeaponFlights(this,dt);}this.missions.fleet.committed=true;if(this.expedition.plague)finishPlagueRounds(this);tickTerranEliteState(this);tickZergEliteState(this,dt);tickProtossEliteState(this);tickTeamAuras(this,dt);tickHeroAttacks(this);tickZergHeroState(this);if(!this.specialStages.active){tickZergSwarm(this);if(this.expedition.evolution)tickEvolution(this);}tickProtossHeroState(this);this.enemySpecials.update(dt);this.updateCorrosionZones();this.missions.fleet.committed=false;
   tickFunShop(this);if(this.expedition.bio){bioLifeTick(this,dt);bioTickCombat(this,dt);}if(this.expedition.doomsday){reconcileMechanicalRecruits(this);tickDoomsdayNodes(this);tickDoomsdayPassives(this,dt);tickDoomsdayDefense(this);tickDoomsdayTurrets(this);tickDoomsdayDual(this);tickDoomsdayGiants(this);reconcileMechanicalSeats(this);reconcileDoomsdayRefits(this,false);pruneDoomsdayRounds(this);if(this.expedition.doomsday.ranks['M-W05'])for(const member of this.entities.values())if(member.hp>0)tickDoomsdayPreheat(this,member);}
   restoreFieldRoots(this);for(const u of this.entities.values()){const p=armedRootPosition(this,u);if(p){u.x=p.x;u.z=p.z;u.prev={...p};u.velocity={x:0,z:0};}}
   this.movementAllies=this.allies().filter(u=>!u.mission?.holdout&&u.encounter?.role!=='subject');this.formationPlanned=false;prepareTactics(this);
@@ -1390,7 +1437,7 @@ export class World extends RunState {
   const pickupRadius=this.pickups.length?2**this.talent('battlefield_cleaner')*(1+equipmentValue(this,'pickup_radius')):0;
   this.pickups=this.pickups.filter(p=>{const d=distance(p,this.anchor);if(guidedPickup(this,'resource')&&d<2*pickupRadius&&(!this.terrain||this.terrain.walkLine(p,this.anchor,0))){collectEquipmentResource(this,p);return false;}if(guidedPickup(this,'resource')&&d<6*pickupRadius&&(!this.terrain||this.terrain.walkLine(p,this.anchor,0))){p.x+=(this.anchor.x-p.x)*dt*4;p.z+=(this.anchor.z-p.z)*dt*4;}return true;});
   for(const p of [...this.rewardDrops])if(!guided(this)&&distance(p,this.anchor)<2&&(!this.terrain||this.terrain.walkLine(p,this.anchor,0)))this.collectRewardDrop(p.id);
-  this.maxStretch=0;let fighters=0;for(const [id,u] of this.entities){if(u.owner==='terran'&&u.hp>0){this.maxStretch=Math.max(this.maxStretch,distance(u,this.anchor));if(u.encounter?.role!=='subject'&&hasCombatPotential(this,u))fighters++;}if(u.deadAt!==null&&this.time-u.deadAt>1.5){this.entities.delete(id);this.navigation.delete(id);this.detours.delete(id);this.movementStall.delete(id);}}
+  this.maxStretch=0;let fighters=0;for(const [id,u] of this.entities){if(u.owner==='terran'&&u.hp>0){this.maxStretch=Math.max(this.maxStretch,distance(u,this.anchor));if(u.encounter?.role!=='subject'&&hasCombatPotential(this,u))fighters++;}if(u.deadAt!==null&&this.time-u.deadAt>1.5&&(!u.psi?.spirit||u.psi.spirit.until<=this.time)){this.entities.delete(id);this.navigation.delete(id);this.detours.delete(id);this.movementStall.delete(id);}}
   if(this.order?.kind==='move'){for(const id of this.movePending)if((this.entities.get(id)?.hp??0)<=0)this.movePending.delete(id);if(this.order.arrived&&!this.movePending.size)this.cancelOrder();}
   pruneZergEliteState(this);this.distancePairs=this.hash.visits;
   if(this.specialStages.active)specialAfterStep(this);

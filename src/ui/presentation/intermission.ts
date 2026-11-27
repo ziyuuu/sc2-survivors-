@@ -1,8 +1,10 @@
+import {PSIONIC_BY_ID} from '../../data/protoss-psionic';
 import {PLAGUE_BY_ID,PLAGUE_CARDS} from '../../data/zerg-plague';
 import {EVOLUTION_BY_ID,EVOLUTION_CARDS} from '../../data/zerg-evolution';
 import {BIO_BY_ID,BIO_CARDS} from '../../data/terran-bio';
 import {ZERG_SWARM_BY_ID,ZERG_SWARM_CARDS} from '../../data/zerg-swarm';
 import {swarmCardCopy} from '../../data/zerg-swarm-copy';
+import {buildCard,buildCardBranch} from '../../simulation/progression/build-progress';
 import {bioCardView} from './bio-cards';
 import {renderHatcheryEvolution} from './hatchery-evolution';
 import {DOOMSDAY_CARDS,DOOMSDAY_CARD_BY_ID} from '../../data/terran-doomsday';
@@ -62,12 +64,17 @@ export function offerPrice(w:World,r:Reward){const receipt=(r as ExpeditionRewar
 /** Actual training targets, including each paired body, are painted without changing unit scale. */
 export function offerView(w:World,r:Reward):CardView{
  const e=effect(r),f=family(r),base:CardView={id:r.offerId,race:w.expedition.race,rarity:r.rarity,name:gameText(r.name),kicker:'战备补给',flavour:'前线待命，补给就绪。',stat:trim(r.description),detail:gameText(r.description)+' '+gameText(rewardOwnership(w,r)),art:'technology',icon:r.icon,minerals:r.minerals,gas:r.gas,baseMinerals:r.baseMinerals,baseGas:r.baseGas,discount:r.discount,sold:r.sold,free:w.rewardRound==='random'&&w.expedition.freePurchasesRemaining>0&&!r.sold,short:!r.sold&&!(w.rewardRound==='random'&&w.expedition.freePurchasesRemaining>0)&&(w.wallet.minerals<r.minerals||w.wallet.gas<r.gas),locked:!r.sold&&!offerEligible(w,r),action:'reward',detailAction:'ui-offer',label:r.sold?'已获得':'购买',attrs:`data-id="${esc(r.offerId)}"`};
+ if(e&&'cardId' in e){
+  const card=buildCard(e.cardId);
+  if(card&&card.purchase!=='node'&&card.purchase!=='orange')base.ordinaryBranch=buildCardBranch(e.cardId);
+ }
  if(e?.kind==='zergSwarm'){const c=ZERG_SWARM_BY_ID[e.cardId],copy=swarmCardCopy(c.short);Object.assign(base,{zergSwarmId:c.id,name:c.name,kicker:'虫群增殖',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
+ if(e?.kind==='psionic'){const c=PSIONIC_BY_ID[e.cardId];Object.assign(base,{psionicId:c.id,ordinaryBranch:c.branch,name:c.name,kicker:'灵能掌控',stat:c.brief,detail:c.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='plague'){const c=PLAGUE_BY_ID[e.cardId],copy=c;Object.assign(base,{plagueId:c.id,name:c.name,kicker:'瘟疫侵蚀',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='evolution'){const c=EVOLUTION_BY_ID[e.cardId],copy=c;Object.assign(base,{evolutionId:c.id,name:c.name,kicker:'基因进化',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
- if(e?.kind==='armedSupport'){const c=ARMED_CARD_BY_ID[e.cardId];Object.assign(base,{ordinaryBranch:c.purchase==='node'||c.purchase==='orange'?undefined:'armed',armedId:c.id,name:c.name,kicker:'武装支援'+(c.quality==='purple'?' · 普通紫卡':''),flavour:'',stat:c.brief,detail:armedWorldDetail(w,c),art:'support',rank:c.purchase==='rank'||c.purchase==='white-rank'?e.expectedRank+1:undefined});}
- if(e?.kind==='bio'){const c=BIO_BY_ID[e.cardId];Object.assign(base,{bioId:c.id,ordinaryBranch:'bio',name:c.name,kicker:'生化协同'+(c.quality==='purple'?' · 普通紫卡':''),stat:c.brief,detail:c.detail,art:'support',rank:c.maxRank>1?e.expectedRank+1:undefined});}
- if(e?.kind==='doomsday'){const c=DOOMSDAY_CARD_BY_ID[e.cardId];Object.assign(base,{ordinaryBranch:c.purchase==='node'||c.purchase==='orange'?undefined:'doomsday',doomsdayId:c.id,name:c.name,kicker:'末日兵器'+(c.quality==='purple'?' · 普通紫卡':''),flavour:'',stat:DOOMSDAY_BRIEF[c.id],detail:doomsdayWorldDetail(w,c),art:'support',rank:c.maxRank>1?e.expectedRank+1:undefined});}
+ if(e?.kind==='armedSupport'){const c=ARMED_CARD_BY_ID[e.cardId];Object.assign(base,{armedId:c.id,name:c.name,kicker:'武装支援'+(c.quality==='purple'?' · 普通紫卡':''),flavour:'',stat:c.brief,detail:armedWorldDetail(w,c),art:'support',rank:c.purchase==='rank'||c.purchase==='white-rank'?e.expectedRank+1:undefined});}
+ if(e?.kind==='bio'){const c=BIO_BY_ID[e.cardId];Object.assign(base,{bioId:c.id,name:c.name,kicker:'生化协同'+(c.quality==='purple'?' · 普通紫卡':''),stat:c.brief,detail:c.detail,art:'support',rank:c.maxRank>1?e.expectedRank+1:undefined});}
+ if(e?.kind==='doomsday'){const c=DOOMSDAY_CARD_BY_ID[e.cardId];Object.assign(base,{doomsdayId:c.id,name:c.name,kicker:'末日兵器'+(c.quality==='purple'?' · 普通紫卡':''),flavour:'',stat:DOOMSDAY_BRIEF[c.id],detail:doomsdayWorldDetail(w,c),art:'support',rank:c.maxRank>1?e.expectedRank+1:undefined});}
  else if(e?.kind==='hero'){const h=HEROES[e.heroId as HeroId],owned=w.heroes.get(e.heroId as HeroId);Object.assign(base,{identity:e.heroId,art:'hero',kicker:'英雄 · '+RACE_NAMES[w.expedition.race],flavour:'听候召唤，奔赴前线。',rank:Math.min(5,(owned?.rank??0)+1),action:'ui-offer',label:'查看英雄',stat:h.skill,detail:`${h.skill}：${heroAbilityCopy(e.heroId as HeroId).active} ${heroAbilityCopy(e.heroId as HeroId).passive} ${gameText(r.description)}`});}
  else if(e?.kind==='training'){const identities=e.targets.flatMap(t=>Array(t.family==='zergling'?2:1).fill(t.family));Object.assign(base,{identity:identities[0],bodyIdentities:identities,bodies:identities.length,art:'training',kicker:'士兵晋升',flavour:'历经战火，晋升精锐。',rank:e.rank,stat:e.targets.map(t=>SC2_UNITS[t.family].zh+' '+rankLabel(t.rank)+' → '+rankLabel(e.rank)).join(' · '),detail:'晋升 '+e.targets.map(t=>SC2_UNITS[t.family].zh+' '+rankLabel(t.rank)+' → '+rankLabel(e.rank)).join('；')+'。'+gameText(r.description)});}
  else if(e?.kind==='elite'){const id=e.eliteId as EliteId,elite=ELITES[id];Object.assign(base,{identity:id,art:'elite',kicker:'精锐 · '+SC2_UNITS[e.family].zh,flavour:'专属战法，守住火线。',rank:e.targetRank??Math.min(5,(w.eliteOwned(id)?.rank??0)+1),stat:eliteSummary(id,elite?.description??r.description),detail:gameText(elite?.description??r.description)+' '+gameText(rewardOwnership(w,r)),bodies:e.family==='zergling'?2:1,action:'ui-offer',label:'挑选精锐'});}

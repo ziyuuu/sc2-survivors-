@@ -1,0 +1,138 @@
+[
+  {
+    "id": "model.archon",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Archon/Archon.m3",
+    "cachedFile": "assets/private/m3/archon.m3",
+    "installFile": "assets/private/m3/archon.m3",
+    "bytes": 668144,
+    "sha256": "8b2405ea2dfffd7c4715c433088386a91d7303bed4d813eb37dcdb5f09ca559a"
+  },
+  {
+    "id": "anim.archon",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Archon_SwarmAnims/Archon_SwarmAnims.m3a",
+    "cachedFile": "assets/private/m3/archon_swarmanims.m3a",
+    "installFile": "assets/private/m3/archon_swarmanims.m3a",
+    "bytes": 187456,
+    "sha256": "2059067ca582855e8479d2f7183a919178f4037168225ef18aaf9f709b633ec9"
+  },
+  {
+    "id": "texture.archon_diffuse.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/archon_diffuse.dds",
+    "cachedFile": "assets/private/dds/archon_diffuse.dds",
+    "installFile": "assets/private/dds/archon_diffuse.dds",
+    "bytes": 1398256,
+    "sha256": "6257d9a9c10cd8196cd983cbff8b4ac3a620d3499deb4170d446fd16ae397c29"
+  },
+  {
+    "id": "texture.archon_emissive2.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/archon_emissive2.dds",
+    "cachedFile": "assets/private/dds/archon_emissive2.dds",
+    "installFile": "assets/private/dds/archon_emissive2.dds",
+    "bytes": 1398256,
+    "sha256": "7c0019ace3a49848467367802b614e377d0585739f55bb150d1fa0ea5492f492"
+  },
+  {
+    "id": "texture.archon_normal.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/archon_normal.dds",
+    "cachedFile": "assets/private/dds/archon_normal.dds",
+    "installFile": "assets/private/dds/archon_normal.dds",
+    "bytes": 1398260,
+    "sha256": "3e96478305482b01b5dc1b882ec719ebf5cbf18253703d4fafc518bebfd6c518"
+  },
+  {
+    "id": "texture.archon_specular.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/archon_specular.dds",
+    "cachedFile": "assets/private/dds/archon_specular.dds",
+    "installFile": "assets/private/dds/archon_specular.dds",
+    "bytes": 699192,
+    "sha256": "d9f47395db784ea7b896e7602e291739d96eb22f2808476195d9de3428cc88f7"
+  },
+  {
+    "id": "texture.bigwaves.dds",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/bigwaves.dds",
+    "cachedFile": "assets/private/dds/bigwaves.dds",
+    "installFile": "assets/private/dds/bigwaves.dds",
+    "bytes": 43860,
+    "sha256": "89732a256d66baacbe2b57267ea1b7f486b35912fc1a3aa9eb57f0da18761602"
+  },
+  {
+    "id": "texture.bigwaves_strength.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/bigwaves_strength.dds",
+    "cachedFile": "assets/private/dds/bigwaves_strength.dds",
+    "installFile": "assets/private/dds/bigwaves_strength.dds",
+    "bytes": 43856,
+    "sha256": "3f829f430cfd9d9ee8b40fd03dc74b769ec6376914231e6217c37398b72a1e0d"
+  },
+  {
+    "id": "texture.energyring3.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyring3.dds",
+    "cachedFile": "assets/private/dds/energyring3.dds",
+    "installFile": "assets/private/dds/energyring3.dds",
+    "bytes": 65664,
+    "sha256": "e9f9ef87cff8ba3ade332311793e3fac61020730bf84e2e799c31774cc1ce7ed"
+  },
+  {
+    "id": "texture.flare1_blue.dds",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/flare1_blue.dds",
+    "cachedFile": "assets/private/dds/flare1_blue.dds",
+    "installFile": "assets/private/dds/flare1_blue.dds",
+    "bytes": 87536,
+    "sha256": "20fe3c3cb77817ab5dbc56d4242e73c36039275019366fba379a28bacbf48294"
+  },
+  {
+    "id": "texture.flare1_tc.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/flare1_tc.dds",
+    "cachedFile": "assets/private/dds/flare1_tc.dds",
+    "installFile": "assets/private/dds/flare1_tc.dds",
+    "bytes": 87536,
+    "sha256": "cfa6b64bc9f94c496187ee7cb317b7db67fb7de431208c1d5541247089ced01c"
+  },
+  {
+    "id": "texture.flare2b.dds",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/flare2b.dds",
+    "cachedFile": "assets/private/dds/flare2b.dds",
+    "installFile": "assets/private/dds/flare2b.dds",
+    "bytes": 43832,
+    "sha256": "2cb3274a0cbf0d200e8baf220dfe2b36ea27947c63ba830995630191b1558fde"
+  },
+  {
+    "id": "texture.glow_blue3.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/glow_blue3.dds",
+    "cachedFile": "assets/private/dds/glow_blue3.dds",
+    "installFile": "assets/private/dds/glow_blue3.dds",
+    "bytes": 22000,
+    "sha256": "5bf2191cbb72f4f1ba07e580864dff53d59bc1bc6429e645c01d8b0fd526dc29"
+  },
+  {
+    "id": "texture.lightningzap4_r1.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/lightningzap4_r1.dds",
+    "cachedFile": "assets/private/dds/lightningzap4_r1.dds",
+    "installFile": "assets/private/dds/lightningzap4_r1.dds",
+    "bytes": 87528,
+    "sha256": "c515f63d03dd667bafc537cdf26b64ce475eaaad2e2916271a1abc32f83301a7"
+  },
+  {
+    "id": "texture.photonenergyanim1.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/photonenergyanim1.dds",
+    "cachedFile": "assets/private/dds/photonenergyanim1.dds",
+    "installFile": "assets/private/dds/photonenergyanim1.dds",
+    "bytes": 5592560,
+    "sha256": "933d2812729ce227617f2327413df6d47ed3c5cd439b3fad851494291bfcf596"
+  },
+  {
+    "id": "texture.plasmaburn_blue_orange1_blend.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/plasmaburn_blue_orange1_blend.dds",
+    "cachedFile": "assets/private/dds/plasmaburn_blue_orange1_blend.dds",
+    "installFile": "assets/private/dds/plasmaburn_blue_orange1_blend.dds",
+    "bytes": 1398256,
+    "sha256": "9edf2bfbd352ddc9201108412597178934344a0dfee2ddab3971357686a16192"
+  },
+  {
+    "id": "texture.shockwave1_burn1blue2.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave1_burn1blue2.dds",
+    "cachedFile": "assets/private/dds/shockwave1_burn1blue2.dds",
+    "installFile": "assets/private/dds/shockwave1_burn1blue2.dds",
+    "bytes": 43832,
+    "sha256": "8c686577e07c7f1b641f38a058641fc8ea1af68c7f54ffff95f66e5b3b03ae35"
+  }
+]

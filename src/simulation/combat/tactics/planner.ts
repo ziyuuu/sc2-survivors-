@@ -21,6 +21,16 @@ function state(w:World){
  if(s.command!==command){s.command=command;s.plans.clear();s.held.clear();w.combatSlots.clear();}
  s.time=w.time;return s;
 }
+export function captureTactics(w:World){
+ const s=states.get(w);
+ return {plans:[...(s?.plans.values()??[])].filter(p=>p.until>w.time).map(p=>({unit:p.unit.id,target:p.target.id,point:{...p.point},until:p.until,role:p.role,arrival:p.arrival,created:p.created,command:p.command,firstHit:Number.isFinite(p.firstHit)?p.firstHit:null,confidence:p.confidence})),held:[...(s?.held??[])].filter(([,v])=>v.until>w.time).map(([id,v])=>({id,target:v.target.id,until:v.until})),command:s?.command??''};
+}
+export function restoreTactics(w:World,saved:ReturnType<typeof captureTactics>){
+ const s=state(w);if(saved.command!==s.command)return false;
+ for(const p of saved.plans){const unit=w.entities.get(p.unit),target=w.body(p.target);if(unit&&target)s.plans.set(unit.id,{...p,unit,target,firstHit:p.firstHit??Infinity});}
+ for(const h of saved.held){const target=w.body(h.target);if(target)s.held.set(h.id,{target,until:h.until});}
+ return true;
+}
 export function clearTactics(w:World){states.delete(w);w.combatSlots.clear();}
 export function prepareTactics(w:World){const s=state(w);for(const [id,p]of s.plans)if(p.until<=w.time||p.unit.hp<=0||p.target.hp<=0||w.entities.get(id)!==p.unit||w.body(p.target.id)!==p.target||p.unit.attackTarget!==p.target.id){s.plans.delete(id);w.combatSlots.release(id);}for(const [id,h]of s.held)if(h.until<=w.time||h.target.hp<=0)s.held.delete(id);}
 export function tacticsDiagnostics(w:World){const s=state(w);return {decisions:s.decisions,switches:s.switches,plans:[...s.plans.values()],held:s.held.size};}
@@ -76,7 +86,7 @@ export function holdForFlight(w:World,u:Entity,b:Body){
  if(!held||held.target!==b||held.until<=w.time||!covered(w,u,b,s,true)){s.held.delete(u.id);return false;}
  return true;
 }
-export function plannedPosition(w:World,u:Entity,target:Body){const p=state(w).plans.get(u.id);return p&&valid(w,p)&&p.target===target&&distance(p.point,target)<=u.attackRange+u.unitRadius+target.unitRadius+.1?p.point:undefined;}
+export function plannedPosition(w:World,u:Entity,target:Body){const p=state(w).plans.get(u.id);return p&&valid(w,p)&&p.target===target&&distance(p.point,target)<=u.attackRange+u.unitRadius+target.unitRadius+(u.attackRange<1.5?1e-6:.1)?p.point:undefined;}
 /** Only a currently unproductive, uncommanded ally yields a short traversable shoulder. */
 export function yieldingPosition(w:World,u:Entity):Point|undefined{
  if(!squadActor(u)||u.flying||!tacticalIntent(w,u).mayPursue||u.windup>0||u.action==='heal'||u.action==='skill')return;

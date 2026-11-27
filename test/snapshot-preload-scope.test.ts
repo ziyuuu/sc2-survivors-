@@ -18,7 +18,7 @@ import {createContentPlan} from '../src/simulation/progression/run-content';
 function world(race:Race='terran'){const w=new World({race,seed:529,sandbox:true,terrain:false,waves:false,equipmentAccount:newEquipmentAccount(529)});w.start();return w;}
 async function prepare(snapshot:RunSnapshot,current=world()){
  const models=new Map<string,string>(),common:CombatPreloadPlan[]=[];let endless=0;
- const renderer=Object.assign(Object.create(BattleRenderer.prototype),{world:current,gpu:new Map(),retainRequiredUnits:()=>{},prepareRescueAssets:async()=>{},prepareMissionAssets:async()=>{},prepareCommonAssets:async(plan:CombatPreloadPlan)=>common.push(plan),ensureUnitVariant:async(key:string,type:string)=>{models.set(key,type);return true;},prepareEndlessAssets:async()=>{endless++;}});
+ const renderer=Object.assign(Object.create(BattleRenderer.prototype),{world:current,psionicScene:{prepare:async()=>{}},gpu:new Map(),retainRequiredUnits:()=>{},prepareRescueAssets:async()=>{},prepareMissionAssets:async()=>{},prepareCommonAssets:async(plan:CombatPreloadPlan)=>common.push(plan),ensureUnitVariant:async(key:string,type:string)=>{models.set(key,type);return true;},prepareEndlessAssets:async()=>{endless++;}});
  const before=structuredClone(snapshot),live=current.captureRun();await renderer.prepareSnapshotAssets(snapshot);
  assert.deepEqual(snapshot,before);assert.deepEqual(current.captureRun(),live);
  for(const key of models.keys())assert.ok(ASSETS.has('model.'+displayAssetModelKey(key)),key);

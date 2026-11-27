@@ -17,7 +17,12 @@ export class Input {
   let tap:{id:number;x:number;y:number;at:number;cancelled:boolean}|null=null;
   const canvas=battle.canvas,canAct=()=>!battleInputCapture()&&world.phase==='battle'&&!world.paused&&!world.requiresPlayerDecision&&document.body.dataset.battleActionsReady!=='false';
   const pinch=new CanvasPinch(()=>battle.zoom?.()??1,value=>battle.setZoom?.(value));
-  this.cancelGesture=()=>{pinch.cancel();};
+  const pressed=new Set<number>();
+  canvas.addEventListener('pointerdown',e=>{if(canAct()){pressed.add(e.pointerId);world.battlefieldPointerHeld=true;}});
+  canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&canAct())world.battlefieldCursorUntil=world.time+.08;});
+  const released=(e:PointerEvent)=>{if(pressed.delete(e.pointerId)&&!pressed.size)world.battlefieldCursorUntil=0;world.battlefieldPointerHeld=pressed.size>0;};
+  window.addEventListener('pointerup',released);window.addEventListener('pointercancel',released);
+  this.cancelGesture=()=>{pressed.clear();world.battlefieldCursorUntil=0;world.battlefieldPointerHeld=false;pinch.cancel();};
   window.addEventListener('orientationchange',()=>{pinch.cancel();this.cancelTap();});
   let target:Point|null=null,targetKind:'stalker'|'strategic'|'tactical'|'fleet'|null=null;const transferPanel=document.createElement('aside');transferPanel.id='transfer-picker';transferPanel.className='console';transferPanel.hidden=true;document.querySelector('#interface')?.append(transferPanel);
   const preview=()=>{battle.previewTarget?.(target);if(targetKind==='stalker'&&target){const result=familyAbilityState(world,'stalker',target);const status=transferPanel.querySelector('[role=status]');if(status)status.textContent=result.reason||'落点可用';const button=transferPanel.querySelector<HTMLButtonElement>('[data-transfer-confirm]');if(button)button.disabled=!result.enabled;}};

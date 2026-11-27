@@ -12,26 +12,26 @@ type RouteGraph={terrain?:TerrainQuery;nodes:Point[];edges:{to:number;cost:numbe
 const graphs=new WeakMap<Obstacle[],Map<string,RouteGraph>>();
 /** Small static visibility graph. Corners and ramp portals are cached per body radius/map extent.
  * This avoids repeatedly selecting the same locally attractive dead-end corner. */
-function routeGraph(r:number,obstacles:Obstacle[],terrain:TerrainQuery|undefined,half:number){
- let cache=graphs.get(obstacles);if(!cache)graphs.set(obstacles,cache=new Map());const key=r+':'+half;
+function routeGraph(r:number,obstacles:Obstacle[],terrain:TerrainQuery|undefined,half:number,line=clearLine){
+ let cache=graphs.get(obstacles);if(!cache)graphs.set(obstacles,cache=new Map());const key=r+':'+half+(line===clearLine?'':':projectile');
  let graph=cache.get(key);if(graph&&graph.terrain===terrain)return graph;
  const nodes:Point[]=[];
  const add=(p:Point)=>{if(Math.abs(p.x)+r<half&&Math.abs(p.z)+r<half&&!blocked(p,r,obstacles)&&(!terrain||terrain.canOccupy(p,r)))nodes.push(p);};
  for(const o of obstacles)for(const sx of [-1,1])for(const sz of [-1,1])add({x:o.x+sx*(o.w/2+r+.35),z:o.z+sz*(o.h/2+r+.35)});
  if(terrain)for(const ramp of RAMPS)for(const sign of [-1,1]){const offset=sign*(ramp.length/2+1.2);add({x:ramp.x+(ramp.axis==='x'?offset:0),z:ramp.z+(ramp.axis==='z'?offset:0)});}
  const edges:RouteGraph['edges']=nodes.map(()=>[]);
- for(let i=0;i<nodes.length;i++)for(let j=0;j<i;j++)if(clearLine(nodes[i],nodes[j],r,obstacles,terrain)){const cost=distance(nodes[i],nodes[j]);edges[i].push({to:j,cost});edges[j].push({to:i,cost});}
+ for(let i=0;i<nodes.length;i++)for(let j=0;j<i;j++)if(line(nodes[i],nodes[j],r,obstacles,terrain)){const cost=distance(nodes[i],nodes[j]);edges[i].push({to:j,cost});edges[j].push({to:i,cost});}
  graph={terrain,nodes,edges};cache.set(key,graph);return graph;
 }
-export function steerGoal(a:Point,b:Point,r:number,obstacles:Obstacle[]=OBSTACLES,terrain?:TerrainQuery,half=TUNING.worldHalf):Point {
+export function steerGoal(a:Point,b:Point,r:number,obstacles:Obstacle[]=OBSTACLES,terrain?:TerrainQuery,half=TUNING.worldHalf,line=clearLine):Point {
  if(terrain?.definition&&!obstacles.length)return terrain.routeGoal(a,b,r,half);
- if(clearLine(a,b,r,obstacles,terrain))return b;
+ if(line(a,b,r,obstacles,terrain))return b;
  if(terrain?.definition)return terrain.routeGoal(a,b,r,half);
- const {nodes,edges}=routeGraph(r,obstacles,terrain,half),costs=nodes.map(p=>clearLine(p,b,r,obstacles,terrain)?distance(p,b):Infinity),closed=new Uint8Array(nodes.length);
+ const {nodes,edges}=routeGraph(r,obstacles,terrain,half,line),costs=nodes.map(p=>line(p,b,r,obstacles,terrain)?distance(p,b):Infinity),closed=new Uint8Array(nodes.length);
  // Reverse shortest paths from this destination. Only the small cached static graph is searched.
  for(let step=0;step<nodes.length;step++){let index=-1,best=Infinity;for(let i=0;i<nodes.length;i++)if(!closed[i]&&costs[i]<best){best=costs[i];index=i;}if(index<0)break;closed[index]=1;for(const edge of edges[index])costs[edge.to]=Math.min(costs[edge.to],best+edge.cost);}
  let next:Point=a,best=Infinity;
- for(let i=0;i<nodes.length;i++){const d=distance(a,nodes[i]),score=d+costs[i];if(d>.12&&score<best&&clearLine(a,nodes[i],r,obstacles,terrain)){best=score;next=nodes[i];}}
+ for(let i=0;i<nodes.length;i++){const d=distance(a,nodes[i]),score=d+costs[i];if(d>.12&&score<best&&line(a,nodes[i],r,obstacles,terrain)){best=score;next=nodes[i];}}
  return next;
 }
 export function translate(body:Point,delta:Point,r:number,flying=false,obstacles=OBSTACLES,worldHalf=TUNING.worldHalf,terrain?:TerrainQuery){

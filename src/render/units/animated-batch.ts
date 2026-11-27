@@ -1,3 +1,4 @@
+import {compileQuantumSkin} from './quantum-skin';
 import {preparePoseData,preparePoseDataAsync,posePaletteKey,type PosePreparation,type PosePreparationControl} from './sampled-poses';
 import {unitMaterialTextures} from '../materials/unit-material-loader';
 import {commitInstances,uploadActive} from './instance-updates';
@@ -106,8 +107,9 @@ export class AnimatedBatch {
      surface?.compile(shader,geometry);if(this.bioRig)compileBioArmor(shader);if(!surface)compileFallbackApparition(shader);
      if(this.evolutionSurface&&mat instanceof THREE.MeshStandardMaterial)compileEvolutionMetal(shader,geometry.boundingBox!);
      if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight);
-    };mat.customProgramCacheKey=()=> 'sc2-original-gpu-bones-v16:'+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.evolutionSurface?'hydra-shell:':'')+(this.bioRig?'bio-skin:':'')+(this.simplePose?'fun-simple:':'')+(surface?.programKey(geometry)??m.customProgramCacheKey());
-    bindSourceDepth(mat,{key:()=>surface?'sc2-original-gpu-bones-depth-v12:'+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.simplePose?'fun-simple:':'')+surface.programKey(geometry,true,true):mat.customProgramCacheKey(),compile:(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);surface?.compile(shader,geometry,true,true);if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight,true);if(!surface)compileFallbackApparition(shader);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float specialTier;').replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(specialTier<-.5||specialTier>14.5)discard;');}});return mat;});
+     if(profile==='dark_templar')compileQuantumSkin(shader,geometry.boundingBox!);
+    };mat.customProgramCacheKey=()=> 'sc2-original-gpu-bones-v16:'+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.evolutionSurface?'hydra-shell:':'')+(this.bioRig?'bio-skin:':'')+(this.simplePose?'fun-simple:':'')+(surface?.programKey(geometry)??m.customProgramCacheKey());
+    bindSourceDepth(mat,{key:()=>surface?'sc2-original-gpu-bones-depth-v12:'+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.simplePose?'fun-simple:':'')+surface.programKey(geometry,true,true):mat.customProgramCacheKey(),compile:(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);surface?.compile(shader,geometry,true,true);if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight,true);if(!surface)compileFallbackApparition(shader);if(profile==='dark_templar')compileQuantumSkin(shader,geometry.boundingBox!,true);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float specialTier;').replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(specialTier<-.5||specialTier>14.5)discard;');}});return mat;});
    const mesh=new THREE.InstancedMesh(geometry,materials.length===1?materials[0]:materials,CAPACITY);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);this.meshes.push(mesh);this.attributes.push(pose);this.blendAttributes.push(blend);this.aimAttributes.push(aim);yield;
   }
   this.ownedPoseTextures=[...textures.values()];
@@ -148,7 +150,7 @@ export class AnimatedBatch {
  add(x:number,y:number,z:number,facing:number,action:keyof ReturnType<typeof mapAnimations>,seconds:number,once=false,hit=0,shrink=1,interpolate=true,attackSeconds=-1,turretYaw=0,tier=0,attackKey:keyof ReturnType<typeof mapAnimations>='attack',poseSampled=false,materialContext?:UnitMaterialContext){
   if(this.count>=CAPACITY)return;const p=this.pose(action);if(!p)return;
   if(materialContext?.apparition)this.apparitionCount++;
-  const apparition=materialContext?.apparition;for(const attribute of this.apparitionAttributes)attribute.setXYZW(this.count,...(apparition?.tint??[1,1,1]),apparition?.opacity??1);
+  const apparition=materialContext?.apparition,q=materialContext?.quantum;for(const attribute of this.apparitionAttributes){if(q)attribute.setXYZW(this.count,9+q[0],q[1],q[2],1);else attribute.setXYZW(this.count,...(apparition?.tint??[1,1,1]),apparition?.opacity??1);}
   if(this.animationMode==='energy-saving'){interpolate=false;if(!poseSampled){seconds=Math.floor(seconds*15)/15;if(attackSeconds>=0)attackSeconds=Math.floor(attackSeconds*15)/15;}}
   const t=once?Math.min(p.duration,Math.max(0,seconds)):((seconds%p.duration)+p.duration)%p.duration;
   const frame=t/p.duration*(p.frames-1),a=Math.floor(frame),b=Math.min(p.frames-1,a+1);

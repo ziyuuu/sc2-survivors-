@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="804" height="447" viewBox="0 0 804 447" role="img" aria-labelledby="title desc">
+  <title id="title">三族构筑 · 九个分支标志</title>
+  <desc id="desc">每格展示同一枚银白分支标志的桌面36像素和手机24像素版本，旁列分支名与轮廓。每一行对应一种族。</desc>
+  <defs>
+    <g id="plate">
+      <path d="M7 1h40v39l-7 7H1V7Z" fill="#101b22" fill-opacity=".96" stroke="#a3adb0" stroke-width="1.4"/>
+      <path d="M8 3h35M3 8v31" fill="none" stroke="#677a82" stroke-width="1"/>
+    </g>
+    <g id="armed" fill="currentColor">
+      <path d="m6 14 12 4v5l-9-3Zm4 9 8 3v4l-5-2Zm32-9-12 4v5l9-3Zm-4 9-8 3v4l5-2Z"/>
+      <path fill-rule="evenodd" d="m24 9 4 5v16l-4 7-4-7V14Zm-1.5 8v7h3v-7Z"/>
+    </g>
+    <g id="doomsday" fill="currentColor">
+      <path d="m17 22 11-13 3 2-10 13Zm6 2L35 9l3 2-12 15Z"/>
+      <path d="m10 25 5-7 6 1 2 5 6 1 3 5H9Z"/>
+      <path fill-rule="evenodd" d="M8 31h27l-4 6H12Zm5 2 1.4 2h14.8l1.4-2Z"/>
+    </g>
+    <g id="bio" fill="currentColor">
+      <g fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="square">
+      <path d="M15 9c0 7 4 11 10 15s9 8 9 15M33 9c0 4-2 7-5 10M20 28c-3 3-5 6-5 11"/>
+      <path stroke-width="2.8" d="M15.8 12.2h16.5M18.2 17.1h11.7M18.1 32h12.2M15.8 36.8h17.4"/>
+      </g>
+    </g>
+    <g id="zerg-swarm" fill="currentColor">
+      <path fill-rule="evenodd" d="M24 6c-4 0-8 8-8 13a8 8 0 0 0 16 0c0-5-4-13-8-13Zm0 6c2 3 3 6 3 9h-3c1-3 1-6 0-9ZM12 23c-4 0-7 7-7 11a7 7 0 0 0 14 0c0-4-3-11-7-11Zm24 0c-4 0-7 7-7 11a7 7 0 0 0 14 0c0-4-3-11-7-11Z"/>
+    </g>
+    <g id="zerg-evolution" fill="currentColor">
+      <path d="M9 36 15 20 35 7 26 21l12-6-8 12 9-3-11 11-9 2-4 6 1-11 8-11-11 9Z"/>
+    </g>
+    <g id="zerg-plague" fill="currentColor">
+      <path fill-rule="evenodd" d="M24 5c-3 9-15 17-15 25a15 13 0 0 0 30 0c0-9-12-18-15-25Zm-4 19a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+    </g>
+    <g id="protoss-psionic" fill="currentColor">
+      <path d="M28 5 12 27h10l-3 16 17-24H25Z"/><path d="M13 13a16 16 0 0 0-2 21m24 0a16 16 0 0 0 2-20" fill="none" stroke="currentColor" stroke-width="4"/>
+    </g>
+    <g id="protoss-archaeology" fill="currentColor">
+      <path d="m24 6 17 10H7ZM10 19h7v13h-7Zm21 0h7v13h-7ZM8 34h32v4H8Zm-3 6h38v3H5Z"/>
+    </g>
+    <g id="protoss-unity" fill="currentColor">
+      <path d="m24 5 7 12-7 8-7-8Zm-2 23-2 8-16 2 7-14Zm4 0 11-4 7 14-16-2Z"/>
+    </g>
+  </defs>
+  <style>
+    text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#eaf1ee}
+    .subtitle,.motif{fill:#adbfbd;font-size:13px}
+    .race{fill:#abc4c7;font-weight:600;font-size:16px}
+    .name{font-weight:650;font-size:19px}
+  </style>
+  <rect width="804" height="447" rx="10" fill="#111b23"/>
+  <text x="30" y="45" font-size="26" font-weight="650">三族构筑分支</text>
+  <text class="subtitle" x="30" y="72">普通分支卡图左下 · 每组左为桌面 36 px，右为手机 24 px</text>
+  <g transform="translate(20 94)">
+    <text class="race" x="10" y="49">人族</text>
+    <g transform="translate(72 0)" aria-label="武装支援，翼形空投舱">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">武装支援</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#armed"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#armed"/></svg>
+      <text class="motif" x="98" y="77">翼形空投舱</text>
+    </g>
+    <g transform="translate(302 0)" aria-label="末日兵器，双联重炮">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">末日兵器</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#doomsday"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#doomsday"/></svg>
+      <text class="motif" x="98" y="77">双联重炮</text>
+    </g>
+    <g transform="translate(532 0)" aria-label="生化协同，双螺旋">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">生化协同</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#bio"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#bio"/></svg>
+      <text class="motif" x="98" y="77">双螺旋</text>
+    </g>
+  </g>
+  <g transform="translate(20 205)">
+    <text class="race" x="10" y="49">虫族</text>
+    <g transform="translate(72 0)" aria-label="虫群增殖，三枚虫卵">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">虫群增殖</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#zerg-swarm"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#zerg-swarm"/></svg>
+      <text class="motif" x="98" y="77">三枚虫卵</text>
+    </g>
+    <g transform="translate(302 0)" aria-label="基因进化，蜕壳翼爪">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">基因进化</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#zerg-evolution"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#zerg-evolution"/></svg>
+      <text class="motif" x="98" y="77">蜕壳翼爪</text>
+    </g>
+    <g transform="translate(532 0)" aria-label="瘟疫侵蚀，蚀孔毒滴">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">瘟疫侵蚀</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#zerg-plague"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#zerg-plague"/></svg>
+      <text class="motif" x="98" y="77">蚀孔毒滴</text>
+    </g>
+  </g>
+  <g transform="translate(20 316)">
+    <text class="race" x="10" y="49">神族</text>
+    <g transform="translate(72 0)" aria-label="灵能掌控，断环闪电">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">灵能掌控</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#protoss-psionic"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#protoss-psionic"/></svg>
+      <text class="motif" x="98" y="77">断环闪电</text>
+    </g>
+    <g transform="translate(302 0)" aria-label="辉煌神灵，阶坛石门">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">辉煌神灵</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#protoss-archaeology"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#protoss-archaeology"/></svg>
+      <text class="motif" x="98" y="77">阶坛石门</text>
+    </g>
+    <g transform="translate(532 0)" aria-label="意念合一，三棱合心">
+      <rect x="0" y="0" width="220" height="96" rx="5" fill="#1d2b36" stroke="#40505b"/>
+      <text class="name" x="13" y="29">意念合一</text>
+      <svg x="13" y="48" width="36" height="36" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#protoss-unity"/></svg>
+      <svg x="57" y="60" width="24" height="24" viewBox="0 0 48 48" color="#eff2e9"><use href="#plate"/><use href="#protoss-unity"/></svg>
+      <text class="motif" x="98" y="77">三棱合心</text>
+    </g>
+  </g>
+</svg>

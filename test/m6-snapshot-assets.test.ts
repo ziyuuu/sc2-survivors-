@@ -5,7 +5,7 @@ import type {RunSnapshot} from '../src/simulation/persistence/run-snapshot';
 import {newExpedition} from '../src/simulation/expedition-state';
 import {World} from '../src/simulation/world';
 const frozenTalents=(race:'terran'|'protoss')=>{const w=new World({race,sandbox:true,terrain:false,waves:false});w.start();return w.captureRun().config.frozenTalents;};
-const sourceRosterPreparation={raceModels:(BattleRenderer.prototype as any).raceModels,retainRequiredUnits:()=>{},prepareCommonAssets:async()=>{},prepareArmedFortAssets:(BattleRenderer.prototype as any).prepareArmedFortAssets,world:new World({sandbox:true,terrain:false,waves:false})};
+const sourceRosterPreparation={psionicScene:{prepare:async()=>{}},raceModels:(BattleRenderer.prototype as any).raceModels,retainRequiredUnits:()=>{},prepareCommonAssets:async()=>{},prepareArmedFortAssets:(BattleRenderer.prototype as any).prepareArmedFortAssets,world:new World({sandbox:true,terrain:false,waves:false})};
 
 test('loading a campaign save prepares upcoming wave and paid-order models before resume',async()=>{
  const requested:string[]=[];

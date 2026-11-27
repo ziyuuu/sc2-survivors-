@@ -8,6 +8,7 @@ import {FAMILIES_BY_RACE,type Race} from '../src/data/races';
 import {ELITES} from '../src/data/elites';
 import {HEROES} from '../src/data/heroes';
 import {unitData} from '../src/simulation/combat/expedition-combat';
+import {psionicTick} from '../src/simulation/combat/psionic-spells';
 import {tickWeaponFlights} from '../src/simulation/combat/weapon-flight';
 import {tickWeaponAreas} from '../src/simulation/combat/weapon-patterns';
 import {tickHeroAttacks} from '../src/simulation/combat/hero-attack-upgrades';
@@ -24,7 +25,7 @@ function run(s:Subject,trueDamage:boolean,cycles:number,rank:number,neighbors=fa
  if(s.hero){u.heroId=s.hero as Entity['heroId'];u.modelKey=HEROES[u.heroId!].model;w.heroes.set(u.heroId!,{id:u.heroId!,rank,entityId:u.id,skillReady:0,revivePaid:false,awaitingSpawn:false});}if(s.elite){u.eliteId=s.elite as Entity['eliteId'];u.modelKey=ELITES[u.eliteId!].model;}if(s.mode==='siege')u.mode=u.desiredMode='siege';else if(s.mode)u.nativeMode=s.mode;if(s.weapon)u.activeWeapon=s.weapon;if(u.unitType==='lurker')u.nativeMode='lurker_burrowed';if(u.unitType==='tank'&&u.eliteId&&u.eliteId!=='tank.1')u.mode=u.desiredMode='siege';w.refreshStats(u,true);
  const d=unitData(u),targets=Array.from({length:neighbors?6:1},(_,i)=>{const e=w.addUnit(i===0?(d.targetType==='air'?'mutalisk':'zergling'):i%2?'zergling':'mutalisk','zerg',(i%3-1)*.2,1.4+Math.floor(i/3)*.2);e.hp=e.maxHp=1e8;e.armor=0;e.attributes=[];e.shield=e.maxShield=0;return e;});w.hash.rebuild(w.entities.values());w.random=()=>.999999;
  const carrier=u.unitType==='carrier'||u.heroId==='purifier_flagship';if(carrier)initializeCarrierSubsystem(w);const actors=carrier?ownedInterceptors(w,u.id):[u],period=actors[0].attackPeriod;let shots=0,liveCycles=0;for(const a of actors){a.x=a.z=0;a.shotInterval=a.attackPeriod;}
- for(let frame=0;frame<=Math.ceil(((cycles-1)*period+5)*60);frame++){w.time=frame/60;if(shots<cycles&&w.time+1e-8>=shots*period){const before=w.stats.shots;for(const a of actors.filter(a=>a.hp>0))w.fire(a,targets[0]);if(w.stats.shots>before)liveCycles++;shots++;}tickWeaponFlights(w,1/60);tickWeaponAreas(w);tickHeroAttacks(w);tickTerranEliteState(w);tickZergEliteState(w,1/60);tickProtossEliteState(w);tickZergHeroState(w);tickProtossHeroState(w);}
+ for(let frame=0;frame<=Math.ceil(((cycles-1)*period+5)*60);frame++){w.time=frame/60;if(shots<cycles&&w.time+1e-8>=shots*period){const before=w.stats.shots;for(const a of actors.filter(a=>a.hp>0))w.fire(a,targets[0]);if(w.stats.shots>before)liveCycles++;shots++;}psionicTick(w);tickWeaponFlights(w,1/60);tickWeaponAreas(w);tickHeroAttacks(w);tickTerranEliteState(w);tickZergEliteState(w,1/60);tickProtossEliteState(w);tickZergHeroState(w);tickProtossHeroState(w);}
  return {damage:targets.reduce((n,e)=>n+e.maxHp-e.hp,0),expected:equipmentTotals(w).trueDps*identityFactors(u).dps*period*liveCycles,shots:w.stats.shots};
 }
 for(const [title,cycles,rank,neighbors]of [['first cycle across all identities and five forms',1,1,false],['twelve native cycles and conditional bursts',12,5,false],['multiple ground and air targets share each cycle allowance',4,3,true]] as const)test('true DPS: '+title,()=>{

@@ -45,6 +45,7 @@ export function sampleBarrierAlpha(profile:UnitMaterialProfile,materialIndex:num
 export interface UnitMaterialContext {
  /** Purchased venom films on an original weapon mesh. */
  venom?:number;
+ quantum?:readonly [phase:number,assembly:number,protection:number];
  bioSurface?:number;
  entityId:number;runId:string;time:number;deathAt?:number;barrier?:BarrierPhase;
  teamColor?:readonly [number,number,number];activity?:number;

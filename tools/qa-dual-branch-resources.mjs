@@ -37,6 +37,23 @@ for(const row of rows){
  if(row.mime==='model/gltf-binary'){assert.equal(bytes.readUInt32LE(0),0x46546c67,row.url);assert.equal(bytes.readUInt32LE(8),bytes.length,row.url);glbs++;}
 }
 for(const family of ['aberration','devourer','infestor','swarm_host','viper','brood_lord','ghost','widow_mine','cyclone','raven','liberator','battlecruiser'])assert.ok(manifest.assets['model.'+family],family);
+let protossAssets=0,protossVariants=0;
+if(sourceRelease.runSchema>=30){
+ const catalogue=JSON.parse(await fs.readFile(new URL('../deploy/runtime/protoss-six-assets.json',import.meta.url),'utf8'));
+ assert.equal(new Set(catalogue.map(row=>row.id)).size,44);
+ for(const row of catalogue){
+  assert.equal(source.assets[row.id]?.sha256,row.packedSha256,row.id+' original source');
+  const compressed=manifest.assets[row.id];assert.ok(compressed,row.id);
+  if(row.kind==='model'){
+   for(const quality of ['medium','low']){
+    const variant=compressed.variants?.[quality];assert.ok(variant&&index[variant.url],row.id+' '+quality);
+    protossVariants++;
+   }
+  }
+  protossAssets++;
+ }
+ assert.equal(protossVariants,36);
+}
 const worker=await fs.readFile(inside(packed,packedRelease.packedWorker));assert.equal(sha256(worker),packedRelease.packedWorkerSha256);
 const html=await fs.readFile(path.join(packed,'index.html'),'utf8');
 const script=html.match(/<script type="module"[^>]*src="\.\/([^"]+\.js)"/);assert.ok(script);
@@ -49,4 +66,4 @@ if(baselineArg){
  for(const [id,row] of Object.entries(base.sources))assert.deepEqual(source.assets[id],row,id);
  reused=Object.keys(base.sources).length;added=Object.keys(source.assets).length-reused;
 }
-console.log(JSON.stringify({appBuildId:sourceRelease.appBuildId,sourceRelease:sourceRelease.release,packedRelease:packedRelease.release,assets:Object.keys(manifest.assets).length,verifiedPayloads:seen.size,verifiedGlbs:glbs,reused,added,checks:['source provenance','all quality variants and GPU textures','payload lengths and SHA256','GLB headers','twelve new family models','compressed entry and worker']}));
+console.log(JSON.stringify({appBuildId:sourceRelease.appBuildId,sourceRelease:sourceRelease.release,packedRelease:packedRelease.release,assets:Object.keys(manifest.assets).length,verifiedPayloads:seen.size,verifiedGlbs:glbs,reused,added,protossAssets,protossVariants,checks:['source provenance','all quality variants and GPU textures','payload lengths and SHA256','GLB headers','family models','compressed entry and worker']}));

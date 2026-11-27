@@ -9,6 +9,8 @@ export interface Body extends Point {heldBy?:string;winged?:boolean;wingHeight?:
 export interface ExpansionHive extends Body {stage:number;spawnedAt:number;nextBatchAt:number;batchSerial:number;pending:ZergType[];pendingStamp?:import('../data/enemy-tuning').EnemySpawnStamp;rewarded:boolean}
 export interface Fortification extends Body {ravenUntil?:number;kind:'supply_depot'|'planetary'|'beacon'|'barracks'|'bunker'|'repair'|'turret_terran'|'turret_zerg'|'turret_protoss'|'cover';nextActionAt:number;supportOrigin?:{cardId:import('./progression/build-progress').ArmedId;castId:number;slot:number;landTick:number};lastShotTick?:number;lastExitTick?:number;facing?:number;supportUntil?:number;supportRank?:number;shield?:number;maxShield?:number}
 export interface Entity extends Body {
+ psi?:import('./combat/psionic-state').PsionicMember;
+ psiEnemy?:{mark?:number;markRank?:number;pole?:{id:number;melee:boolean;at:number};burstReady?:number;sources?:{id:number;at:number;amount:number}[];salvoReady?:number;brandLoss?:number};
  /** Ground occupancy can shrink independently of the weapon hit circle. */
  bio?:import('./combat/bio-runtime').BioMember;
  movementRadius?:number;

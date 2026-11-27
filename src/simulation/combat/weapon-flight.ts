@@ -1,3 +1,4 @@
+import {advanceScarab} from './protoss-six';
 import {observeArc} from './evolution-combat';
 import type {FamilyId} from '../../data/races';
 import {resolveZergSixFlight,snapshotInfestorDamage} from './zerg-six';
@@ -23,6 +24,7 @@ import {expeditionWeaponScale,expeditionWeaponUpgrade,talentModifiers,unitData} 
 type Bonus={attribute:string;amount:number};
 /** Immutable attack payload. Entity is a plain DTO, never a live reference or Three object. */
 export interface WeaponFlight {
+ protossBeam?:boolean;scarabHeading?:number;
  arc?:number;evolutionAmmo?:FamilyId;
  sixSkill?:SixMissile;
  zergVolley?:boolean;zergDotDamage?:number;zergDerived?:boolean;zergLanding?:{point:Point;at:number};
@@ -35,6 +37,7 @@ export interface WeaponFlight {
  bounceDamage?:number[];bounceBonuses?:Bonus[][];bounceLimit?:number;bounceRadius?:number;
 }
 export function weaponFlightSpeed(u:Pick<Entity,'unitType'|'heroId'|'nativeMode'|'activeWeapon'|'summonKind'> & Partial<Pick<Entity,'eliteId'|'team'>>):number {
+ if(u.unitType==='reaver')return 8;if(u.unitType==='tempest')return 14;if(u.unitType==='supplicant')return 26.25;
  const zergSpeed=ZERG_SIX_PROJECTILE_SPEED[u.unitType as keyof typeof ZERG_SIX_PROJECTILE_SPEED];
  if(zergSpeed)return zergSpeed;
  if(u.unitType==='widow_mine'||u.unitType==='cyclone'||u.unitType==='liberator')return 35;
@@ -51,7 +54,7 @@ export function weaponFlightSpeed(u:Pick<Entity,'unitType'|'heroId'|'nativeMode'
 export function launchWeaponFlight(w:World,u:Entity,target:Body,bonuses:Bonus[],shieldBonus:number,crit:number,hitsOverride?:number,primary=true){
  const speed=weaponFlightSpeed(u);if(!speed)return false;
  const p:WeaponFlight={targetFlying:target.flying,primary,id:w.nextId++,attackId:`${u.id}:${u.shotSequence}`,source:cloneCombatSource(w,u),target:target.id,
-  from:{x:u.x,z:u.z},point:{x:u.x,z:u.z},lastSeen:{x:target.x,z:target.z},start:w.time,expires:w.time+8,speed,lost:false,
+  from:{x:u.x,z:u.z},point:{x:u.x,z:u.z},lastSeen:{x:target.x,z:target.z},start:w.time,expires:w.time+(u.unitType==='reaver'?2:8),speed,lost:false,
   damage:u.weaponDamage,bonuses:bonuses.map(b=>({...b})),hits:hitsOverride??unitData(u).attacks,shieldBonus,crit,enemyFactor:w.enemyDamageFactor(u),apm:(talentModifiers(w,u).apmDuplicate??0)>0,hop:0,seen:[]};
  if(w.expedition.plague)p.source.plagueShot={loss:plagueLoss(w,u,'attack'),gain:plagueBonus(w,u,'attack')};
  if(u.unitType==='brood_lord'&&u.enemySix&&!u.zergSix?.temp){
@@ -69,6 +72,12 @@ export function launchWeaponFlight(w:World,u:Entity,target:Body,bonuses:Bonus[],
   p.damage=p.bounceDamage[0]*(target.attributes.includes('Light')?1:1);p.hits=1;
  }
  if(u.unitType==='banshee'&&formalDoomsdayMember(u)&&mechanicalRank(w,u,'M-B05')&&p.hits===2){p.hits=1;const ticks=Math.min(3,Math.max(0,Math.ceil((u.shotInterval||u.attackPeriod)*60-1e-8)-1)),second={...structuredClone(p),id:w.nextId++,source:cloneCombatSource(w,u),primary:false,apm:false,start:w.time+ticks/60,expires:w.time+ticks/60+8,pendingLaunch:true};w.weaponFlights.push(p,second);}else w.weaponFlights.push(p);return true;
+}
+export function launchMothershipBeams(w:World,u:Entity,target:Body,crit:number){
+ for(let i=1;i<4;i++){
+  const start=w.time+i*.12,source=cloneCombatSource(w,u);
+  w.weaponFlights.push({id:w.nextId++,attackId:u.id+':'+u.shotSequence,source,target:target.id,from:{x:u.x,z:u.z},point:{x:u.x,z:u.z},lastSeen:{x:target.x,z:target.z},start,expires:start+.5,speed:1,lost:false,damage:u.weaponDamage*(u.psi?.charge||1),bonuses:[],hits:1,shieldBonus:0,crit,enemyFactor:w.enemyDamageFactor(u),apm:false,hop:0,seen:[],primary:false,protossBeam:true});
+ }
 }
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 function resolve(w:World,p:WeaponFlight,target:Body){
@@ -101,8 +110,17 @@ function resolve(w:World,p:WeaponFlight,target:Body){
 export function tickWeaponFlights(w:World,dt:number){
  const pending:WeaponFlight[]=[];
  for(const p of w.weaponFlights){
-  if(w.time>=p.expires)continue;if(w.time<p.start){pending.push(p);continue;}if(!launchPendingMechanical(w,p))continue;
+  if(w.time>=p.expires&&p.source.unitType!=='reaver')continue;if(w.time<p.start){pending.push(p);continue;}if(!launchPendingMechanical(w,p))continue;
   const target=w.body(p.target),live=!!target&&target.hp>0&&!target.heldBy&&(funRelation(w,p.source,target)??target.owner!==p.source.owner)&&!p.lost&&w.visibleTo(target,p.source.owner);
+  if(p.source.unitType==='reaver'){
+   if(!advanceScarab(w,p,live?target:undefined,dt))pending.push(p);
+   continue;
+  }
+  if(p.protossBeam){
+   const host=w.entities.get(p.source.id);
+   if(live&&host&&host.hp>0){w.attackHit(p.source,target,p.damage,[],1,0,false,p.crit,{enemyFactor:p.enemyFactor,apm:false,direct:true});w.visual('support-flight',host,target);}
+   continue;
+  }
   if(!p.zergLanding){if(live)p.lastSeen={x:target.x,z:target.z};else p.lost=true;}
   const d=distance(p.point,p.lastSeen),travel=p.speed*dt;
   if(d>travel+1e-8){p.point={x:p.point.x+(p.lastSeen.x-p.point.x)*travel/d,z:p.point.z+(p.lastSeen.z-p.point.z)*travel/d};pending.push(p);continue;}
@@ -132,6 +150,7 @@ export function tickWeaponFlights(w:World,dt:number){
 }
 export function validateWeaponFlights(flights:WeaponFlight[]){
  for(const p of flights){
+  if(p?.scarabHeading!==undefined&&(p.source?.unitType!=='reaver'||!Number.isFinite(p.scarabHeading)))throw Error('甲虫弹巡航朝向无效');
   if(p?.zergLanding&&(!p.source?.enemySix||p.source.unitType!=='brood_lord'||![p.zergLanding.at,p.zergLanding.point?.x,p.zergLanding.point?.z].every(Number.isFinite)))throw Error('敌方巢虫炮击落点无效');
   if(p?.zergVolley&&(p.source?.unitType!=='devourer'||p.primary!==false||p.hits!==1)||p?.zergDotDamage!==undefined&&(p.source?.unitType!=='infestor'||!Number.isFinite(p.zergDotDamage)||p.zergDotDamage<0)||p?.zergDerived!==undefined&&(typeof p.zergDerived!=='boolean'||(!isZergSixFamily(p.source?.unitType??'')&&p.source?.unitType!=='evolution_xenomorph')))throw Error('虫群武器弹体无效');
   if(p?.sixSkill&&({weak:'ghost',yamato:'battlecruiser',shredder:'raven'}[p.sixSkill]!==p.source?.unitType||p.primary!==false||p.hits!==1||p.doomsdayDerived))throw Error('单位技能弹体无效');

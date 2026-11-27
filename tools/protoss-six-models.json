@@ -1,0 +1,132 @@
+[
+  {
+    "id": "model.dark_templar",
+    "name": "darktemplar_00",
+    "assetPath": "Assets/Units/Protoss/DarkTemplar/DarkTemplar_00.m3",
+    "sourceScale": "1",
+    "requiredAnimations": [
+      "Assets/Units/Protoss/DarkTemplar_00_SwarmAnims/DarkTemplar_00_SwarmAnims.m3a"
+    ]
+  },
+  {
+    "id": "anim.dark_templar",
+    "name": "darktemplar_00_swarmanims",
+    "assetPath": "Assets/Units/Protoss/DarkTemplar_00_SwarmAnims/DarkTemplar_00_SwarmAnims.m3a"
+  },
+  {
+    "id": "model.supplicant",
+    "name": "supplicant",
+    "assetPath": "Assets/Units/Protoss/Supplicant/Supplicant.m3",
+    "sourceScale": "0.85"
+  },
+  {
+    "id": "model.reaver",
+    "name": "reaver",
+    "assetPath": "Assets/Units/Protoss/Reaver/Reaver.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.disruptor",
+    "name": "disruptor",
+    "assetPath": "Assets/Units/Protoss/Disruptor/Disruptor.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.tempest",
+    "name": "tempestex1",
+    "assetPath": "Assets/Units/Protoss/TempestEx1/TempestEx1.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.mothership",
+    "name": "mothership",
+    "assetPath": "Assets/Units/Protoss/Mothership/Mothership.m3",
+    "sourceScale": "1",
+    "requiredAnimations": [
+      "Assets/Units/Protoss/Mothership_SwarmAnims/Mothership_SwarmAnims.m3a"
+    ]
+  },
+  {
+    "id": "anim.mothership",
+    "name": "mothership_swarmanims",
+    "assetPath": "Assets/Units/Protoss/Mothership_SwarmAnims/Mothership_SwarmAnims.m3a"
+  },
+  {
+    "id": "model.dark_templar.death",
+    "name": "darktemplardeath_00",
+    "assetPath": "Assets/Units/Protoss/DarkTemplarDeath/DarkTemplarDeath_00.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.mothership.death",
+    "name": "mothershipdeathex1",
+    "assetPath": "Assets/Units/Protoss/MothershipDeathEx1/MothershipDeathEx1.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.reaver.death",
+    "name": "reaver_death_00",
+    "assetPath": "Assets/Units/Protoss/Reaver_Death/Reaver_Death_00.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.tempest.death",
+    "name": "tempestex1death_00",
+    "assetPath": "Assets/Units/Protoss/TempestEx1Death/TempestEx1Death_00.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.supplicant.death",
+    "name": "zealotdeath",
+    "assetPath": "Assets/Units/Protoss/ZealotDeath/ZealotDeath.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.disruptor.death",
+    "name": "disruptor",
+    "assetPath": "Assets/Units/Protoss/Disruptor/Disruptor.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.projectile.reaver",
+    "name": "reaver_missile",
+    "assetPath": "Assets/Effects/Protoss/Reaver_Missile/Reaver_Missile.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.projectile.supplicant",
+    "name": "supplicant_coop_missile",
+    "assetPath": "Assets/Effects/Protoss/Supplicant_COOP_Missile/Supplicant_COOP_Missile.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.projectile.tempest",
+    "name": "tempestplasmamissile",
+    "assetPath": "Assets/Effects/Protoss/TempestPlasmaMissile/TempestPlasmaMissile.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.projectile.tempest-ground",
+    "name": "tempestgroundmissile",
+    "assetPath": "Assets/Effects/Protoss/TempestGroundMissile/TempestGroundMissile.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "fx.psionic.nova",
+    "name": "disruptor_purificationnova",
+    "assetPath": "Assets/Effects/Protoss/Disruptor_PurificationNova/Disruptor_PurificationNova.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.psionic.time-field",
+    "name": "temporalfield",
+    "assetPath": "Assets/Effects/Protoss/TemporalField/TemporalField.m3",
+    "sourceScale": "1"
+  },
+  {
+    "id": "model.psionic.crystal",
+    "name": "pylon",
+    "assetPath": "Assets/Buildings/Protoss/Pylon/Pylon.m3",
+    "sourceScale": "1"
+  }
+]

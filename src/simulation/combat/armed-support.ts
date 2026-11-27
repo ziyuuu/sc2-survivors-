@@ -1,3 +1,5 @@
+import {isPsionicId} from '../../data/protoss-psionic';
+import {applyPsionic} from '../progression/psionic-acquisition';
 import {applyPlague} from '../progression/plague-acquisition';
 import {isPlagueId} from '../../data/zerg-plague';
 import {applyEvolution,evolutionReady} from '../progression/evolution-acquisition';
@@ -49,7 +51,7 @@ import type {Body,Entity,Point} from '../types';
 const implemented=new Set<ArmedId>(['N06','N07','N08','N09','O01','O03','B06','O02','W06','W07','W08','W09','G04','G06','G09','B02','P03','P04','W01','W02','W03','W04','W05','G01','G02','G03','G05','G07','G08','B01','B03','B04','B05','B07','B08','B09','P01','P02','P05','P06','N01','N02','N03','N04','N05']);
 export const armedStageKey=(w:World)=>`${w.runId}:${w.endless?'endless:'+w.endless.round:w.stage}`;
 export function armedRuntimeReady(w:World,id:ArmedId){return w.expedition.race==='terran'&&implemented.has(id);}
-export function buildRuntimeReady(w:World,id:BuildCardId){return isPlagueId(id)?w.expedition.race==='zerg':isEvoId(id)?evolutionReady(w,id):isZswId(id)?swarmRuntimeReady(w,id):isBioId(id)?w.expedition.race==='terran':isDoomsdayId(id)?doomsdayRuntimeReady(w,id):armedRuntimeReady(w,id);}
+export function buildRuntimeReady(w:World,id:BuildCardId){return isPsionicId(id)?w.expedition.race==='protoss':isPlagueId(id)?w.expedition.race==='zerg':isEvoId(id)?evolutionReady(w,id):isZswId(id)?swarmRuntimeReady(w,id):isBioId(id)?w.expedition.race==='terran':isDoomsdayId(id)?doomsdayRuntimeReady(w,id):armedRuntimeReady(w,id);}
 export function armedOfferLegal(w:World,id:ArmedId){
  if(!armedRuntimeReady(w,id)||!ordinaryBuildCardAllowed(w.expedition,id)||!armedPurchaseLegal(w.expedition.support,id))return false;
  const legacy=LEGACY_ARMED[id as keyof typeof LEGACY_ARMED];return !legacy||supportLegal(w,legacy);
@@ -77,7 +79,8 @@ export function claimBuildChoice(w:World,milestoneId:string,revision:number,id:B
  const s=w.expedition,b=s.build,m=b?.milestones.find(m=>m.id===milestoneId);
  if(w.phase!=='reward'||s.shopRevision!==revision||!b||!m||pendingBuildChoice(w)!==m||m.claimed||!m.offers.includes(id)||buildCardBranch(id)!==m.branch||!buildRuntimeReady(w,id)||!buildNodeLegal(s,id))return false;
  const previousRanks=b.main===null?{...s.doomsday?.ranks}:undefined;
- if(isPlagueId(id)){if(!applyPlague(w,id))return false;}
+ if(isPsionicId(id)){if(!applyPsionic(w,id))return false;}
+ else if(isPlagueId(id)){if(!applyPlague(w,id))return false;}
  else if(isEvoId(id)){if(!applyEvolution(w,id,undefined,hero))return false;}
  else if(isZswId(id)){if(!applySwarmCard(w,id,undefined,hero))return false;}
  else if(isBioId(id)){if(!claimBioNode(w,id))return false;}

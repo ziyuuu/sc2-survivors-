@@ -9,6 +9,7 @@ try{targets.push(...JSON.parse(fs.readFileSync(new URL('./combat-death-dependenc
 targets.push(...JSON.parse(fs.readFileSync(new URL('./bio-dependencies.json',import.meta.url),'utf8').replace(/^\uFEFF/,'')));
 targets.push(...JSON.parse(fs.readFileSync(new URL('./terran-six-dependencies.json',import.meta.url),'utf8')));
 try{targets.unshift(...JSON.parse(fs.readFileSync(new URL('./zerg-six-dependencies.json',import.meta.url),'utf8').replace(/^\uFEFF/,'')));}catch{}
+targets.unshift(...JSON.parse(fs.readFileSync(new URL('./protoss-six-dependencies.json',import.meta.url),'utf8').replace(/^\uFEFF/,'')));
 const lock=JSON.parse(fs.readFileSync(new URL('./sc2-casc-lock.json',import.meta.url),'utf8').replace(/^\uFEFF/,''));
 try{targets.push(...JSON.parse(fs.readFileSync(new URL('./expansion-dependencies.json',import.meta.url),'utf8').replace(/^\uFEFF/,'')));}catch{}
 try{targets.push(...JSON.parse(fs.readFileSync(new URL('./three-race-dependencies.json',import.meta.url),'utf8').replace(/^\uFEFF/,'')));}catch{}

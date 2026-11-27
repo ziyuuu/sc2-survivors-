@@ -1,3 +1,5 @@
+import {PSIONIC_CARDS} from '../../src/data/protoss-psionic';
+import {protossSix,protossProfiles} from '../../src/data/protoss-six';
 import {PLAGUE_CARDS} from '../../src/data/zerg-plague';
 import {EVOLUTION_CARDS} from '../../src/data/zerg-evolution';
 import {DOOMSDAY_CARDS,DOOMSDAY_RULES} from '../../src/data/terran-doomsday';
@@ -41,7 +43,7 @@ const difficulties=['easy','normal','hard','hell'] as const;
 const difficultyNames={easy:'简单',normal:'普通',hard:'困难',hell:'地狱'};
 const resource=(v:{minerals:number;gas:number})=>`${v.minerals}／${v.gas}`;
 const unitRecipe=(id:FamilyId)=>id==='science_vessel'?CAMPAIGN_SCIENCE_VESSEL_RECIPE:SOURCE_PRODUCTION_RECIPES[id as keyof typeof SOURCE_PRODUCTION_RECIPES]!;
-const unitShield=(id:FamilyId)=>id==='science_vessel'?CAMPAIGN_SCIENCE_VESSEL.maxShields:isZergSixFamily(id)?0:SOURCE_UNIT_DETAILS[id]!.shields;
+const unitShield=(id:FamilyId)=>id==='science_vessel'?CAMPAIGN_SCIENCE_VESSEL.maxShields:protossSix(id)?protossProfiles[id].shield:isZergSixFamily(id)?0:SOURCE_UNIT_DETAILS[id]!.shields;
 const text:string[]=[];
 const currentElites={...TERRAN_ELITE_RULES,...ZERG_ELITE_RULES,...PROTOSS_ELITE_RULES};
 
@@ -68,6 +70,7 @@ text.push('玩家死神使用本作适配：每周期两次、每次6伤害；�
 text.push('### 完整生产配方',
  '费用按最终交付的一名身体列出，进化体费用已包含基础体，不再重复收费。完整训练时间为基础体与进化阶段之和；跳虫通常一批双生，单体尾单按单体价格、同一配方时间。新订单锁定实际价格与训练时间，旧订单不追溯改价。',
  table(['家族','生产线','矿／气（每身体）','来源完整秒','基础秒＋进化秒','通常身体／配方','基础体','本作前置','额外关卡条件','来源训练项'],ALL_FAMILIES.filter(id=>!isZergSixFamily(id)).map(id=>{
+  if(protossSix(id)){const p=protossProfiles[id];return [name(id),PRODUCTION_LINES[familyLine(id)].name,p.minerals+'／'+p.gas,n(p.trainS),n(p.trainS)+'＋0',1,'—',p.requiresAny.map(f=>SC2_UNITS[f as FamilyId].zh).join('或'),'第'+p.firstBattle+'战',p.sourceUnit];}
   const p=unitRecipe(id);return [name(id),PRODUCTION_LINES[familyLine(id)].name,`${p.mineralCost}／${p.gasCost}`,n(p.productionTime),`${n(p.baseSeconds)}＋${n(p.morphSeconds)}`,p.batchBodyCount,p.baseFamily?name(p.baseFamily):'—',list(FAMILY_REQUIREMENTS[id]),HEAVY_FAMILIES.includes(id)?'完成第9关':'—',`${p.abilityId}/${p.entryId}`];
  })),
  '科技球使用独立战役配方；旧规则的基础体训练字段保留原值，不能拿爆虫／破坏者的进化阶段时间当作新局完整配方时间。',
@@ -78,6 +81,7 @@ text.push('### 完整生产配方',
  '虫群宿主武器研究加在蝗虫，巢虫自身另受每级 0.5 点武器研究。巢虫领主使用独立训练，无需消耗腐化者。');
 text.push('### 护盾、能量与固有恢复',table(['家族','护盾护甲','回盾／秒','受击延迟秒','初始／最大能量','回能／秒','固有生命恢复／秒','生命恢复延迟秒','菌毯移速系数'],ALL_FAMILIES.map(id=>{
  if(id==='science_vessel'){const c=CAMPAIGN_SCIENCE_VESSEL;return [c.zh,c.shieldArmor,n(c.shieldRegenPerSecond),n(c.shieldRegenDelay),`${c.startEnergy}／${c.maxEnergy}`,n(c.energyRegenPerSecond),n(c.hpRegenPerSecond),n(c.hpRegenDelay),c.creepSpeedMultiplier];}
+ if(protossSix(id))return [name(id),0,2.8,n(10/FASTER),'0／0',0,0,0,1];
  if(isZergSixFamily(id))return [name(id),0,0,0,'0／0',0,.38,0,1];
  const s=SOURCE_UNIT_DETAILS[id]!;return [name(id),s.shieldArmor,n(s.shieldRegen*FASTER),n(s.shieldDelay/FASTER),`${s.energyStart}／${s.energy}`,n(s.energyRegen*FASTER),n(s.lifeRegen*FASTER),n(s.lifeDelay/FASTER),n(s.creep)];
 })),
@@ -188,6 +192,7 @@ text.push('## 当前地图',
  `当前战局schema${RUN_SCHEMA}，永久档案v6。当前新局只运行 mvp-1.0 的三族18关、165节点和单套关间经济。只接收当前格式；旧战局、旧永久档案和旧地图配方直接拒绝，不转换、不提取旧资源。当前档案的导入导出、备份轮换和原子恢复保留。`,
  '## 核对命令','```sh\nnpm run docs:data\nnpm run docs:check\nnode tools/build-expansion-unit-data.mjs --check\nnode tools/build-campaign-science-vessel.mjs --check\n```');
 text.push('## 虫族 · 基因进化',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','时机'],EVOLUTION_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
+text.push('## 神族 · 灵能掌控',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','成熟时机'],PSIONIC_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
 text.push('## 虫族 · 瘟疫侵蚀',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','成熟时机'],PLAGUE_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
 const output=text.join('\n\n')+'\n',path=new URL('../../docs/GAME_DATA_REFERENCE.md',import.meta.url);
 if(process.argv.includes('--check')){if((await fs.readFile(path,'utf8')).replace(/\r\n/g,'\n')!==output)throw Error('数据参考过期，请运行 npm run docs:data');console.log('Game reference matches runtime data.');}

@@ -2,6 +2,7 @@
 import {DEVELOPMENT, PRODUCTION_LINES, firstProductionBattle, freeDevelopmentAndProduction, developmentPrice, familyLine, TREE_STEPS, type ProductionLineId, type DevelopmentDefinition} from '../../data/expedition-buildings';
 import {DISCOUNTS} from '../../data/economy';
 import {SC2_UNITS} from '../../data/sc2-units';
+import {protossProfiles,protossSix} from '../../data/protoss-six';
 import {isZergSixFamily} from '../../data/zerg-six';
 import type {FamilyId, Race} from '../../data/races';
 
@@ -51,6 +52,8 @@ export function canUnlock(s:BuildingState,f:FamilyId) {
  if(f==='evolution_queen'||f==='evolution_xenomorph'||s.tech['evolution.banned.'+f])return false;
  const line=familyLine(f),groups=TREE_STEPS[line],at=groups.findIndex(g=>g.includes(f));
  if(familyUnlocked(s,f)||!ownsLine(s,line)||isZergSixFamily(f)&&s.stage+1<firstProductionBattle(f))return false;
+ if(protossSix(f))return s.stage+1>=firstProductionBattle(f)&&protossProfiles[f].requiresAny.some(id=>familyUnlocked(s,id as FamilyId));
+ if(f==='high_templar')return familyUnlocked(s,'stalker')||familyUnlocked(s,'sentry');
  // Direction evolution supplies these first qualifications; never sell a duplicate unlock.
  if(f==='hydralisk'||f==='mutalisk')return false;
  return at===0||groups[at-1].some(previous=>familyUnlocked(s,previous));
