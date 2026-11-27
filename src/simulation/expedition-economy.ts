@@ -1,3 +1,4 @@
+import {applyPsionic,psionicLegal} from './progression/psionic-acquisition';
 import {applyPlague,plagueLegal} from './progression/plague-acquisition';
 import {applyEvolution,evolutionLegal} from './progression/evolution-acquisition';
 import {applySwarmCard,swarmOfferLegal} from './progression/zerg-swarm-acquisition';
@@ -39,6 +40,7 @@ export function draftContext(w:World,source?:string):ExpeditionDraftContext {con
  supportLegal:kind=>supportLegal(w,kind),
  armedLegal:id=>armedOfferLegal(w,id),
  bioLegal:id=>bioOfferLegal(w,id),
+ psionicLegal:id=>psionicLegal(w,id),
  plagueLegal:id=>plagueLegal(w,id),
  evolutionLegal:id=>evolutionLegal(w,id),
  swarmLegal:id=>swarmOfferLegal(w,id),
@@ -99,6 +101,7 @@ export function purchaseOffer(w:World,id:string,variantId?:EliteId,targetId?:num
  if(effect.kind==='supply'&&!applySupply(w,effect.family,effect.count,effect.mode,{minerals:firstFree||freePurchase?0:r.minerals,gas:firstFree||freePurchase?0:r.gas},oldFamily))return false;
  if(effect.kind==='support'&&!buySupport(w,effect.support))return false;
  if(effect.kind==='armedSupport'&&!applyArmedPurchase(w,effect.cardId,r.offerId))return false;
+ if(effect.kind==='psionic'){if(!applyPsionic(w,effect.cardId,r.offerId,{minerals:firstFree||freePurchase?0:r.minerals,gas:firstFree||freePurchase?0:r.gas}))return false;prepareArmedChoices(w);}
  if(effect.kind==='plague'){if(!applyPlague(w,effect.cardId,r.offerId))return false;prepareArmedChoices(w);}
  if(effect.kind==='evolution'){if(!applyEvolution(w,effect.cardId,r.offerId))return false;prepareArmedChoices(w);}
  if(effect.kind==='zergSwarm'){if(!applySwarmCard(w,effect.cardId,r.offerId))return false;prepareArmedChoices(w);}

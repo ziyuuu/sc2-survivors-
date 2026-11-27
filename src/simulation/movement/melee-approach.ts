@@ -8,6 +8,14 @@ interface Route {target:number;goal:Point;terrain:World['terrain'];stage:number;
 // Derived movement intent only. New bodies/restored runs have no inherited route.
 const routes=new WeakMap<Entity,Route>();
 const budgets=new WeakMap<World,{tick:number;searches:number}>();
+export function captureApproaches(w:World){
+ const result:{id:number;target:number;goal:Point;until:number;points:Point[]}[]=[];
+ for(const u of w.entities.values()){const r=routes.get(u);if(r&&r.stage===w.stage&&r.terrain===w.terrain&&r.until>w.time)result.push({id:u.id,target:r.target,goal:{...r.goal},until:r.until,points:r.points.map(p=>({...p}))});}
+ return result;
+}
+export function restoreApproaches(w:World,saved:ReturnType<typeof captureApproaches>){
+ for(const r of saved){const u=w.entities.get(r.id);if(u&&w.body(r.target))routes.set(u,{target:r.target,goal:r.goal,until:r.until,points:r.points,terrain:w.terrain,stage:w.stage});}
+}
 export function approachRoute(w:World,u:Entity){const r=routes.get(u);if(!r||r.stage!==w.stage||r.terrain!==w.terrain||r.until<=w.time||!r.points.length)return;let length=0,from:Point=u;for(const p of r.points){length+=distance(from,p);from=p;}return {point:r.points.at(-1)!,length};}
 export function approachSearches(w:World){return budgets.get(w)?.tick===w.tick?budgets.get(w)!.searches:0;}
 const STEP=.5,PADDING=4,LIMIT=2048;

@@ -125,7 +125,7 @@ export class CombatSculptures {
   if(isRevisedHero(p.source.heroId)||revisedElite(p.source)||revisedZergElite(p.source)||isProtossEliteId(p.source.eliteId)||isProtossEliteId(w.entities.get(p.source.summonOwnerId??-1)?.eliteId)||w.time<p.start)return;
   if(!visible(p.point))return;const u=p.source,hero=u.heroId?HERO_SPECTACLE[u.heroId]:undefined;
   // These two use their authentic original weapon meshes, rendered by OriginalProjectiles.
-  if(!hero&&['marauder','hydralisk'].includes(u.unitType))return;
+  if(!hero&&['marauder','hydralisk','reaver','tempest','supplicant'].includes(u.unitType))return;
   const angle=Math.atan2(p.lastSeen.x-p.point.x,p.lastSeen.z-p.point.z),total=Math.max(.01,Math.hypot(p.lastSeen.x-p.from.x,p.lastSeen.z-p.from.z)),traveled=Math.hypot(p.point.x-p.from.x,p.point.z-p.from.z),t=Math.min(1,traveled/total);
   const ground=w.terrain?.height(p.point)??0,fromY=u.flying?AIR_HEIGHT+1:ground+.8,target=p.lost?undefined:w.body(p.target),toY=target?.flying?AIR_HEIGHT+.6:ground+.65,y=fromY+(toY-fromY)*t;
   const biological=u.race==='zerg',shape=hero?.core??(biological?u.unitType==='mutalisk'?'blade':'spore':u.race==='protoss'?'crystal':'slug'),c=hero?.color??(biological?0xb1cc65:u.race==='protoss'?0x64baff:0xf8c885),s=hero?.size??.16;

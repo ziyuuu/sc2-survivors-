@@ -12,6 +12,18 @@ export const branches={
       <path d="M15 9c0 7 4 11 10 15s9 8 9 15M33 9c0 4-2 7-5 10M20 28c-3 3-5 6-5 11"/>
       <path stroke-width="2.8" d="M15.8 12.2h16.5M18.2 17.1h11.7M18.1 32h12.2M15.8 36.8h17.4"/>
     </g>`},
+  'zerg-swarm':{name:'虫群增殖',label:'三枚虫卵',shape:`
+    <path fill-rule="evenodd" d="M24 6c-4 0-8 8-8 13a8 8 0 0 0 16 0c0-5-4-13-8-13Zm0 6c2 3 3 6 3 9h-3c1-3 1-6 0-9ZM12 23c-4 0-7 7-7 11a7 7 0 0 0 14 0c0-4-3-11-7-11Zm24 0c-4 0-7 7-7 11a7 7 0 0 0 14 0c0-4-3-11-7-11Z"/>`},
+  'zerg-evolution':{name:'基因进化',label:'蜕壳翼爪',shape:`
+    <path d="M9 36 15 20 35 7 26 21l12-6-8 12 9-3-11 11-9 2-4 6 1-11 8-11-11 9Z"/>`},
+  'zerg-plague':{name:'瘟疫侵蚀',label:'蚀孔毒滴',shape:`
+    <path fill-rule="evenodd" d="M24 5c-3 9-15 17-15 25a15 13 0 0 0 30 0c0-9-12-18-15-25Zm-4 19a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>`},
+  'protoss-psionic':{name:'灵能掌控',label:'断环闪电',shape:`
+    <path d="M28 5 12 27h10l-3 16 17-24H25Z"/><path d="M13 13a16 16 0 0 0-2 21m24 0a16 16 0 0 0 2-20" fill="none" stroke="currentColor" stroke-width="4"/>`},
+  'protoss-archaeology':{name:'辉煌神灵',label:'阶坛石门',shape:`
+    <path d="m24 6 17 10H7ZM10 19h7v13h-7Zm21 0h7v13h-7ZM8 34h32v4H8Zm-3 6h38v3H5Z"/>`},
+  'protoss-unity':{name:'意念合一',label:'三棱合心',shape:`
+    <path d="m24 5 7 12-7 8-7-8Zm-2 23-2 8-16 2 7-14Zm4 0 11-4 7 14-16-2Z"/>`},
 } as const;
 export type Branch=keyof typeof branches;
 

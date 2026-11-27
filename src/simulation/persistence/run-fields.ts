@@ -1,3 +1,4 @@
+import {validatePsionicMember} from '../combat/psionic-state';
 import {validateEvolutionInjury} from '../combat/evolution-presentation';
 import {validateEvolutionBody} from '../combat/evolution-state';
 import {validContentPlan} from '../progression/run-content';
@@ -73,7 +74,8 @@ export const RUN_FIELDS=[
  // entities.approachCharge/approachChargeReadyAt persist bounded movement intent and spent cooldown.
  // entities.autoMode preserves automatic-mode provenance and last transition time; absent legacy state stays manual.
  // Tactical assignments/flight estimates are WeakMap caches rebuilt from authoritative receipts.
- // Melee path/engagement caches rebuild; restoring never grants a fresh charge or repeats a hit.
+ // O01 checkpoints optionally retain unexpired contact reservations, tactical and melee routes in expedition.psionic.navigation.
+ // Other melee path/engagement caches rebuild; restoring never grants a fresh charge or repeats a hit.
  'entities','pods','upgrades','wallet','anchor','marchDirection','order','movePending','commandRoute','trail','effects','pickups','rewardDrops','visualSerial',
  'offerSerial','rewards','rewardClaimed','rewardRound','clearReceipt','rerolls','nextWave','wave','stageWave','nextId','nextJob',
  'nextFreePodAt','nextEliteGrowthAt','nextMercenaryAt','nextTankSupportAt','supportUntil','nextSupportTick','talentSupportImpacts','dashUntil','dashReady','hive',
@@ -83,7 +85,7 @@ export const RUN_FIELDS=[
  'notice','noticeUntil','movementStall','detours','navigation','heroes','heroCasts','weaponFlights','heroAttacks','zergHeroes','protossHeroes','pendingElites','rngState',
  'corrosionZones','zoneSlowed','auraArmor','auraDamage','auraAttackSpeed','nextAuraUpdate'
 ] as const;
-export const RUN_REBUILT_FIELDS=['input','directionRoute','hash','visualEvents','heroAttackEvents','heroAuraMembership','maxStretch','distancePairs','collisionContacts','spawnCells','swarmSpawnCache','revision','contacts','formation','destinationFormation','engagement','movementAllies','formationPlanned','configStage','configDifficulty','stageData','attackLines','statuses'] as const;
+export const RUN_REBUILT_FIELDS=['battlefieldPointerHeld','battlefieldCursorUntil','input','directionRoute','hash','visualEvents','heroAttackEvents','heroAuraMembership','maxStretch','distancePairs','collisionContacts','spawnCells','swarmSpawnCache','revision','contacts','formation','destinationFormation','engagement','movementAllies','formationPlanned','configStage','configDifficulty','stageData','attackLines','statuses'] as const;
 export type RunData=ReturnType<RunState['snapshotData']>;
 export function selectRunData(state:RunState):RunData {return state.snapshotData();}
 export function validateRunData(data:RunData,defaults:object,equipment?:StarshipSnapshot){
@@ -154,6 +156,7 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
    ||![u.x,u.z,u.hp,u.maxHp,u.weaponCooldown,u.nextShotAt,u.lastShotAt].every(n=>typeof n==='number'&&!Number.isNaN(n))||u.maxHp<=0)throw Error('续局单位无效');
  }
  for(const u of data.entities.values()){
+  if(u.psi)validatePsionicMember(u.psi);
   if(u.rewardSourceKind===undefined)continue;
   const child=u.zergSix?.temp;
   const parent=child&&child.kind!=='converted'&&u.owner==='terran'&&u.rewardSourceKind==='ordinary'?child.parent:u.summonKind?u.summonOwnerId:undefined;

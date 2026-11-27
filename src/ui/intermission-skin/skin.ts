@@ -1,3 +1,4 @@
+import {PSIONIC_BY_ID,isPsionicId} from '../../data/protoss-psionic';
 import {isPlagueId} from '../../data/zerg-plague';
 import {plagueCardArt} from '../presentation/plague-art';
 import {evolutionCardArt} from '../presentation/evolution-art';
@@ -32,6 +33,11 @@ export function mountIntermissionSkin(root:HTMLElement,getWorld:()=>World,option
  const query=<T extends Element=HTMLElement>(s:string)=>root.querySelectorAll<T>(s);
  const asset=(id:string)=>options.assets.resolve(id)??'';
  function art(c:CardView,r?:ExpeditionReward){
+  if(c.psionicId){
+   const def=PSIONIC_BY_ID[c.psionicId],table:Record<string,number[]>={W:[2,5,7,9,0,3,12,1,8],G:[0,11,9,13,6,7,1,4,5],B:[14,9,13,7,6,15,4,12,3],P:[15,11,13,8,5,4],N:[0,13,6,2,10,8,4,11,5],O:[2,15,7]};
+   const i=table[def.short[0]][Number(def.short.slice(1))-1];
+   return `<div class="imx-object" role="img" aria-label="${esc(c.name)}" style="background-image:url('${asset('objects-protoss')}');background-position:${i%4/3*100}% ${Math.floor(i/4)/3*100}%"></div>`;
+  }
   const plague=c.plagueId??(isPlagueId(c.id)?c.id:undefined);if(plague)return plagueCardArt(plague);
   const evo=c.evolutionId??(isEvoId(c.id)?c.id:undefined);if(evo)return evolutionCardArt(evo);
   if(c.bioId){
@@ -76,12 +82,13 @@ export function mountIntermissionSkin(root:HTMLElement,getWorld:()=>World,option
      // Purchases rerender the shelf with the same offer IDs. Deal only new offers.
      if(was!==undefined)el.classList.add('imx-retained');
      const face=el.querySelector<HTMLElement>('.im-card-face');if(!face)continue;
-     const v=getViews().get(id),c=v?.card,p=c?cardPresentation(w,c,v?.reward):null;
+     const v=getViews().get(id),definition=isPsionicId(id)?PSIONIC_BY_ID[id]:undefined;
+     const c:CardView|undefined=v?.card??(definition?{id,psionicId:definition.id,race:'protoss',rarity:definition.quality,name:definition.name,kicker:'灵能掌控',flavour:'',stat:definition.brief,detail:definition.detail,art:'support',icon:'tech.attack',ordinaryBranch:definition.purchase==='node'||definition.purchase==='orange'?undefined:definition.branch}:undefined),p=c?cardPresentation(w,c,v?.reward):null;
      const name=(c?.name??face.querySelector('h2')?.textContent??'').replace(v?.reward?.expeditionEffect.kind==='supply'?/\s*×\d+(?:对)?$/:/$^/,''),simple=p?.simple??face.querySelector('.im-effect')?.textContent??'',detail=p?.detail??simple;
      const body=document.createElement('div');body.className='imx-card-body';
      body.innerHTML=`<div class="imx-art">${c?art(c,v?.reward):face.querySelector('.im-card-art')?.outerHTML??''}<div class="imx-badges"><b>${esc(p?.current??'')}</b><strong>${esc(p?.gain??'')}</strong></div></div><h2 class="imx-name">${esc(name)}</h2><p class="imx-kind">${esc(c?.kicker??el.querySelector('.im-card-meta>span')?.textContent??'')}</p><button class="imx-copy" type="button" data-imx-flip="${esc(id)}" aria-label="${esc(name)}：${flipped.has(id)?'切回简略':'查看详情'}" aria-expanded="${flipped.has(id)}"><span>${esc(flipped.has(id)?detail:simple)}</span><i aria-hidden="true">${glyph('refresh')}</i></button>`;
      body.querySelector<HTMLButtonElement>('.imx-copy')!.dataset.simple=simple;body.querySelector<HTMLButtonElement>('.imx-copy')!.dataset.detail=detail;
-     if(c?.ordinaryBranch&&c.ordinaryBranch!=='zerg-swarm'&&c.ordinaryBranch!=='zerg-evolution'&&c.ordinaryBranch!=='zerg-plague'&&el.closest('#reward-cards')){
+     if(c?.ordinaryBranch&&el.closest('#reward-cards')){
       body.querySelector('.imx-art')!.insertAdjacentHTML('beforeend',branchMark(c.ordinaryBranch));
      }
      face.replaceWith(body);el.dataset.imxCard='true';

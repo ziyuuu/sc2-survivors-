@@ -1,0 +1,12 @@
+#card-details .psionic-story {
+ margin-block: .8rem;
+ padding-inline-start: .8rem;
+ border-inline-start: 2px solid #7bcbdc;
+ line-height: 1.5;
+}
+#card-details .psionic-story h3 { margin: 0; font-size: 1rem; color: #a9e7f3; }
+#card-details .psionic-story p { margin: .35rem 0; }
+#card-details .psionic-story summary { width: fit-content; padding-block: .35rem; cursor: pointer; }
+#card-details .psionic-story dl { margin: .25rem 0; }
+#card-details .psionic-story dt { margin-top: .45rem; font-weight: 700; }
+#card-details .psionic-story dd { margin: 0; }

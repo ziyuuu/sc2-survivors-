@@ -5,6 +5,18 @@ import {distance,blocked} from '../movement/steering';
 /** Weapon-based contact rings; movement follows normal traversal, never a raycast shortcut. */
 export class EngagementSlots {
  private reservations=new Map<number,{unit:Entity;target:Body;point:Point;until:number}>();
+ snapshot(time:number){
+  const cache=[...this.cache].filter(([,e])=>e.until>time).map(([id,e])=>({id,until:e.until,target:{...e.target},peers:e.peers.map(p=>({...p})),goals:[...e.goals].map(([unit,p])=>({unit,...p})),blocked:[...e.blocked]}));
+  const reservations=[...this.reservations].filter(([,r])=>r.until>time&&r.unit.hp>0&&r.target.hp>0&&r.unit.attackTarget===r.target.id).map(([unit,r])=>({unit,target:r.target.id,point:{...r.point},until:r.until}));
+  const deferred=[...this.deferred].flatMap(([unit,rows])=>[...rows].filter(([,until])=>until>time).map(([target,until])=>({unit,target,until})));
+  return {cache,reservations,deferred};
+ }
+ restore(saved:ReturnType<EngagementSlots['snapshot']>,entities:Map<number,Entity>,body:(id:number)=>Body|undefined){
+  this.clear();
+  for(const e of saved.cache)this.cache.set(e.id,{until:e.until,target:e.target,peers:e.peers,goals:new Map(e.goals.map(p=>[p.unit,{x:p.x,z:p.z}])),blocked:new Set(e.blocked)});
+  for(const r of saved.reservations){const unit=entities.get(r.unit),target=body(r.target);if(unit&&target)this.reservations.set(r.unit,{unit,target,point:r.point,until:r.until});}
+  for(const r of saved.deferred){let targets=this.deferred.get(r.unit);if(!targets)this.deferred.set(r.unit,targets=new Map());targets.set(r.target,r.until);}
+ }
  clear(){this.cache.clear();this.deferred.clear();this.reservations.clear();}
  available(u:Entity,p:Point,time:number){
   for(const [id,r] of this.reservations){if(r.until<=time||r.unit.hp<=0||r.target.hp<=0||r.unit.attackTarget!==r.target.id){this.reservations.delete(id);continue;}
@@ -21,7 +33,9 @@ export class EngagementSlots {
   const eligible=(a:Entity)=>a.hp>0&&a.weaponDamage>0&&a.mode!=='siege'&&a.modeTimer<=0&&(a.id===u.id||a.attackTarget===target.id);
   let entry=this.cache.get(target.id),same=!!entry;
   if(entry){let index=0;for(const a of allies)if(eligible(a)){const old=entry.peers[index++];if(!old||old.id!==a.id||old.range!==a.attackRange||old.flying!==a.flying){same=false;break;}}if(index!==entry.peers.length)same=false;}
-  if(!entry||entry.until<=time||!same||distance(entry.target,target)>Math.min(.3,Math.max(.015,u.attackRange*.15))){
+  const contact=entry?.goals.get(u.id);
+  const staleContact=u.attackRange<1.5&&contact&&!entry?.blocked.has(u.id)&&distance(contact,target)>u.attackRange+u.unitRadius+target.unitRadius+1e-6;
+  if(!entry||staleContact||entry.until<=time||!same||distance(entry.target,target)>Math.min(.3,Math.max(.015,u.attackRange*.15))){
    const peers=allies.filter(eligible);
    const goals=new Map<number,Point>(),unavailable=new Set<number>(),placed:{p:Point;r:number;flying:boolean}[]=[];
    const firing=(a:Entity)=>distance(a,target)<=a.attackRange+a.unitRadius+target.unitRadius&&(!terrain||terrain.lineOfFire(a,target,a.flying,target.flying,a.attackRange<1.5));

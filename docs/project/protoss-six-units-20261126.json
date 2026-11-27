@@ -1,0 +1,393 @@
+{
+  "version": 1,
+  "combatUnits": {
+    "distance": "tile",
+    "time": "simulation second at Faster",
+    "cost": [
+      "minerals",
+      "gas"
+    ]
+  },
+  "defaultShield": {
+    "armor": 0,
+    "regenPerS": 2.8,
+    "delayS": 7.142857142857143
+  },
+  "rankPolicy": "rankStats(rank), ordinary I–V",
+  "units": [
+    {
+      "id": "dark_templar",
+      "name": "黑暗圣堂武士（隐刀）",
+      "sourceUnit": "DarkTemplar",
+      "profile": "locked",
+      "line": "gateway",
+      "tier": 4,
+      "requiresAny": [
+        "stalker",
+        "sentry"
+      ],
+      "firstBattle": 6,
+      "minerals": 125,
+      "gas": 125,
+      "trainS": 39.285714285714285,
+      "plane": "ground",
+      "attributes": [
+        "Light",
+        "Biological",
+        "Psionic"
+      ],
+      "hp": 40,
+      "shield": 80,
+      "armor": 1,
+      "radius": 0.375,
+      "speed": 3.9375,
+      "weapons": [
+        {
+          "key": "WarpBlades",
+          "class": "melee",
+          "planes": [
+            "ground"
+          ],
+          "damage": 45,
+          "hits": 1,
+          "periodS": 1.21,
+          "range": 0.1,
+          "windupS": 0.25785714285714284
+        }
+      ],
+      "skill": {
+        "key": "innateCloak",
+        "energy": 0,
+        "startsOnSpawn": true
+      },
+      "state": [
+        "nextWeaponAt",
+        "revealUntil"
+      ],
+      "slot": "近线侧翼",
+      "asset": "DarkTemplar 普通本体、双曲刃攻击挂点、隐形材质、现形过渡与死亡；禁用 Zeratul/Vorazun 身份与英雄被动。",
+      "cases": [
+        "未侦测时敌方不可单点；进入敌方侦测圈即可被选。既有地面区域伤害照常。",
+        "射击中发撤离，未成刀取消；同队两名Ⅴ级隐刀经过生产与晋升检查，仍是两个隐刀。"
+      ]
+    },
+    {
+      "id": "supplicant",
+      "name": "塔达林死徒",
+      "sourceUnit": "Supplicant",
+      "profile": "coop-adapted",
+      "line": "gateway",
+      "tier": 3,
+      "requiresAny": [
+        "adept"
+      ],
+      "firstBattle": 3,
+      "minerals": 75,
+      "gas": 0,
+      "trainS": 20,
+      "plane": "ground",
+      "attributes": [
+        "Light",
+        "Biological",
+        "Psionic"
+      ],
+      "hp": 75,
+      "shield": 125,
+      "armor": 1,
+      "radius": 0.5,
+      "speed": 3.5,
+      "weapons": [
+        {
+          "key": "SupplicantWeapon",
+          "class": "ranged",
+          "planes": [
+            "ground"
+          ],
+          "damage": 9,
+          "hits": 1,
+          "periodS": 1.2,
+          "range": 3,
+          "windupS": 0.18
+        }
+      ],
+      "skill": {
+        "key": "frontline",
+        "energy": 0,
+        "preferredDistance": 2.6
+      },
+      "state": [
+        "nextWeaponAt"
+      ],
+      "slot": "持盾近线",
+      "asset": "Supplicant 合作塔达林本体、手部发射与落点、护盾受击、死亡、语音；模型身份与普通使徒分开。",
+      "cases": [
+        "已解锁、有四个空席且无折扣时，300矿支付四个单席订单，累计交付恰四名。",
+        "只可对地，射程3；可发动W02和远端双极，W01不触发，低血仍正常作战。"
+      ]
+    },
+    {
+      "id": "reaver",
+      "name": "金甲虫",
+      "sourceUnit": "Reaver",
+      "profile": "campaign-adapted",
+      "line": "robotics",
+      "tier": 2,
+      "requiresAny": [
+        "immortal"
+      ],
+      "firstBattle": 6,
+      "minerals": 200,
+      "gas": 100,
+      "trainS": 45,
+      "plane": "ground",
+      "attributes": [
+        "Armored",
+        "Mechanical"
+      ],
+      "hp": 100,
+      "shield": 80,
+      "armor": 0,
+      "radius": 1,
+      "speed": 2.1,
+      "weapons": [
+        {
+          "key": "Scarab",
+          "class": "ranged",
+          "planes": [
+            "ground"
+          ],
+          "damage": 100,
+          "hits": 1,
+          "periodS": 1.4285714285714286,
+          "range": 8,
+          "windupS": 0.3,
+          "splash": [
+            {
+              "radius": 0.8,
+              "factor": 1
+            },
+            {
+              "radius": 1.6,
+              "factor": 0.5
+            },
+            {
+              "radius": 2.2,
+              "factor": 0.25
+            }
+          ]
+        }
+      ],
+      "skill": {
+        "key": "scarabMagazine",
+        "starts": 5,
+        "capacity": 5,
+        "reloadS": 5.714285714285714,
+        "projectileSpeed": 8,
+        "projectileMaxS": 2
+      },
+      "state": [
+        "ammo",
+        "reloadProgressS",
+        "nextWeaponAt",
+        "pendingScarab"
+      ],
+      "slot": "地面后排炮兵",
+      "asset": "战役 Reaver 与独立 Scarab 子弹本体、舱口挂点、地面巡航、命中爆炸与甲虫音；子弹不注册正式队员。",
+      "cases": [
+        "出生满仓5弹。第一发离仓后开始免费造弹，每8个原版游戏秒补1弹；满仓暂停，行军继续计时。",
+        "一发仅发射时扣1弹；靶死驶向最后地面点引爆，半径0.8/1.6/2.2边界按整伤/半伤/四分之一，空军不受伤。"
+      ]
+    },
+    {
+      "id": "disruptor",
+      "name": "干扰者",
+      "sourceUnit": "Disruptor",
+      "profile": "multiplayer-adapted",
+      "line": "robotics",
+      "tier": 2,
+      "requiresAny": [
+        "immortal"
+      ],
+      "firstBattle": 7,
+      "minerals": 150,
+      "gas": 150,
+      "trainS": 35.714285714285715,
+      "plane": "ground",
+      "attributes": [
+        "Armored",
+        "Mechanical"
+      ],
+      "hp": 100,
+      "shield": 100,
+      "armor": 1,
+      "radius": 0.625,
+      "speed": 3.15,
+      "weapons": [],
+      "skill": {
+        "key": "PurificationNovaTargeted",
+        "kind": "offensiveSpell",
+        "energy": 0,
+        "cooldownS": 8,
+        "range": 9,
+        "windupS": 0.25,
+        "flightS": 1.6,
+        "damage": 100,
+        "shieldBonus": 100,
+        "radius": 1.5,
+        "planes": [
+          "ground"
+        ]
+      },
+      "state": [
+        "abilityReadyAt",
+        "windup",
+        "pendingNova"
+      ],
+      "slot": "地面法术后排",
+      "asset": "Disruptor、Purification Nova 武器体与地面预警、爆炸、施法音、死亡；区分弹体亮起与爆炸时刻。",
+      "cases": [
+        "落圈后撤出半径1.5的靶承伤0，另一地敌走入则吃100及仅盾额外100；全空军不启CD。",
+        "单个地面首领也是合法靶；新星飞行不挂W03，实际打中才挂；全程没有W01/W02武器轮。"
+      ]
+    },
+    {
+      "id": "tempest",
+      "name": "风暴舰",
+      "sourceUnit": "Tempest",
+      "profile": "locked",
+      "line": "stargate",
+      "tier": 3,
+      "requiresAny": [
+        "void_ray"
+      ],
+      "firstBattle": 9,
+      "minerals": 250,
+      "gas": 175,
+      "trainS": 42.85714285714286,
+      "plane": "air",
+      "attributes": [
+        "Armored",
+        "Mechanical",
+        "Massive"
+      ],
+      "hp": 200,
+      "shield": 100,
+      "armor": 2,
+      "radius": 1.125,
+      "speed": 3.15,
+      "weapons": [
+        {
+          "key": "Tempest",
+          "class": "ranged",
+          "planes": [
+            "air"
+          ],
+          "damage": 30,
+          "hits": 1,
+          "bonus": {
+            "Massive": 22
+          },
+          "periodS": 2.357142857142857,
+          "range": 14,
+          "windupS": 0.1192857142857143
+        },
+        {
+          "key": "TempestGround",
+          "class": "ranged",
+          "planes": [
+            "ground"
+          ],
+          "damage": 40,
+          "hits": 1,
+          "periodS": 2.357142857142857,
+          "range": 10,
+          "windupS": 0.1192857142857143
+        }
+      ],
+      "skill": {
+        "key": "impactReservation",
+        "projectileSpeed": 14,
+        "sharedWeaponClock": true
+      },
+      "state": [
+        "nextWeaponAt",
+        "pendingBolt",
+        "reservedTarget"
+      ],
+      "slot": "远距航空火力",
+      "asset": "普通 Tempest、本体地空武器各自发射/命中模型与音、死亡；记录两个武器身份，护盾命中走目标盾表现。",
+      "cases": [
+        "空中巨型距13可打52，地面巨型距13不可打；地面距9打40。",
+        "一轮只打一个首靶，共用冷却；他舰已有必杀在途弹时优先其他同级合法靶。"
+      ]
+    },
+    {
+      "id": "mothership",
+      "name": "普通母舰",
+      "sourceUnit": "Mothership",
+      "profile": "locked-adapted",
+      "line": "stargate",
+      "tier": 4,
+      "requiresAny": [
+        "carrier",
+        "tempest"
+      ],
+      "firstBattle": 12,
+      "minerals": 400,
+      "gas": 400,
+      "trainS": 80,
+      "plane": "air",
+      "attributes": [
+        "Armored",
+        "Mechanical",
+        "Massive"
+      ],
+      "hp": 350,
+      "shield": 350,
+      "armor": 2,
+      "radius": 1.375,
+      "speed": 2.625,
+      "weapons": [
+        {
+          "key": "MothershipBeam",
+          "class": "ranged",
+          "planes": [
+            "air",
+            "ground"
+          ],
+          "damage": 6,
+          "hits": 4,
+          "periodS": 1.5785714285714287,
+          "range": 7,
+          "windupS": 0,
+          "hitSpacingS": 0.12
+        }
+      ],
+      "skill": {
+        "key": "TemporalField",
+        "kind": "controlSpell",
+        "energy": 0,
+        "cooldownS": 24,
+        "range": 7,
+        "radius": 3,
+        "warningS": 0.5,
+        "durationS": 4,
+        "normalSlowPct": 35,
+        "eliteSlowPct": 18,
+        "bossSlowPct": 0
+      },
+      "state": [
+        "nextWeaponAt",
+        "abilityReadyAt",
+        "salvoIndex",
+        "pendingField"
+      ],
+      "slot": "舰队中后列",
+      "asset": "基础 Mothership 本体、多束挂点、时间场预兆/持续环、普通母舰音库和死亡；净化者旗舰与协战舰走各自资产身份。",
+      "cases": [
+        "四束均打中时单靶24、W02只抽一次；普通家庭第五席仍属星门，英雄席计数不变。",
+        "时间场普通减速35%、精英18%、首领0；重叠两场取最高、退出立即解除，孤立免控首领只普攻。"
+      ]
+    }
+  ]
+}

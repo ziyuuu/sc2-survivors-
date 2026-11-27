@@ -1,0 +1,2202 @@
+[
+  {
+    "installFile": "assets/private/m3/darktemplar_00.m3",
+    "id": "model.dark_templar",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "3ac099e397bc384e456e55d8ea2d832ea44fdedc27cdd2d545ad7e53a32e33f7",
+    "bytes": 369584,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/DarkTemplar/DarkTemplar_00.m3",
+    "cachedFile": "assets/private/m3/darktemplar_00.m3"
+  },
+  {
+    "installFile": "assets/private/m3/darktemplar_00_swarmanims.m3a",
+    "id": "anim.dark_templar",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "4399a36e50c8fed699d3669b6036ca34b65b5c4eae5ddfd912eea33ed5a693bc",
+    "bytes": 59200,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/DarkTemplar_00_SwarmAnims/DarkTemplar_00_SwarmAnims.m3a",
+    "cachedFile": "assets/private/m3/darktemplar_00_swarmanims.m3a"
+  },
+  {
+    "installFile": "assets/private/m3/supplicant.m3",
+    "id": "model.supplicant",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "22647da2148680eb89a444aa518096e8bf5c43eafe6da486b5d43f43dde0660f",
+    "bytes": 482592,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Supplicant/Supplicant.m3",
+    "cachedFile": "assets/private/m3/supplicant.m3"
+  },
+  {
+    "installFile": "assets/private/m3/reaver.m3",
+    "id": "model.reaver",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "23001810bca9e98998fc888fa8daddbb94117e16b56975f5cc6a3acf597e230c",
+    "bytes": 342736,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Reaver/Reaver.m3",
+    "cachedFile": "assets/private/m3/reaver.m3"
+  },
+  {
+    "installFile": "assets/private/m3/disruptor.m3",
+    "id": "model.disruptor",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "89258202076ac00b6c3ac01f8a15a1f0d878c9f101210cc26592bdf2250f0178",
+    "bytes": 393648,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Disruptor/Disruptor.m3",
+    "cachedFile": "assets/private/m3/disruptor.m3"
+  },
+  {
+    "installFile": "assets/private/m3/tempestex1.m3",
+    "id": "model.tempest",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "114ef303275988d3cf738b7cdff030669f3294451693ca661c81593572899973",
+    "bytes": 187392,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/TempestEx1/TempestEx1.m3",
+    "cachedFile": "assets/private/m3/tempestex1.m3"
+  },
+  {
+    "installFile": "assets/private/m3/mothership.m3",
+    "id": "model.mothership",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "7ec33e766ee5adc88c053856cc2cb6b64b5ce3a354dc365e336433824b0673cb",
+    "bytes": 536064,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Mothership/Mothership.m3",
+    "cachedFile": "assets/private/m3/mothership.m3"
+  },
+  {
+    "installFile": "assets/private/m3/mothership_swarmanims.m3a",
+    "id": "anim.mothership",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "4cbb038dfe84fcdcc0bb1748dd20f7b9d465ee68b408511c2bae22917715c9c3",
+    "bytes": 168112,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Mothership_SwarmAnims/Mothership_SwarmAnims.m3a",
+    "cachedFile": "assets/private/m3/mothership_swarmanims.m3a"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/darktemplardeath_00.m3",
+    "bytes": 233088,
+    "sha256": "6005330655c0f40497bb87a513aa20329b70fa80e0e13619b83aa5f90f32c5e0",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/DarkTemplarDeath/DarkTemplarDeath_00.m3",
+    "installFile": "assets/private/m3/darktemplardeath_00.m3",
+    "id": "model.dark_templar.death"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/mothershipdeathex1.m3",
+    "bytes": 752016,
+    "sha256": "097ec21c424030547552ebf168077f7595348d2a89e7cfe37ed9ece11e96a4f8",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/MothershipDeathEx1/MothershipDeathEx1.m3",
+    "installFile": "assets/private/m3/mothershipdeathex1.m3",
+    "id": "model.mothership.death"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Reaver_Death/Reaver_Death_00.m3",
+    "sha256": "9e63e7a03d247c7da44dc81f2f14cadfdfacb8b2becd5d560f95bd2f0a9adf39",
+    "bytes": 410000,
+    "id": "model.reaver.death",
+    "installFile": "assets/private/m3/reaver_death_00.m3",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/reaver_death_00.m3"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/TempestEx1Death/TempestEx1Death_00.m3",
+    "sha256": "b221a4b8b9202cbc523b26afe9816b9b9ee04b3e909271cf391477ecbb726102",
+    "bytes": 333712,
+    "id": "model.tempest.death",
+    "installFile": "assets/private/m3/tempestex1death_00.m3",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/tempestex1death_00.m3"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/zealotdeath.m3",
+    "bytes": 343648,
+    "sha256": "9e1b40c8200d0170d3b2a706d175c7be93005bd53f71f708017e8d69c43c7f22",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/ZealotDeath/ZealotDeath.m3",
+    "installFile": "assets/private/m3/zealotdeath.m3",
+    "id": "model.supplicant.death"
+  },
+  {
+    "installFile": "assets/private/m3/disruptor.m3",
+    "id": "model.disruptor",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "89258202076ac00b6c3ac01f8a15a1f0d878c9f101210cc26592bdf2250f0178",
+    "bytes": 393648,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Units/Protoss/Disruptor/Disruptor.m3",
+    "cachedFile": "assets/private/m3/disruptor.m3"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/reaver_missile.m3",
+    "bytes": 180176,
+    "sha256": "c742e46f7ef39e5f9b53bd7eba036817a791f6d80d01d214fed34dd86a46b632",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Effects/Protoss/Reaver_Missile/Reaver_Missile.m3",
+    "installFile": "assets/private/m3/reaver_missile.m3",
+    "id": "model.projectile.reaver"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/supplicant_coop_missile.m3",
+    "bytes": 76576,
+    "sha256": "b390929d6b7223d2acb69e7aa06822d5643139ef359400ae564231d90c7e70c2",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Effects/Protoss/Supplicant_COOP_Missile/Supplicant_COOP_Missile.m3",
+    "installFile": "assets/private/m3/supplicant_coop_missile.m3",
+    "id": "model.projectile.supplicant"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/tempestplasmamissile.m3",
+    "bytes": 202560,
+    "sha256": "80b4d13ef30d8d01c93d38dcf2125f063516d37d1c1a774545b44b19591bf8ac",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Effects/Protoss/TempestPlasmaMissile/TempestPlasmaMissile.m3",
+    "installFile": "assets/private/m3/tempestplasmamissile.m3",
+    "id": "model.projectile.tempest"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/tempestgroundmissile.m3",
+    "bytes": 173872,
+    "sha256": "f924ee9a386e7d918e537c1910e2048c92a1ac475c9ad0acef508b5d51ba7220",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Effects/Protoss/TempestGroundMissile/TempestGroundMissile.m3",
+    "installFile": "assets/private/m3/tempestgroundmissile.m3",
+    "id": "model.projectile.tempest-ground"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/disruptor_purificationnova.m3",
+    "bytes": 53216,
+    "sha256": "9ca0ac81456adb7d97ec07fb95ae71624f29158e3018e129a5185d4022924c24",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Effects/Protoss/Disruptor_PurificationNova/Disruptor_PurificationNova.m3",
+    "installFile": "assets/private/m3/disruptor_purificationnova.m3",
+    "id": "model.psionic.nova"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/m3/temporalfield.m3",
+    "bytes": 95536,
+    "sha256": "b9cecc3873dae63f77d50dd329faf0b1ce32b42c2b88489fe5503549fef541f6",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Effects/Protoss/TemporalField/TemporalField.m3",
+    "installFile": "assets/private/m3/temporalfield.m3",
+    "id": "model.psionic.time-field"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Buildings/Protoss/Pylon/Pylon.m3",
+    "id": "model.psionic.crystal",
+    "sha256": "c129f33bcf1d70b41a93a2513bdd61394a3f370627d6ca2a1eea6601d2ccf788",
+    "installFile": "assets/private/m3/pylon.m3",
+    "cachedFile": "assets/private/m3/pylon.m3",
+    "verifiedCascBuild": true,
+    "bytes": 80224,
+    "version": "5.0.16.97563"
+  },
+  {
+    "installFile": "assets/private/dds/darktemplarsilver_diffuse.dds",
+    "id": "texture.darktemplarsilver_diffuse.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "4adcb949f5ed9c1aa4110be3f1ab24fff7eaf4b01c9d66705aa18b895df716e8",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/darktemplarsilver_diffuse.dds",
+    "cachedFile": "assets/private/dds/darktemplarsilver_diffuse.dds"
+  },
+  {
+    "installFile": "assets/private/dds/darktemplarsilver_specular.dds",
+    "id": "texture.darktemplarsilver_specular.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "6fb541b6d07c70c233ee48976f4527062922a9cf20e02fac32d6505ae1d88733",
+    "bytes": 699192,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/darktemplarsilver_specular.dds",
+    "cachedFile": "assets/private/dds/darktemplarsilver_specular.dds"
+  },
+  {
+    "installFile": "assets/private/dds/darktemplar_emissive.dds",
+    "id": "texture.darktemplar_emissive.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "84c64fbb9ab879eea1e78f4523075b46c4352b9e08f0276027beb4cc32dd61ca",
+    "bytes": 699192,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/darktemplar_emissive.dds",
+    "cachedFile": "assets/private/dds/darktemplar_emissive.dds"
+  },
+  {
+    "installFile": "assets/private/dds/darktemplar_normal.dds",
+    "id": "texture.darktemplar_normal.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "748baa1582e9a4cccba6f9feb657e6e6941c155a1dbfba9b54e048563bf17878",
+    "bytes": 1398260,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/darktemplar_normal.dds",
+    "cachedFile": "assets/private/dds/darktemplar_normal.dds"
+  },
+  {
+    "installFile": "assets/private/dds/darktemplarcape_diffuse.dds",
+    "id": "texture.darktemplarcape_diffuse.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "c9cf54838658b7a39534034b1728034680960486621e0ce1d921121c867db3a9",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/darktemplarcape_diffuse.dds",
+    "cachedFile": "assets/private/dds/darktemplarcape_diffuse.dds"
+  },
+  {
+    "installFile": "assets/private/dds/darktemplarcape_specular.dds",
+    "id": "texture.darktemplarcape_specular.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "b07b90280b04d53ae517005cc7c2869376ae7cd6b804db7d3fd4f6e8e7c397f1",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/darktemplarcape_specular.dds",
+    "cachedFile": "assets/private/dds/darktemplarcape_specular.dds"
+  },
+  {
+    "installFile": "assets/private/dds/darktemplarcape_normal.dds",
+    "id": "texture.darktemplarcape_normal.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "0f460dd9cb42e32db999b8c576e0f378ae4b705b537894fb8067a7fe2cae6495",
+    "bytes": 349684,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/darktemplarcape_normal.dds",
+    "cachedFile": "assets/private/dds/darktemplarcape_normal.dds"
+  },
+  {
+    "installFile": "assets/private/dds/supplicant_diff.dds",
+    "id": "texture.supplicant_diff.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "517c3c3a9bab60aa65a9637ffab79007c3788dc715fc3f0e79f50edae04fada8",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/supplicant_diff.dds",
+    "cachedFile": "assets/private/dds/supplicant_diff.dds"
+  },
+  {
+    "installFile": "assets/private/dds/supplicant_spec.dds",
+    "id": "texture.supplicant_spec.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "632945a505c04c7944a593d3622396a703a0b1fb28c1658b2c3209ffd77a8a5c",
+    "bytes": 699192,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/supplicant_spec.dds",
+    "cachedFile": "assets/private/dds/supplicant_spec.dds"
+  },
+  {
+    "installFile": "assets/private/dds/supplicant_emiss.dds",
+    "id": "texture.supplicant_emiss.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "7aacb9adf6f814533d05221aa7fd2ff89cff9ffebf56dabdcfc23e48572d27a3",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/supplicant_emiss.dds",
+    "cachedFile": "assets/private/dds/supplicant_emiss.dds"
+  },
+  {
+    "installFile": "assets/private/dds/energyplane3_zergresearch_red.dds",
+    "id": "texture.energyplane3_zergresearch_red.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "ec4060bc0136cb312ca02a3b2be0b3915e674906857576fd87aa0a9ffba773de",
+    "bytes": 87536,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyplane3_zergresearch_red.dds",
+    "cachedFile": "assets/private/dds/energyplane3_zergresearch_red.dds"
+  },
+  {
+    "installFile": "assets/private/dds/supplicant_norm.dds",
+    "id": "texture.supplicant_norm.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "75360586ebf83fd4c8126ce2850160644b838a1b17f0b1467a41ea021ca544c9",
+    "bytes": 1398260,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/supplicant_norm.dds",
+    "cachedFile": "assets/private/dds/supplicant_norm.dds"
+  },
+  {
+    "installFile": "assets/private/dds/storm_energytile01_red.dds",
+    "id": "texture.storm_energytile01_red.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "ae2d62bf3073641ef7e3094364f76deef8983d108ee4d7f4d718c887eff58947",
+    "bytes": 174904,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_energytile01_red.dds",
+    "cachedFile": "assets/private/dds/storm_energytile01_red.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/cleanverticalgradient_overlay.dds",
+    "installFile": "assets/private/dds/cleanverticalgradient_overlay.dds",
+    "cachedFile": "assets/private/dds/cleanverticalgradient_overlay.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.cleanverticalgradient_overlay.dds",
+    "sha256": "15d01f817fd3ad01c0c4f1b3db6e0f4ebd2a6e12d42f10ff4dfb57d129d379b1",
+    "bytes": 11064
+  },
+  {
+    "installFile": "assets/private/dds/reaver_diffuse.dds",
+    "id": "texture.reaver_diffuse.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "0869e7ca74bfd270c1af7e14cea40f397ad9b12a33e872c30f338d45890ec1d4",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reaver_diffuse.dds",
+    "cachedFile": "assets/private/dds/reaver_diffuse.dds"
+  },
+  {
+    "installFile": "assets/private/dds/reaver_specular.dds",
+    "id": "texture.reaver_specular.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "f98c6b96e726768705a10da58bb1a1e45b83e7044f99ca44218a7c2d8a15cfc2",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reaver_specular.dds",
+    "cachedFile": "assets/private/dds/reaver_specular.dds"
+  },
+  {
+    "installFile": "assets/private/dds/reaver_emiss.dds",
+    "id": "texture.reaver_emiss.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "816074d6207b44b8f3466cf956d6ede79e9df00a0ecfbf8f5572886a86ac6f91",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reaver_emiss.dds",
+    "cachedFile": "assets/private/dds/reaver_emiss.dds"
+  },
+  {
+    "installFile": "assets/private/dds/reaver_normal.dds",
+    "id": "texture.reaver_normal.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "2a62220f1de11cd26ac685bc75a66d2beed4c99fa9da0ae42807b292a9e72ee3",
+    "bytes": 1398260,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reaver_normal.dds",
+    "cachedFile": "assets/private/dds/reaver_normal.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave1_burn1.dds",
+    "installFile": "assets/private/dds/shockwave1_burn1.dds",
+    "cachedFile": "assets/private/dds/shockwave1_burn1.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.shockwave1_burn1.dds",
+    "sha256": "c85aa6f90a537de07d4cd169cf66f794aa745b45d491215609a2cb26d024489c",
+    "bytes": 87536
+  },
+  {
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/flare2.dds",
+    "installFile": "assets/private/dds/flare2.dds",
+    "cachedFile": "assets/private/dds/flare2.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.flare2.dds",
+    "sha256": "1f4d1069e16fb7934cd7debab321c13dc894127a5db3ef69bfe3015b8a6c69db",
+    "bytes": 87536
+  },
+  {
+    "installFile": "assets/private/dds/glow_orange3tail.dds",
+    "id": "texture.glow_orange3tail.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "5bc22a8d3be30318c336cb7f216c57cca0abf8007bb8d868d396b08d5044867f",
+    "bytes": 5648,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/glow_orange3tail.dds",
+    "cachedFile": "assets/private/dds/glow_orange3tail.dds"
+  },
+  {
+    "sha256": "bb8fadb66593ef29ced2b67ff312443e6a55ec57c64bc201fd2aaaed69131e90",
+    "cachedFile": "assets/private/dds/firestreak7.dds",
+    "bytes": 22024,
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/firestreak7.dds",
+    "id": "texture.firestreak7.dds",
+    "installFile": "assets/private/dds/firestreak7.dds"
+  },
+  {
+    "installFile": "assets/private/dds/protossdebrissculpted_diffuse_purifier.dds",
+    "id": "texture.protossdebrissculpted_diffuse_purifier.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "d64f713c9cd731d9dee704fa663a008b698a5e628ce8f7e70a4403a825802f14",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/protossdebrissculpted_diffuse_purifier.dds",
+    "cachedFile": "assets/private/dds/protossdebrissculpted_diffuse_purifier.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/protossdebrissculpted_diffuse.dds",
+    "installFile": "assets/private/dds/protossdebrissculpted_diffuse.dds",
+    "cachedFile": "assets/private/dds/protossdebrissculpted_diffuse.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.protossdebrissculpted_diffuse.dds",
+    "sha256": "d2458b3695953ea94e31266f349d75e5009c2b61841e2fde9d4c75ddfe0bcc1f",
+    "bytes": 349680
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/terrandebrissculpted_normals.dds",
+    "installFile": "assets/private/dds/terrandebrissculpted_normals.dds",
+    "cachedFile": "assets/private/dds/terrandebrissculpted_normals.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.terrandebrissculpted_normals.dds",
+    "sha256": "c3eb15a20af108a89a662b7c2af18460111f81817020183751b23b5691bb4009",
+    "bytes": 349684
+  },
+  {
+    "installFile": "assets/private/dds/orangeboom1.dds",
+    "id": "texture.orangeboom1.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "7de43de442803381d4c3ea5ae424d4ab609fa72b1b3b030c9d7f6b4cd14e6ae4",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/orangeboom1.dds",
+    "cachedFile": "assets/private/dds/orangeboom1.dds"
+  },
+  {
+    "installFile": "assets/private/dds/blueboom1.dds",
+    "id": "texture.blueboom1.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "f57044e66d28931251ab129b2db095933b1947cfe2cf491ab4db0bd56625917c",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blueboom1.dds",
+    "cachedFile": "assets/private/dds/blueboom1.dds"
+  },
+  {
+    "installFile": "assets/private/dds/energyplane3_zergresearch.dds",
+    "id": "texture.energyplane3_zergresearch.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "42d949f7c3aef6aba882d11f32ff2b4c9439ddd9f2c4e9e7485a9344c2855e3f",
+    "bytes": 87536,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyplane3_zergresearch.dds",
+    "cachedFile": "assets/private/dds/energyplane3_zergresearch.dds"
+  },
+  {
+    "installFile": "assets/private/dds/energyring4orange2.dds",
+    "id": "texture.energyring4orange2.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "7fddb40f60ce83053fe4fbfb20a4f7af0b3d83f41af46fef41233ab0bb3ca827",
+    "bytes": 174904,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyring4orange2.dds",
+    "cachedFile": "assets/private/dds/energyring4orange2.dds"
+  },
+  {
+    "installFile": "assets/private/dds/energyash2_r1.dds",
+    "id": "texture.energyash2_r1.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "5b3d557ef34648352a5ede40cc912a280121e39f838fb53c2aa0bb4a441eca7c",
+    "bytes": 43832,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyash2_r1.dds",
+    "cachedFile": "assets/private/dds/energyash2_r1.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_shell_diff.dds",
+    "id": "texture.disruptor_shell_diff.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "a86d76c9856f54e4b39777a22626c7a97fd6c3b226d7b4f51fec9efebc715b5a",
+    "bytes": 174904,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_shell_diff.dds",
+    "cachedFile": "assets/private/dds/disruptor_shell_diff.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_shell_spec.dds",
+    "id": "texture.disruptor_shell_spec.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "671bf9a9354d3e3ccbb85d6c3864f01d56477201b720ffec3bf95466ebf25c32",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_shell_spec.dds",
+    "cachedFile": "assets/private/dds/disruptor_shell_spec.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_shell_emiss.dds",
+    "id": "texture.disruptor_shell_emiss.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "06088d02c94d75ba465c07fbdcb44e7bc94806649f54288d5faa2d7908b012de",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_shell_emiss.dds",
+    "cachedFile": "assets/private/dds/disruptor_shell_emiss.dds"
+  },
+  {
+    "installFile": "assets/private/dds/purifier_reflection.dds",
+    "bytes": 1048784,
+    "version": "5.0.16.97563",
+    "id": "texture.purifier_reflection.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/purifier_reflection.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/purifier_reflection.dds",
+    "sha256": "9702bdf1ec3eb8274f7e3068fbcdabbf32bdda0f307320d21d1546ff2ec8374e"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_shell_norm.dds",
+    "id": "texture.disruptor_shell_norm.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "fefa4d2363949bb6fa4f5ba4588eb83c8947c4b41ac301fbca586c41ff29ce50",
+    "bytes": 349684,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_shell_norm.dds",
+    "cachedFile": "assets/private/dds/disruptor_shell_norm.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_core_diff.dds",
+    "id": "texture.disruptor_core_diff.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "e16e7f006988db1e425a773bf3ae25de10e5566a8777ffeb0669be53f09394b4",
+    "bytes": 43832,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_core_diff.dds",
+    "cachedFile": "assets/private/dds/disruptor_core_diff.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_core_norm.dds",
+    "id": "texture.disruptor_core_norm.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "34c583a7338f947a3e9d5475554e2a6834546b503c65a8c8c4834aaa91fae5ed",
+    "bytes": 87540,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_core_norm.dds",
+    "cachedFile": "assets/private/dds/disruptor_core_norm.dds"
+  },
+  {
+    "installFile": "assets/private/dds/storm_lightning_ball_orange.dds",
+    "id": "texture.storm_lightning_ball_orange.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "f10d5778c2d3db18c74b002e0a32d92e0d54ff3397da19e799075d7f7ddaddf7",
+    "bytes": 174904,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_lightning_ball_orange.dds",
+    "cachedFile": "assets/private/dds/storm_lightning_ball_orange.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_diffuse.dds",
+    "id": "texture.disruptor_diffuse.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "120adda610a3d178cfb2c74aae50d1446fb684919da189229e41dcdce3e158f7",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_diffuse.dds",
+    "cachedFile": "assets/private/dds/disruptor_diffuse.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_specular.dds",
+    "id": "texture.disruptor_specular.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "076246187d3816494db189fa45d98b083e340ecb4783d1265f96f07e050cbb7d",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_specular.dds",
+    "cachedFile": "assets/private/dds/disruptor_specular.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_emmisive.dds",
+    "id": "texture.disruptor_emmisive.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "63ab3926279de52ba3f5457c9133f7d8538f156153a7b90f9ac1a0c8e3cd68c9",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_emmisive.dds",
+    "cachedFile": "assets/private/dds/disruptor_emmisive.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disruptor_normal.dds",
+    "id": "texture.disruptor_normal.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "64cf7483080dce4b5e08776243f42d84933bb6a777d4d863358a02e94de4b64b",
+    "bytes": 349684,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disruptor_normal.dds",
+    "cachedFile": "assets/private/dds/disruptor_normal.dds"
+  },
+  {
+    "installFile": "assets/private/dds/blastmark7_diffuse.dds",
+    "id": "texture.blastmark7_diffuse.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "7224174733549944d926db75939010798c4dea38066a357c5a5755154e9cbd18",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blastmark7_diffuse.dds",
+    "cachedFile": "assets/private/dds/blastmark7_diffuse.dds"
+  },
+  {
+    "installFile": "assets/private/dds/blastmark15_diffuse.dds",
+    "id": "texture.blastmark15_diffuse.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "8989bed2b530f5899ef016498a126539604e437ee6f46b08d341e6a25a8d10f9",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blastmark15_diffuse.dds",
+    "cachedFile": "assets/private/dds/blastmark15_diffuse.dds"
+  },
+  {
+    "installFile": "assets/private/dds/blastmark15_normal.dds",
+    "id": "texture.blastmark15_normal.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "a305bb2a5fe2a9466aa80f31a6b55f8f003da3bbe9512eb25e4f6115464b5913",
+    "bytes": 349684,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blastmark15_normal.dds",
+    "cachedFile": "assets/private/dds/blastmark15_normal.dds"
+  },
+  {
+    "installFile": "assets/private/dds/blastmark15_spec.dds",
+    "id": "texture.blastmark15_spec.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "a09d7c9c58307f92ec682885f8f60c8924596cdcb70f05a7469bfb327ecee986",
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blastmark15_spec.dds",
+    "cachedFile": "assets/private/dds/blastmark15_spec.dds"
+  },
+  {
+    "installFile": "assets/private/dds/energyringtileorange.dds",
+    "id": "texture.energyringtileorange.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "1b146aa4faffd252a558e1e71129e6d84b6e03722988dd36417f2bf2e29f5eac",
+    "bytes": 174904,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyringtileorange.dds",
+    "cachedFile": "assets/private/dds/energyringtileorange.dds"
+  },
+  {
+    "installFile": "assets/private/dds/disolvenoisechunky.dds",
+    "bytes": 43832,
+    "version": "5.0.16.97563",
+    "id": "texture.disolvenoisechunky.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disolvenoisechunky.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/disolvenoisechunky.dds",
+    "sha256": "090f3cff60aa542c3e453f547029cd28a74562ee4df6116b36d46d159511011b"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/heatwave1.dds",
+    "installFile": "assets/private/dds/heatwave1.dds",
+    "cachedFile": "assets/private/dds/heatwave1.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.heatwave1.dds",
+    "sha256": "e96e624acbcfd066d3c0e45fb8e7aaf28bea527c84c0854ba45a729e6a3074b4",
+    "bytes": 87540
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/heatradius1_strength.dds",
+    "installFile": "assets/private/dds/heatradius1_strength.dds",
+    "cachedFile": "assets/private/dds/heatradius1_strength.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.heatradius1_strength.dds",
+    "sha256": "c450967bf9e0006bc61da03839c50e616804b93f0f57343e52b2d43dc8eab7d3",
+    "bytes": 87536
+  },
+  {
+    "installFile": "assets/private/dds/tempestex1_diff.dds",
+    "id": "texture.tempestex1_diff.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "7c14a1a04e7178e0ecd3ae6dcbd1b2deb47ff1f8086d6c199e14c132a7f55e16",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/tempestex1_diff.dds",
+    "cachedFile": "assets/private/dds/tempestex1_diff.dds"
+  },
+  {
+    "installFile": "assets/private/dds/tempestex1_spec.dds",
+    "id": "texture.tempestex1_spec.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "943ab7b85135ff132882612c20da11b82995b1761808ef8b18a44ce0b8785aeb",
+    "bytes": 699192,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/tempestex1_spec.dds",
+    "cachedFile": "assets/private/dds/tempestex1_spec.dds"
+  },
+  {
+    "installFile": "assets/private/dds/tempestex1_emis.dds",
+    "id": "texture.tempestex1_emis.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "de23ec0656dd7e3babefad5e7df1bb96b4cc4638370ed66e1e424242d29834c0",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/tempestex1_emis.dds",
+    "cachedFile": "assets/private/dds/tempestex1_emis.dds"
+  },
+  {
+    "installFile": "assets/private/dds/tempestex1_norm.dds",
+    "id": "texture.tempestex1_norm.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "a81ac18c9c4538986cbd422af7f4c49c08029b9509ff2b36dcd2b09c51ba643c",
+    "bytes": 1398260,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/tempestex1_norm.dds",
+    "cachedFile": "assets/private/dds/tempestex1_norm.dds"
+  },
+  {
+    "installFile": "assets/private/dds/grad_glowline2.dds",
+    "id": "texture.grad_glowline2.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "d9349847122ea82f7d67d06b231517f0b7f12e973da49818dc09e190b2b61a43",
+    "bytes": 11080,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/grad_glowline2.dds",
+    "cachedFile": "assets/private/dds/grad_glowline2.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "id": "texture.energytile1a.dds",
+    "cachedFile": "assets/private/dds/energytile1a.dds",
+    "installFile": "assets/private/dds/energytile1a.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energytile1a.dds",
+    "sha256": "5412740e8ac99640b11c8295ab6fbbf6a846935e8de0fd721dce35e538c5bc34",
+    "version": "5.0.16.97563",
+    "bytes": 349680
+  },
+  {
+    "installFile": "assets/private/dds/energyringtileblue.dds",
+    "id": "texture.energyringtileblue.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "adf3c7a813db8574e604f77b7e6cdbc22dc695cd95fe5d624f4c756f469a4af7",
+    "bytes": 174904,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyringtileblue.dds",
+    "cachedFile": "assets/private/dds/energyringtileblue.dds"
+  },
+  {
+    "installFile": "assets/private/dds/lightning3.dds",
+    "bytes": 5608,
+    "version": "5.0.16.97563",
+    "id": "texture.lightning3.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/lightning3.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/lightning3.dds",
+    "sha256": "7571fd79b83c94857283882cce9a798184a1ae54c665aa93dff8a2484acb14ac"
+  },
+  {
+    "installFile": "assets/private/dds/lightning_6.dds",
+    "bytes": 11088,
+    "version": "5.0.16.97563",
+    "id": "texture.lightning_6.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/lightning_6.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/lightning_6.dds",
+    "sha256": "40b97da289f2481de9288feeaebb167b8125e1bdc824c747e57e5e17214c4fed"
+  },
+  {
+    "installFile": "assets/private/dds/grad2b_blue2.dds",
+    "id": "texture.grad2b_blue2.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "ad5dac046bbccdfd7151e085db3659f6adfd3531eef7b79ef02398fee3192cd5",
+    "bytes": 5616,
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/grad2b_blue2.dds",
+    "cachedFile": "assets/private/dds/grad2b_blue2.dds"
+  },
+  {
+    "installFile": "assets/private/dds/grad_ripfield1_swarm.dds",
+    "id": "texture.grad_ripfield1_swarm.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "0ff363bfc1d5b1d10e40f28030670295b9aed33aa4a3d8954ceadad9e8441d80",
+    "bytes": 87536,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/grad_ripfield1_swarm.dds",
+    "cachedFile": "assets/private/dds/grad_ripfield1_swarm.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/glow_blue3.dds",
+    "installFile": "assets/private/dds/glow_blue3.dds",
+    "cachedFile": "assets/private/dds/glow_blue3.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.glow_blue3.dds",
+    "sha256": "5bf2191cbb72f4f1ba07e580864dff53d59bc1bc6429e645c01d8b0fd526dc29",
+    "bytes": 22000
+  },
+  {
+    "installFile": "assets/private/dds/tronhex1_blue.dds",
+    "id": "texture.tronhex1_blue.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "7e1859b1a96a292fef31c70295417d4d36bcdb88a221bde118dc85e5e2918908",
+    "bytes": 65664,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/tronhex1_blue.dds",
+    "cachedFile": "assets/private/dds/tronhex1_blue.dds"
+  },
+  {
+    "installFile": "assets/private/dds/mothership_diffuse.dds",
+    "id": "texture.mothership_diffuse.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "42549a1b05edab18041629477b8ae66be7e554ce59af60c0c19bbd1fe6187785",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/mothership_diffuse.dds",
+    "cachedFile": "assets/private/dds/mothership_diffuse.dds"
+  },
+  {
+    "installFile": "assets/private/dds/mothership_specular.dds",
+    "id": "texture.mothership_specular.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "e3195cb5aebab90919c8b17c78b20994eeb8e6ea99180e3ddc66fdad7170a507",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/mothership_specular.dds",
+    "cachedFile": "assets/private/dds/mothership_specular.dds"
+  },
+  {
+    "installFile": "assets/private/dds/mothership_emissive.dds",
+    "id": "texture.mothership_emissive.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "fb800ad10ed2180c4d31c2f6fc77ebfc399651bd6607f0bd671bbd971610d275",
+    "bytes": 1398256,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/mothership_emissive.dds",
+    "cachedFile": "assets/private/dds/mothership_emissive.dds"
+  },
+  {
+    "installFile": "assets/private/dds/mothership_normal.dds",
+    "id": "texture.mothership_normal.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "334ba564ac31bdee7a863938e5e98ce9949a4b36e10568bb8e3bd9ec9149a32b",
+    "bytes": 1398260,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/mothership_normal.dds",
+    "cachedFile": "assets/private/dds/mothership_normal.dds"
+  },
+  {
+    "installFile": "assets/private/dds/pulse1_blue.dds",
+    "id": "texture.pulse1_blue.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "0708a956accf6e29521079e7d3601b55bb52548747e7694cb90de4c8b038ed49",
+    "bytes": 2888,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/pulse1_blue.dds",
+    "cachedFile": "assets/private/dds/pulse1_blue.dds"
+  },
+  {
+    "installFile": "assets/private/dds/decal_protoss_0000_01.dds",
+    "id": "texture.decal_protoss_0000_01.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "a66a5f96653870d31360f7a85fee7522d60ccfc1e5163776762c7dfdc35f60dd",
+    "bytes": 87536,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/decal_protoss_0000_01.dds",
+    "cachedFile": "assets/private/dds/decal_protoss_0000_01.dds"
+  },
+  {
+    "installFile": "assets/private/dds/lightcone4.dds",
+    "bytes": 87536,
+    "version": "5.0.16.97563",
+    "id": "texture.lightcone4.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/lightcone4.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/lightcone4.dds",
+    "sha256": "18689a41c73dd03eb141c5051382fab8fd6d1c5ab80cf958b2d571c09ce1fded"
+  },
+  {
+    "installFile": "assets/private/dds/lazerbolt1_darkblue_blend4x.dds",
+    "id": "texture.lazerbolt1_darkblue_blend4x.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "6740d5afbdf78c69354bd1bf2481c42d1bb2e004e682b5b2be526607baad0b85",
+    "bytes": 43920,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/lazerbolt1_darkblue_blend4x.dds",
+    "cachedFile": "assets/private/dds/lazerbolt1_darkblue_blend4x.dds"
+  },
+  {
+    "installFile": "assets/private/dds/hexgrid1_blue.dds",
+    "id": "texture.hexgrid1_blue.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "989be063cea47801794c66d55cd3b94fb5f5e476e0d7fcb2b94d318bfacdc9fb",
+    "bytes": 87536,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/hexgrid1_blue.dds",
+    "cachedFile": "assets/private/dds/hexgrid1_blue.dds"
+  },
+  {
+    "installFile": "assets/private/dds/hexgrid1_blue2.dds",
+    "id": "texture.hexgrid1_blue2.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "b2680e0c0777a4c2d06dcdc7028e32c16aaf24d84bacff6448f0fe0042a7e217",
+    "bytes": 87536,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/hexgrid1_blue2.dds",
+    "cachedFile": "assets/private/dds/hexgrid1_blue2.dds"
+  },
+  {
+    "installFile": "assets/private/dds/blinkalpha2_inverted.dds",
+    "id": "texture.blinkalpha2_inverted.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "f13cc3143a61637185432112af1a2156e6886f0c8716dcd2e92484171c2d771e",
+    "bytes": 87568,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blinkalpha2_inverted.dds",
+    "cachedFile": "assets/private/dds/blinkalpha2_inverted.dds"
+  },
+  {
+    "installFile": "assets/private/dds/lightning2b.dds",
+    "id": "texture.lightning2b.dds",
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sha256": "85614fbd79fc690c8facf3797a6893445549d17aeec56f23cb6458c0b598b0c3",
+    "bytes": 5608,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/lightning2b.dds",
+    "cachedFile": "assets/private/dds/lightning2b.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/flare_low.dds",
+    "bytes": 2872,
+    "sha256": "9606b99413c3b1e0a13477bfdc1606fb2243d4da150ba76dd4e53416e1389516",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/flare_low.dds",
+    "installFile": "assets/private/dds/flare_low.dds",
+    "id": "texture.flare_low.dds"
+  },
+  {
+    "installFile": "assets/private/dds/fireanim_x4blue_blend.dds",
+    "bytes": 699216,
+    "version": "5.0.16.97563",
+    "id": "texture.fireanim_x4blue_blend.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/fireanim_x4blue_blend.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/fireanim_x4blue_blend.dds",
+    "sha256": "823c390bb9c5d4a7b7aa0d3a009c30d4dbbd97218183be1aec6ab6e2b8a8eec9"
+  },
+  {
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/glow_blue2.dds",
+    "installFile": "assets/private/dds/glow_blue2.dds",
+    "cachedFile": "assets/private/dds/glow_blue2.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.glow_blue2.dds",
+    "sha256": "ba7147bd72d5f20c35d16979bc110806c1b0d9c6219286a06981f163a07b6119",
+    "bytes": 22000
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blastmark4.dds",
+    "installFile": "assets/private/dds/blastmark4.dds",
+    "cachedFile": "assets/private/dds/blastmark4.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.blastmark4.dds",
+    "sha256": "195d172a1e2177fc4c1cc7f76574943d58b7a8c3ec7bf1f67ba96b86b61b3d4d",
+    "bytes": 349680
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/timebombnormal2.dds",
+    "bytes": 349684,
+    "sha256": "e17d74bfa7f8f44f626314e60ad454b4874c0da13b61f4fcc711b45614574eca",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/timebombnormal2.dds",
+    "installFile": "assets/private/dds/timebombnormal2.dds",
+    "id": "texture.timebombnormal2.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energyplane3.dds",
+    "bytes": 87536,
+    "sha256": "cdbbe0baa1978dabe23146995f1a98e240b31c964787cea8eeca5b89c5fee81b",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyplane3.dds",
+    "installFile": "assets/private/dds/energyplane3.dds",
+    "id": "texture.energyplane3.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/smoke_tendril1.dds",
+    "installFile": "assets/private/dds/smoke_tendril1.dds",
+    "cachedFile": "assets/private/dds/smoke_tendril1.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.smoke_tendril1.dds",
+    "sha256": "7eeafab0486bd2c3b2b0e16aa7c546d7f65a5d1e2d30a5c02753f2864ed59896",
+    "bytes": 5608
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/newboom1_blue.dds",
+    "bytes": 699216,
+    "sha256": "93a95d568c12a5126259df1f1ce9b9689d9eadbbf7a4cae64c3f807e46f8b87d",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/newboom1_blue.dds",
+    "installFile": "assets/private/dds/newboom1_blue.dds",
+    "id": "texture.newboom1_blue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave_sunblast2.dds",
+    "bytes": 22000,
+    "sha256": "0c48ab2aaf08251c4866e22a5d204923c01135fe74b3c0c83f9d24da54b13f0a",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave_sunblast2.dds",
+    "installFile": "assets/private/dds/shockwave_sunblast2.dds",
+    "id": "texture.shockwave_sunblast2.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/firestreak7blue.dds",
+    "bytes": 16512,
+    "sha256": "b683cc43cb9fbe2d137fddd366515d8ad80f1d796739f3e1b1f6e9d750d591b7",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/firestreak7blue.dds",
+    "installFile": "assets/private/dds/firestreak7blue.dds",
+    "id": "texture.firestreak7blue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/explosionbubble1.dds",
+    "bytes": 43832,
+    "sha256": "8cbaa2390b752393ed91170c6a1d86be04810b4d7d2f1b36e6df2cec49a20dda",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/explosionbubble1.dds",
+    "installFile": "assets/private/dds/explosionbubble1.dds",
+    "id": "texture.explosionbubble1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energyring1.dds",
+    "bytes": 43832,
+    "sha256": "41099e7a45586749076d126c9f32445fa83616ce45d5300826fcbf9c86c1979f",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyring1.dds",
+    "installFile": "assets/private/dds/energyring1.dds",
+    "id": "texture.energyring1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/mothership_diffuse_burnt.dds",
+    "bytes": 349680,
+    "sha256": "ddb6d09666755b6d09821fde2031408c9dee7f3a38624ac0afcb4fe934ab03d9",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/mothership_diffuse_burnt.dds",
+    "installFile": "assets/private/dds/mothership_diffuse_burnt.dds",
+    "id": "texture.mothership_diffuse_burnt.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/carrier_emissive_death.dds",
+    "bytes": 699192,
+    "sha256": "480100c98d998520fecad74015cac5f6786a0b3451124eb765b5a4abb2ed819f",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/carrier_emissive_death.dds",
+    "installFile": "assets/private/dds/carrier_emissive_death.dds",
+    "id": "texture.carrier_emissive_death.dds"
+  },
+  {
+    "installFile": "assets/private/dds/carrier_normal.dds",
+    "bytes": 1398260,
+    "version": "5.0.16.97563",
+    "id": "texture.carrier_normal.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/carrier_normal.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/carrier_normal.dds",
+    "sha256": "ca5d28c4e47303c6f40c1cd958011ca7bbe875ee5f25cad3c8472b561e487fa9"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/flame3blue_r1.dds",
+    "bytes": 65664,
+    "sha256": "e6ee7d109f8a865cad488dbbc813717a28e0d05c09f08f1172a7376e1d4f3f4e",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/flame3blue_r1.dds",
+    "installFile": "assets/private/dds/flame3blue_r1.dds",
+    "id": "texture.flame3blue_r1.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/bloodspillinvert.dds",
+    "installFile": "assets/private/dds/bloodspillinvert.dds",
+    "cachedFile": "assets/private/dds/bloodspillinvert.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.bloodspillinvert.dds",
+    "sha256": "99a96b1961ec5d917f56e33498ca24c66cceccf8f90041d4766cfb4fcdc8ffb7",
+    "bytes": 174904
+  },
+  {
+    "installFile": "assets/private/dds/bigwaves.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/bigwaves.dds",
+    "sha256": "89732a256d66baacbe2b57267ea1b7f486b35912fc1a3aa9eb57f0da18761602",
+    "id": "texture.bigwaves.dds",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/bigwaves.dds",
+    "verifiedCascBuild": true,
+    "bytes": 43860
+  },
+  {
+    "installFile": "assets/private/dds/bigwaves_strength.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/bigwaves_strength.dds",
+    "sha256": "3f829f430cfd9d9ee8b40fd03dc74b769ec6376914231e6217c37398b72a1e0d",
+    "id": "texture.bigwaves_strength.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/bigwaves_strength.dds",
+    "verifiedCascBuild": true,
+    "bytes": 43856
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disolvenoise.dds",
+    "installFile": "assets/private/dds/disolvenoise.dds",
+    "cachedFile": "assets/private/dds/disolvenoise.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.disolvenoise.dds",
+    "sha256": "c28d53bbf0a57ca3477e2476b7e9b49bc9fe4b97f03e9328ba897f95e843ae09",
+    "bytes": 43832
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyringtileblueblur.dds",
+    "sha256": "7695c730ed5daa5d33ae27574d0a1076ca8823edcf2526847f72f97da2eee325",
+    "bytes": 174904,
+    "id": "texture.energyringtileblueblur.dds",
+    "installFile": "assets/private/dds/energyringtileblueblur.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energyringtileblueblur.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disolvenoisechunky_liberty.dds",
+    "sha256": "090f3cff60aa542c3e453f547029cd28a74562ee4df6116b36d46d159511011b",
+    "bytes": 43832,
+    "id": "texture.disolvenoisechunky_liberty.dds",
+    "installFile": "assets/private/dds/disolvenoisechunky_liberty.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/disolvenoisechunky_liberty.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/smokelit.dds",
+    "installFile": "assets/private/dds/smokelit.dds",
+    "cachedFile": "assets/private/dds/smokelit.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.smokelit.dds",
+    "sha256": "7937f866e203c0ea6dcad8c4979977e7b3f64b58cd247719e807f20157e5e9bd",
+    "bytes": 22000
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blastmark3.dds",
+    "installFile": "assets/private/dds/blastmark3.dds",
+    "cachedFile": "assets/private/dds/blastmark3.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.blastmark3.dds",
+    "sha256": "8283bcebb7960add3670cad87dc959fcfb40a6905ea931c94eaf7d1940b02d3b",
+    "bytes": 22000
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blastmark3normal.dds",
+    "installFile": "assets/private/dds/blastmark3normal.dds",
+    "cachedFile": "assets/private/dds/blastmark3normal.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.blastmark3normal.dds",
+    "sha256": "2d2e922c3c1dd4222b570cdf0bdbb1d07977eef1484ce54db271520a66dbe826",
+    "bytes": 22004
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave1_burn1blue2.dds",
+    "sha256": "8c686577e07c7f1b641f38a058641fc8ea1af68c7f54ffff95f66e5b3b03ae35",
+    "bytes": 43832,
+    "id": "texture.shockwave1_burn1blue2.dds",
+    "installFile": "assets/private/dds/shockwave1_burn1blue2.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave1_burn1blue2.dds"
+  },
+  {
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/largesmoke2.dds",
+    "installFile": "assets/private/dds/largesmoke2.dds",
+    "cachedFile": "assets/private/dds/largesmoke2.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.largesmoke2.dds",
+    "sha256": "3a8eb22d370494e6f9a34dfe38fe91033ef878c318118710003c58136d7665c7",
+    "bytes": 87536
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/flame4bluesaturated.dds",
+    "sha256": "fd82565b245785d9d9deba6260ee56a67c9f248f400afb9ec28acbb892e0886b",
+    "bytes": 349680,
+    "id": "texture.flame4bluesaturated.dds",
+    "installFile": "assets/private/dds/flame4bluesaturated.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/flame4bluesaturated.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energytilewhite.dds",
+    "sha256": "b4e2786f63a5e322996b176daa7d444ca3d81f523f52819f9c37e850bff49cfe",
+    "bytes": 699192,
+    "id": "texture.energytilewhite.dds",
+    "installFile": "assets/private/dds/energytilewhite.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energytilewhite.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/largesmoke2emm2blue.dds",
+    "sha256": "171c16976c7f9875fd76b2a681134c13a7b7dcf5abc79e1a2426860af46ea5a1",
+    "bytes": 43832,
+    "id": "texture.largesmoke2emm2blue.dds",
+    "installFile": "assets/private/dds/largesmoke2emm2blue.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/largesmoke2emm2blue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energywave1_blue6.dds",
+    "sha256": "9599f21495a6a20cc0e13168919d8b7271100b5764e49925f40abc0ae8a0b559",
+    "bytes": 11080,
+    "id": "texture.energywave1_blue6.dds",
+    "installFile": "assets/private/dds/energywave1_blue6.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energywave1_blue6.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/lightning_10b.dds",
+    "sha256": "baac6c8c4e19def567586f53c4fe605695b5172b76a9993693190f68a35e27ed",
+    "bytes": 21992,
+    "id": "texture.lightning_10b.dds",
+    "installFile": "assets/private/dds/lightning_10b.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/lightning_10b.dds"
+  },
+  {
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/shockwavedisplacement1.dds",
+    "installFile": "assets/private/dds/shockwavedisplacement1.dds",
+    "cachedFile": "assets/private/dds/shockwavedisplacement1.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.shockwavedisplacement1.dds",
+    "sha256": "e0b1fba03f85e6bd343d1142d46953ae59646394fc1137bfe3e8d4934b952c32",
+    "bytes": 349684
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwavedisplacement1strength.dds",
+    "sha256": "e95680b6e45bc3497b62c2dbc565176d99089982b7f4dbe69da1565006fbd7d2",
+    "bytes": 349680,
+    "id": "texture.shockwavedisplacement1strength.dds",
+    "installFile": "assets/private/dds/shockwavedisplacement1strength.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwavedisplacement1strength.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/disolvenoiseemissiveblue.dds",
+    "sha256": "56d451ec63ed421ffd313a8fed6a1c4fc325035e4abd2b51045271b767f0547b",
+    "bytes": 43832,
+    "id": "texture.disolvenoiseemissiveblue.dds",
+    "installFile": "assets/private/dds/disolvenoiseemissiveblue.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/disolvenoiseemissiveblue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave1_burn1blue1.dds",
+    "sha256": "f9abd57ba72c7a1eb4f8a2e4d9dcab9e4550a8c14ec4456eecdcc43ee022e7af",
+    "bytes": 87536,
+    "id": "texture.shockwave1_burn1blue1.dds",
+    "installFile": "assets/private/dds/shockwave1_burn1blue1.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave1_burn1blue1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/glow_blue3tail.dds",
+    "sha256": "4f8388972e95eb0ee25aefda8a0740daabf124aa4a3970af0ecd0583de8375de",
+    "bytes": 5648,
+    "id": "texture.glow_blue3tail.dds",
+    "installFile": "assets/private/dds/glow_blue3tail.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/glow_blue3tail.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energyring4blue.dds",
+    "bytes": 174904,
+    "sha256": "a6021614b62918d4251d23676402a3f9ee2d8cdbc6eb0810e2bf71f7e9b275de",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyring4blue.dds",
+    "installFile": "assets/private/dds/energyring4blue.dds",
+    "id": "texture.energyring4blue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/plasmafield1_purple.dds",
+    "bytes": 87536,
+    "sha256": "366263e4434807dc57beb4557d26b4e15d80af05b1f4c8ae63f23b96b9538630",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/plasmafield1_purple.dds",
+    "installFile": "assets/private/dds/plasmafield1_purple.dds",
+    "id": "texture.plasmafield1_purple.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave1_blue.dds",
+    "sha256": "3df923af29008e9a6621ad108bbc52e0552757ffe00bc6faf70d7b147b64dc3c",
+    "bytes": 349680,
+    "id": "texture.shockwave1_blue.dds",
+    "installFile": "assets/private/dds/shockwave1_blue.dds",
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave1_blue.dds"
+  },
+  {
+    "installFile": "assets/private/dds/smokewispy10.dds",
+    "bytes": 87536,
+    "version": "5.0.16.97563",
+    "id": "texture.smokewispy10.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/smokewispy10.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/smokewispy10.dds",
+    "sha256": "ced420c750c376e1daea31626cdc8d6651bec6e31a8f965875b56e3b7c85dda3"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/tesla_particle01.dds",
+    "bytes": 8320,
+    "sha256": "5dfb913af6339a2374f64aae9415e429679d4be3409026204facb6bfc17b7e1a",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/tesla_particle01.dds",
+    "installFile": "assets/private/dds/tesla_particle01.dds",
+    "id": "texture.tesla_particle01.dds"
+  },
+  {
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/glow_white1.dds",
+    "installFile": "assets/private/dds/glow_white1.dds",
+    "cachedFile": "assets/private/dds/glow_white1.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.glow_white1.dds",
+    "sha256": "ede4e929e3b6d0c4820bf080c35afefebd681a73487f11031bd41da4fc5cd6d0",
+    "bytes": 22000
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/fireanim_x4grey.dds",
+    "bytes": 699216,
+    "sha256": "7d4e0957adb44febb10a6ed123f4e5497f464a77c9a90cbd9911e4c9e42e29d4",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/fireanim_x4grey.dds",
+    "installFile": "assets/private/dds/fireanim_x4grey.dds",
+    "id": "texture.fireanim_x4grey.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/genericglow64.dds",
+    "bytes": 5616,
+    "sha256": "6532f368e1c0ff5d1db2593e85e71d3ebc359af634e3b2d8096acf2e59a4977c",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/genericglow64.dds",
+    "installFile": "assets/private/dds/genericglow64.dds",
+    "id": "texture.genericglow64.dds"
+  },
+  {
+    "installFile": "assets/private/dds/zealot_diffuse.dds",
+    "bytes": 349680,
+    "version": "5.0.16.97563",
+    "id": "texture.zealot_diffuse.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/zealot_diffuse.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/zealot_diffuse.dds",
+    "sha256": "561ccb453cd54563ffaeb9a313ae2c8f6268fa1a5dc6831711d2c00146a3736d"
+  },
+  {
+    "installFile": "assets/private/dds/zealot_specular.dds",
+    "bytes": 349680,
+    "version": "5.0.16.97563",
+    "id": "texture.zealot_specular.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/zealot_specular.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/zealot_specular.dds",
+    "sha256": "8ce8b6930d362f40a10e7d8b90a1eafd58a3f954e2a9ae0ff38f2af0054679a7"
+  },
+  {
+    "installFile": "assets/private/dds/zealot_normal.dds",
+    "bytes": 1398260,
+    "version": "5.0.16.97563",
+    "id": "texture.zealot_normal.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/zealot_normal.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/zealot_normal.dds",
+    "sha256": "d0df508a3f9d78c791387e1c4edc3f178a3c85b1a202d1242af49ca3ee13a2f5"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/firetail2_white.dds",
+    "bytes": 22000,
+    "sha256": "2e421a59583dd39849fc069b8e2221e1175bad9de2e3e432b1f885053e1e18c7",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/firetail2_white.dds",
+    "installFile": "assets/private/dds/firetail2_white.dds",
+    "id": "texture.firetail2_white.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/cyberwatergrid3.dds",
+    "bytes": 349680,
+    "sha256": "3cdce77d2fb4c1d849cdf2fdab276d9c9263ffc91663bbd1571fc8d6c8deded5",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/cyberwatergrid3.dds",
+    "installFile": "assets/private/dds/cyberwatergrid3.dds",
+    "id": "texture.cyberwatergrid3.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/reflection_blue.dds",
+    "bytes": 65744,
+    "sha256": "820296f1b2d91a7cc383b5b6367b72c093e67db8fb2916920503b7a0c30a7cf2",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reflection_blue.dds",
+    "installFile": "assets/private/dds/reflection_blue.dds",
+    "id": "texture.reflection_blue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/storm_crystalized01.dds",
+    "bytes": 43832,
+    "sha256": "748d394c4ade8f92c79e0ce23ba1d4cf6938c7f8ac32f97a2b2eba8393b2c950",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_crystalized01.dds",
+    "installFile": "assets/private/dds/storm_crystalized01.dds",
+    "id": "texture.storm_crystalized01.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/emergytrail_b.dds",
+    "bytes": 65664,
+    "sha256": "4c42c52541271a3ac6c75952f63fd45c1c9cdb61263fa9c3a4fca2afa2deed82",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/emergytrail_b.dds",
+    "installFile": "assets/private/dds/emergytrail_b.dds",
+    "id": "texture.emergytrail_b.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/grad_slash_alpha1.dds",
+    "bytes": 43856,
+    "sha256": "0d7af963e161f9187d2bc1cc1068c06d4582ba2abcb93c8b0a80597040228f3a",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/grad_slash_alpha1.dds",
+    "installFile": "assets/private/dds/grad_slash_alpha1.dds",
+    "id": "texture.grad_slash_alpha1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/flare1_tc_512_blue.dds",
+    "bytes": 349680,
+    "sha256": "066e5ed98f044b77ad1988aa784fb7877ca299864b93d7a532b8147b58df8ca3",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/flare1_tc_512_blue.dds",
+    "installFile": "assets/private/dds/flare1_tc_512_blue.dds",
+    "id": "texture.flare1_tc_512_blue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/glow_blue4.dds",
+    "bytes": 11064,
+    "sha256": "f7db1aed100c55114684b7d6a03a19401fd2475636eb9eee64cee0737b13901b",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/glow_blue4.dds",
+    "installFile": "assets/private/dds/glow_blue4.dds",
+    "id": "texture.glow_blue4.dds"
+  },
+  {
+    "installFile": "assets/private/dds/tronsquare1_blue3.dds",
+    "bytes": 22000,
+    "version": "5.0.16.97563",
+    "id": "texture.tronsquare1_blue3.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/tronsquare1_blue3.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/tronsquare1_blue3.dds",
+    "sha256": "e5f3a03d243d961484000a3527281610e906998b4641ddce406862cd5ca502e7"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/glow_hot_blue1.dds",
+    "bytes": 11064,
+    "sha256": "f9526f9168ecca2b644126bc3e0adc271d3e968f771183c8a3bf7255376264e6",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/glow_hot_blue1.dds",
+    "installFile": "assets/private/dds/glow_hot_blue1.dds",
+    "id": "texture.glow_hot_blue1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/goosquirtrandom_r1sculpted_water.dds",
+    "bytes": 349680,
+    "sha256": "acacc068b7b923498c357d14d67f8c2dafbfa1c54f794611732f0a9640009ce1",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/goosquirtrandom_r1sculpted_water.dds",
+    "installFile": "assets/private/dds/goosquirtrandom_r1sculpted_water.dds",
+    "id": "texture.goosquirtrandom_r1sculpted_water.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/plasmaflare1.dds",
+    "bytes": 87536,
+    "sha256": "4e24b7515e01cd70744a150b1837d598f5d5eaf2d15a36c7a3af88342765fa72",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/plasmaflare1.dds",
+    "installFile": "assets/private/dds/plasmaflare1.dds",
+    "id": "texture.plasmaflare1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/reaver_scarab_diffuse.dds",
+    "bytes": 174904,
+    "sha256": "ce542b2b09b6dd83c588ebc052dee4ffff9c153354fe840269e2b40e2d6132b4",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reaver_scarab_diffuse.dds",
+    "installFile": "assets/private/dds/reaver_scarab_diffuse.dds",
+    "id": "texture.reaver_scarab_diffuse.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/reaver_scarab_spec.dds",
+    "bytes": 174904,
+    "sha256": "b438a1da4aff51dbfd1c997077b1d778a311d8715ec9b9f628b3122cc0ef4150",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reaver_scarab_spec.dds",
+    "installFile": "assets/private/dds/reaver_scarab_spec.dds",
+    "id": "texture.reaver_scarab_spec.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/reaver_scarab_emissive.dds",
+    "bytes": 174904,
+    "sha256": "71771bd13df6396db727649f135fac2441fb4eae145fb8dab13a97d3b342351d",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reaver_scarab_emissive.dds",
+    "installFile": "assets/private/dds/reaver_scarab_emissive.dds",
+    "id": "texture.reaver_scarab_emissive.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/reaver_scarab_normal.dds",
+    "bytes": 349684,
+    "sha256": "bb639445416b7cd8bbae403b3b89f065bb2e4e6398b4064e19bbee063f7693d2",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/reaver_scarab_normal.dds",
+    "installFile": "assets/private/dds/reaver_scarab_normal.dds",
+    "id": "texture.reaver_scarab_normal.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/storm_energytile01_redorange_c.dds",
+    "bytes": 174904,
+    "sha256": "d67151c5fa7e08edf0a1da72fb994c6ac238931f479a249dab31e8147390bb0f",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_energytile01_redorange_c.dds",
+    "installFile": "assets/private/dds/storm_energytile01_redorange_c.dds",
+    "id": "texture.storm_energytile01_redorange_c.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/flare2b_red.dds",
+    "bytes": 43832,
+    "sha256": "fd731979ed346798f191e1b44d7da37b79d56114c4e4af4eeefba1e7ebfe3a9d",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/flare2b_red.dds",
+    "installFile": "assets/private/dds/flare2b_red.dds",
+    "id": "texture.flare2b_red.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/storm_rippleenergyred01.dds",
+    "bytes": 43832,
+    "sha256": "2773ca4049bb2c9fc5ec5f4f3f73c9e8b9707b9e559bf11c4436d2dc4d0fc908",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_rippleenergyred01.dds",
+    "installFile": "assets/private/dds/storm_rippleenergyred01.dds",
+    "id": "texture.storm_rippleenergyred01.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/firetile6_red.dds",
+    "bytes": 87536,
+    "sha256": "7b70b9d2eedd5baeb7c46c4dc356059651c228fe232422404dd0983bb30490e5",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/firetile6_red.dds",
+    "installFile": "assets/private/dds/firetile6_red.dds",
+    "id": "texture.firetile6_red.dds"
+  },
+  {
+    "bytes": 349680,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyringtilered.dds",
+    "verifiedCascBuild": true,
+    "sha256": "a16972dd711705160719e22817b77be1d904956d05f5cd9f6199d5bfb2f37ee0",
+    "cachedFile": "assets/private/dds/energyringtilered.dds",
+    "version": "5.0.16.97563",
+    "installFile": "assets/private/dds/energyringtilered.dds",
+    "id": "texture.energyringtilered.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/storm_fb_tasslightning_red.dds",
+    "bytes": 174904,
+    "sha256": "136dc1d37b5a7ee93e180a3bdf06e2a995a4d5aa5158f49fed62df85b466bf16",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_fb_tasslightning_red.dds",
+    "installFile": "assets/private/dds/storm_fb_tasslightning_red.dds",
+    "id": "texture.storm_fb_tasslightning_red.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/storm_firetile2_yellow.dds",
+    "bytes": 87536,
+    "sha256": "914c094dc28f0288dce4d9a286fa0311f7c74f8e0912e4601b45b23ea29b621b",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_firetile2_yellow.dds",
+    "installFile": "assets/private/dds/storm_firetile2_yellow.dds",
+    "id": "texture.storm_firetile2_yellow.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/storm_fb_whispyexplosion01.dds",
+    "bytes": 1398256,
+    "sha256": "00fbff9c5b8a8e4dd3a041bea677fd7c42db733165e02c70646e45218f2ea447",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_fb_whispyexplosion01.dds",
+    "installFile": "assets/private/dds/storm_fb_whispyexplosion01.dds",
+    "id": "texture.storm_fb_whispyexplosion01.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energyringwhite.dds",
+    "bytes": 87536,
+    "sha256": "ce35474aad1d7fb0e9127882144fbe8685e712979d43a2d3e2618c0b9a7277b2",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyringwhite.dds",
+    "installFile": "assets/private/dds/energyringwhite.dds",
+    "id": "texture.energyringwhite.dds"
+  },
+  {
+    "installFile": "assets/private/dds/plasmafield2.dds",
+    "bytes": 87536,
+    "version": "5.0.16.97563",
+    "id": "texture.plasmafield2.dds",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/plasmafield2.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/plasmafield2.dds",
+    "sha256": "4b0bbc1860cba6a1fe50a7742102b79fea40cfc690c075e80cc2bb7251443ae4"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/burntembersblue.dds",
+    "bytes": 43832,
+    "sha256": "e760590b257a58ee64b407cefff6d43177fb7b24cfa0216a35966c0005184d21",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/burntembersblue.dds",
+    "installFile": "assets/private/dds/burntembersblue.dds",
+    "id": "texture.burntembersblue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energyring4bluea.dds",
+    "bytes": 349680,
+    "sha256": "16d79790d32ac215650d61d4728f1af69eecf31234f72a10868cee9ccb0d8262",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyring4bluea.dds",
+    "installFile": "assets/private/dds/energyring4bluea.dds",
+    "id": "texture.energyring4bluea.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/lightning_10.dds",
+    "bytes": 21992,
+    "sha256": "6689b806d41f04be8e6aed00b3ec9831bd9349d4d50c8b7c717c79a22c844a42",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/lightning_10.dds",
+    "installFile": "assets/private/dds/lightning_10.dds",
+    "id": "texture.lightning_10.dds"
+  },
+  {
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/grad2b.dds",
+    "installFile": "assets/private/dds/grad2b.dds",
+    "cachedFile": "assets/private/dds/grad2b.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.grad2b.dds",
+    "sha256": "4c77e8a85c164b8b99074100116156b8058748f8cafc1e8cbe4d41a110bb2781",
+    "bytes": 5616
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/grad2d_swarm.dds",
+    "bytes": 11088,
+    "sha256": "5f3695fef14191d786e693b4ef3e9a33d371f38748765bb622dde90fedf9bb42",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/grad2d_swarm.dds",
+    "installFile": "assets/private/dds/grad2d_swarm.dds",
+    "id": "texture.grad2d_swarm.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/grad_sym1.dds",
+    "bytes": 87536,
+    "sha256": "462f1680f801e7e725e69d18dd3af9695c0789a1893302d5b29eb9aef6a10785",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/grad_sym1.dds",
+    "installFile": "assets/private/dds/grad_sym1.dds",
+    "id": "texture.grad_sym1.dds"
+  },
+  {
+    "installFile": "assets/private/dds/smoketile5.dds",
+    "bytes": 87536,
+    "version": "5.0.16.97563",
+    "id": "texture.smoketile5.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/smoketile5.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/smoketile5.dds",
+    "sha256": "0bacd9303102e8727a0db85286e3ae331a56912690467a411c4bb6958c59e435"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/plasmafield1.dds",
+    "bytes": 43832,
+    "sha256": "e38a307f5743ec4d52d60234e2b26e0083b3880f50143d030a9ff5c11e2c6dd3",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/plasmafield1.dds",
+    "installFile": "assets/private/dds/plasmafield1.dds",
+    "id": "texture.plasmafield1.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyring3.dds",
+    "installFile": "assets/private/dds/energyring3.dds",
+    "cachedFile": "assets/private/dds/energyring3.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.energyring3.dds",
+    "sha256": "e9f9ef87cff8ba3ade332311793e3fac61020730bf84e2e799c31774cc1ce7ed",
+    "bytes": 65664
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/fractalsmoke1.dds",
+    "bytes": 349680,
+    "sha256": "b0c9c1c549c9827080c968659dfb9fc663f393eca5ceb006ecd628155a095ce9",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/fractalsmoke1.dds",
+    "installFile": "assets/private/dds/fractalsmoke1.dds",
+    "id": "texture.fractalsmoke1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energyring3purple.dds",
+    "bytes": 87536,
+    "sha256": "1e21d547c995995cf7bfc3c41e6b36213aa4a5a7afdcd9c9005958111c5b83c7",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyring3purple.dds",
+    "installFile": "assets/private/dds/energyring3purple.dds",
+    "id": "texture.energyring3purple.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/storm_lightning05.dds",
+    "bytes": 87568,
+    "sha256": "5b90245f220a43c40d93f9da7e6b132888803af60ff80ef338d4a1dd1c0e0f2f",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_lightning05.dds",
+    "installFile": "assets/private/dds/storm_lightning05.dds",
+    "id": "texture.storm_lightning05.dds"
+  },
+  {
+    "installFile": "assets/private/dds/energyring4purplea.dds",
+    "bytes": 349680,
+    "version": "5.0.16.97563",
+    "id": "texture.energyring4purplea.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyring4purplea.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/energyring4purplea.dds",
+    "sha256": "87fd56816291e28800edefd35ba6a39c60490c863703b376ac5236f2d8159a33"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave_portal1_orange.dds",
+    "bytes": 87536,
+    "sha256": "dbf8b7d6dc78ea1c87baf900ba81c63a8c86024e467fa0195b32143922f9d9f5",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave_portal1_orange.dds",
+    "installFile": "assets/private/dds/shockwave_portal1_orange.dds",
+    "id": "texture.shockwave_portal1_orange.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/storm_energytile01_orange.dds",
+    "bytes": 174904,
+    "sha256": "a01742cd15a917d4b4be9bf9fc458d1c0963f1edd2058a5768eb3c600705c92b",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/storm_energytile01_orange.dds",
+    "installFile": "assets/private/dds/storm_energytile01_orange.dds",
+    "id": "texture.storm_energytile01_orange.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave1_warp1red_swarm.dds",
+    "bytes": 87536,
+    "sha256": "ce34c855a44ca7dc57818a86586bf93e37bffde8a2d062db83ee025303add8f6",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave1_warp1red_swarm.dds",
+    "installFile": "assets/private/dds/shockwave1_warp1red_swarm.dds",
+    "id": "texture.shockwave1_warp1red_swarm.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/tronsquare2_gold.dds",
+    "bytes": 11064,
+    "sha256": "b04336636676595f164827703b320092975c8376fe1e2ceb45dcb51f5187ed60",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/tronsquare2_gold.dds",
+    "installFile": "assets/private/dds/tronsquare2_gold.dds",
+    "id": "texture.tronsquare2_gold.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave_invertsunblast.dds",
+    "bytes": 87536,
+    "sha256": "5748c12319778fc8cd9e9a649f9decdd79b91c539f1f3e79351e6de4b9f51002",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave_invertsunblast.dds",
+    "installFile": "assets/private/dds/shockwave_invertsunblast.dds",
+    "id": "texture.shockwave_invertsunblast.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave_fx_5_orange.dds",
+    "bytes": 174904,
+    "sha256": "872b45f87ed61d6b3d78128e607b1ed44374b4ac0702ea337f5795a1893fcc84",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave_fx_5_orange.dds",
+    "installFile": "assets/private/dds/shockwave_fx_5_orange.dds",
+    "id": "texture.shockwave_fx_5_orange.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave1_goobw.dds",
+    "bytes": 349680,
+    "sha256": "04bd7737ebf8c0dee824cf0832707563fdd78666aa007a123f9ef5053eaa571e",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave1_goobw.dds",
+    "installFile": "assets/private/dds/shockwave1_goobw.dds",
+    "id": "texture.shockwave1_goobw.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/energyripples1.dds",
+    "bytes": 21992,
+    "sha256": "44537367f7448ffd68637306c21d9129c99c20ef2bede83dc306b93fba689b66",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/energyripples1.dds",
+    "installFile": "assets/private/dds/energyripples1.dds",
+    "id": "texture.energyripples1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/cyberwatergrid4.dds",
+    "bytes": 174904,
+    "sha256": "cc2fa173dec9af5aea4a99f57827a94dd0c6790bca3dd0f2a34fdceb9c28b46e",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/cyberwatergrid4.dds",
+    "installFile": "assets/private/dds/cyberwatergrid4.dds",
+    "id": "texture.cyberwatergrid4.dds"
+  },
+  {
+    "installFile": "assets/private/dds/plasmafield2green.dds",
+    "bytes": 43832,
+    "version": "5.0.16.97563",
+    "id": "texture.plasmafield2green.dds",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/plasmafield2green.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/plasmafield2green.dds",
+    "sha256": "4b3ba15d335953c683c176ee48a16eb7be6b0f191594522df87b5d11827a7cd8"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave_techgreen1.dds",
+    "bytes": 174904,
+    "sha256": "2bac4e4d70e3286ceabf3d84caa3f3c9ad0132e7cdb7f16757b5f6c1c8dd9cd2",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave_techgreen1.dds",
+    "installFile": "assets/private/dds/shockwave_techgreen1.dds",
+    "id": "texture.shockwave_techgreen1.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/blinkalphaadd3.dds",
+    "bytes": 43848,
+    "sha256": "34cd47c16bdbc629eb0dded2dab313344e90f47d5e13f09751ccd77026d7cf8e",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/blinkalphaadd3.dds",
+    "installFile": "assets/private/dds/blinkalphaadd3.dds",
+    "id": "texture.blinkalphaadd3.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/flare1_blue.dds",
+    "bytes": 87536,
+    "sha256": "20fe3c3cb77817ab5dbc56d4242e73c36039275019366fba379a28bacbf48294",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/flare1_blue.dds",
+    "installFile": "assets/private/dds/flare1_blue.dds",
+    "id": "texture.flare1_blue.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/flare1_green.dds",
+    "bytes": 87536,
+    "sha256": "32b790e5cd8f2c73ff08321a557f7d6cd27e7117c0c8bbc74d857ab164e0d1f3",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/flare1_green.dds",
+    "installFile": "assets/private/dds/flare1_green.dds",
+    "id": "texture.flare1_green.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/shockwave1_warp1aqua.dds",
+    "bytes": 87536,
+    "sha256": "5760963fc719d8e549479fbbb42ae015447e7fd65493e829205a4bef98227294",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/shockwave1_warp1aqua.dds",
+    "installFile": "assets/private/dds/shockwave1_warp1aqua.dds",
+    "id": "texture.shockwave1_warp1aqua.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/glow_green5.dds",
+    "bytes": 11064,
+    "sha256": "325c5aa98f8c9043c82e8086891e265c995e3bd38a250f2a7edc8aa814c337d2",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/glow_green5.dds",
+    "installFile": "assets/private/dds/glow_green5.dds",
+    "id": "texture.glow_green5.dds"
+  },
+  {
+    "installFile": "assets/private/dds/fractaldisplacement2.dds",
+    "bytes": 87540,
+    "version": "5.0.16.97563",
+    "id": "texture.fractaldisplacement2.dds",
+    "sourcePath": "mods/core.sc2mod/base.sc2assets/Assets/Textures/fractaldisplacement2.dds",
+    "verifiedCascBuild": true,
+    "cachedFile": "assets/private/dds/fractaldisplacement2.dds",
+    "sha256": "5b8db23ef4b614b29f867426e44a74199973109832d477c6860345b335845460"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/smoke_wispy11bas.dds",
+    "bytes": 87536,
+    "sha256": "7ea661b3c3e8d1bc69fb8284c9f78247f008421cb020af7553641a4f39769131",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/smoke_wispy11bas.dds",
+    "installFile": "assets/private/dds/smoke_wispy11bas.dds",
+    "id": "texture.smoke_wispy11bas.dds"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/pylon_diffuse.dds",
+    "id": "texture.pylon_diffuse.dds",
+    "sha256": "c0a34cec04dbad3c3952829d6ebe47d86c237571e909f93176715317509fb933",
+    "installFile": "assets/private/dds/pylon_diffuse.dds",
+    "cachedFile": "assets/private/dds/pylon_diffuse.dds",
+    "verifiedCascBuild": true,
+    "bytes": 349680,
+    "version": "5.0.16.97563"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/pylon_specular.dds",
+    "id": "texture.pylon_specular.dds",
+    "sha256": "dfdf0b4e28ca15382526024201b0633b159522bef1b6c07b6cd62e7d987444af",
+    "installFile": "assets/private/dds/pylon_specular.dds",
+    "cachedFile": "assets/private/dds/pylon_specular.dds",
+    "verifiedCascBuild": true,
+    "bytes": 349680,
+    "version": "5.0.16.97563"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/pylon_emissive.dds",
+    "id": "texture.pylon_emissive.dds",
+    "sha256": "b539300dd9ed1a3798496f05683f9fc4a9456ed162079a91e4d8e1064f7e7725",
+    "installFile": "assets/private/dds/pylon_emissive.dds",
+    "cachedFile": "assets/private/dds/pylon_emissive.dds",
+    "verifiedCascBuild": true,
+    "bytes": 349680,
+    "version": "5.0.16.97563"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/pylon_normal.dds",
+    "id": "texture.pylon_normal.dds",
+    "sha256": "6a939dbcfeaba8052eec8757a5143bc31ad3df10008ec37f2d41ba100400bcd8",
+    "installFile": "assets/private/dds/pylon_normal.dds",
+    "cachedFile": "assets/private/dds/pylon_normal.dds",
+    "verifiedCascBuild": true,
+    "bytes": 349684,
+    "version": "5.0.16.97563"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/envirotest2.dds",
+    "id": "texture.envirotest2.dds",
+    "sha256": "d155364e4b8f788c2961e9c06463f749814804cacc22a6bea502c3790bcc0511",
+    "installFile": "assets/private/dds/envirotest2.dds",
+    "cachedFile": "assets/private/dds/envirotest2.dds",
+    "verifiedCascBuild": true,
+    "bytes": 87536,
+    "version": "5.0.16.97563"
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-unit-terran-marauder.dds",
+    "installFile": "assets/private/dds/btn-unit-terran-marauder.dds",
+    "cachedFile": "assets/private/dds/btn-unit-terran-marauder.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.btn-unit-terran-marauder.dds",
+    "sha256": "8581f9c929230b0a10437995ac3d4e1801ef7cc6a9f92027a3f0ceb56010b50a",
+    "bytes": 5904
+  },
+  {
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-unit-zerg-hydralisk.dds",
+    "installFile": "assets/private/dds/btn-unit-zerg-hydralisk.dds",
+    "cachedFile": "assets/private/dds/btn-unit-zerg-hydralisk.dds",
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "id": "texture.btn-unit-zerg-hydralisk.dds",
+    "sha256": "b3c98dffe5c480137feec48a90ea24ec6b4c7fca91d425bb7df7c83aa77b7f7f",
+    "bytes": 5904
+  },
+  {
+    "bytes": 5904,
+    "cachedFile": "assets/private/dds/btn-unit-terran-marineraynorhev.dds",
+    "verifiedCascBuild": true,
+    "id": "texture.btn-unit-terran-marineraynorhev.dds",
+    "sourcePath": "campaigns/liberty.sc2campaign/base.sc2assets/Assets/Textures/btn-unit-terran-marineraynorhev.dds",
+    "sha256": "f6fee76037ea8ef85b1ef02b1323a17e84489fd2d221847a1569dd17beeae1f5",
+    "installFile": "assets/private/dds/btn-unit-terran-marineraynorhev.dds",
+    "version": "5.0.16.97563"
+  },
+  {
+    "bytes": 5904,
+    "cachedFile": "assets/private/dds/btn-unit-terran-marinetychus.dds",
+    "verifiedCascBuild": true,
+    "id": "texture.btn-unit-terran-marinetychus.dds",
+    "sourcePath": "campaigns/liberty.sc2campaign/base.sc2assets/Assets/Textures/btn-unit-terran-marinetychus.dds",
+    "sha256": "6f077badf980b7a0e5787a5d5b409291a72169b7e953c16da9c839be0749c3b1",
+    "installFile": "assets/private/dds/btn-unit-terran-marinetychus.dds",
+    "version": "5.0.16.97563"
+  },
+  {
+    "bytes": 5904,
+    "cachedFile": "assets/private/dds/btn-unit-terran-nova.dds",
+    "verifiedCascBuild": true,
+    "id": "texture.btn-unit-terran-nova.dds",
+    "sourcePath": "campaigns/liberty.sc2campaign/base.sc2assets/Assets/Textures/btn-unit-terran-nova.dds",
+    "sha256": "661481e64a7052d69abcad43377905d89c27a9a63cfccf6ecaba34df9bb62d7b",
+    "installFile": "assets/private/dds/btn-unit-terran-nova.dds",
+    "version": "5.0.16.97563"
+  },
+  {
+    "sha256": "78c848aea2e6e5587fbcdc8601ccb31cd171db569024d4e766840bc560a9226e",
+    "cachedFile": "assets/private/dds/btn-ability-terran-penetratorround.dds",
+    "bytes": 5904,
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-ability-terran-penetratorround.dds",
+    "id": "texture.btn-ability-terran-penetratorround.dds",
+    "installFile": "assets/private/dds/btn-ability-terran-penetratorround.dds"
+  },
+  {
+    "sha256": "77e033b7e939a2ed1ade828bfa93f269557c4c215eb9151b672b0ab99408cc1c",
+    "cachedFile": "assets/private/dds/btn-ability-terran-punishergrenade-color.dds",
+    "bytes": 5904,
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-ability-terran-punishergrenade-color.dds",
+    "id": "texture.btn-ability-terran-punishergrenade-color.dds",
+    "installFile": "assets/private/dds/btn-ability-terran-punishergrenade-color.dds"
+  },
+  {
+    "sha256": "44c53acad8ba4f9c19e7beb73203c9f316df003a7f139e547f09cedf5620aeea",
+    "cachedFile": "assets/private/dds/btn-ability-terran-snipe-color.dds",
+    "bytes": 5904,
+    "version": "5.0.16.97563",
+    "verifiedCascBuild": true,
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-ability-terran-snipe-color.dds",
+    "id": "texture.btn-ability-terran-snipe-color.dds",
+    "installFile": "assets/private/dds/btn-ability-terran-snipe-color.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/btn-unit-protoss-darktemplar.dds",
+    "bytes": 5904,
+    "sha256": "804f8ce06f07f89b68dbb77340b82407a1fd8a7c8081f7b6851ffff70e05f8ee",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-unit-protoss-darktemplar.dds",
+    "installFile": "assets/private/dds/btn-unit-protoss-darktemplar.dds",
+    "id": "texture.btn-unit-protoss-darktemplar.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/btn-unit-protoss-alarak-taldarim-supplicant.dds",
+    "bytes": 23232,
+    "sha256": "01b8b5cb9761f9192f1062be28c8093371fd08d0aa8f3a6423adafdde1668e67",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-unit-protoss-alarak-taldarim-supplicant.dds",
+    "installFile": "assets/private/dds/btn-unit-protoss-alarak-taldarim-supplicant.dds",
+    "id": "texture.btn-unit-protoss-alarak-taldarim-supplicant.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/btn-unit-protoss-reaver.dds",
+    "bytes": 5904,
+    "sha256": "8461aed80e1a56bc5dc706f57e900277f14acb0dce55c99b87bac3f34b65da9d",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-unit-protoss-reaver.dds",
+    "installFile": "assets/private/dds/btn-unit-protoss-reaver.dds",
+    "id": "texture.btn-unit-protoss-reaver.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/btn-unit-protoss-disruptor.dds",
+    "bytes": 23232,
+    "sha256": "dfe7e914f6a09b1740c75217ea5bd8ac597cdd884ef429b2e933dafdf6c7f9e2",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-unit-protoss-disruptor.dds",
+    "installFile": "assets/private/dds/btn-unit-protoss-disruptor.dds",
+    "id": "texture.btn-unit-protoss-disruptor.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/btn-unit-protoss-tempest.dds",
+    "bytes": 5904,
+    "sha256": "47ba91217b543e5c6fdaca00c7b2fa5b11318d57c3b1ce2e9c044b17e36d098f",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-unit-protoss-tempest.dds",
+    "installFile": "assets/private/dds/btn-unit-protoss-tempest.dds",
+    "id": "texture.btn-unit-protoss-tempest.dds"
+  },
+  {
+    "verifiedCascBuild": true,
+    "version": "5.0.16.97563",
+    "cachedFile": "assets/private/dds/btn-unit-protoss-mothership.dds",
+    "bytes": 5904,
+    "sha256": "5da5f8f3f89384f28413b40d19ad8912b81c327bcdf6fdb172aa8e4d972ca2c0",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Textures/btn-unit-protoss-mothership.dds",
+    "installFile": "assets/private/dds/btn-unit-protoss-mothership.dds",
+    "id": "texture.btn-unit-protoss-mothership.dds"
+  }
+]

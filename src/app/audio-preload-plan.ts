@@ -1,3 +1,4 @@
+import {psionicCueBanks} from '../render/effects/psionic-audio';
 import {SOUND_DATA,ZERG_SIX_SOUND_CUES} from '../render/effects/audio-source-data';
 import {FAMILIES_BY_RACE,type Race} from '../data/races';
 import {campaignPreloadModels} from './battle-preload-plan';
@@ -11,6 +12,7 @@ export function audioPreloadBanks(race:Race,stage:number,identities:Iterable<{un
  if(keys.has('battlecruiser'))keys.add('hero:yamato_battlecruiser');
  const combat=new Set<string>(),dialogue=new Set<string>();
  const add=(v:unknown)=>{if(typeof v==='string'){if(SOUND_DATA.banks[v])combat.add(v);}else if(v&&typeof v==='object')for(const value of Object.values(v))add(value);};
+ if(race==='protoss')add(psionicCueBanks);
  if(sword)add(SOUND_DATA.weapons.zealot);
  if(keys.has('ghost')){add(SOUND_DATA.skills.six_weak);add(SOUND_DATA.skills.six_interfere);}
  if(keys.has('raven'))add(SOUND_DATA.skills.six_shredder);

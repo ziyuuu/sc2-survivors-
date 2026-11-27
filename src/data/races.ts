@@ -1,3 +1,4 @@
+import {PROTOSS_SIX} from './protoss-six';
 import {ZERG_SIX,type ZergSixChild} from './zerg-six';
 
 /** Explicit race and allegiance; owner identifies the allied/enemy combat side. */
@@ -15,7 +16,7 @@ export const inheritedRank = (rank:number) => 1 + Math.floor((Math.max(1,rank)-1
 export const FAMILIES_BY_RACE = {
  terran:['marine','marauder','reaper','hellion','tank','thor','viking','banshee','medivac','science_vessel','ghost','widow_mine','cyclone','raven','liberator','battlecruiser'],
  zerg:['zergling','baneling','roach','ravager','hydralisk','queen','lurker','mutalisk','corruptor','ultralisk',...ZERG_SIX],
- protoss:['zealot','adept','stalker','sentry','immortal','colossus','high_templar','phoenix','void_ray','carrier'],
+ protoss:['zealot','adept','stalker','sentry','immortal','colossus','high_templar','phoenix','void_ray','carrier',...PROTOSS_SIX],
 } as const;
 export const EVOLVED_FAMILIES=['evolution_queen','evolution_xenomorph'] as const;
 export type EvolvedFamily=typeof EVOLVED_FAMILIES[number];

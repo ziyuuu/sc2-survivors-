@@ -1,0 +1,279 @@
+{
+  "branch": "protoss-psionic",
+  "prefix": "PSI-",
+  "currency": ["minerals", "gas"],
+  "basePrices": {"W":[50,0],"G":[90,20],"B":[150,50],"P":[225,90],"N":[0,0],"O":[0,0]},
+  "orangeMaturitySeconds": [0, 120, 240],
+  "cards": [
+    {
+      "id": "PSI-W01", "name": "灵能武器", "event": "weapon.primary", "state": "member/round",
+      "params": {"chancePct":[30,40,50],"headAPct":[35,40,45],"extraJumps":[2,3,4],"fallbackAPct":10,"hopPct":75,"hopRadius":3},
+      "handler": "近战主靶先判；成功以链首替换附伤，依次选最近未中合法靶，断链即停。",
+      "acceptance": "Ⅰ档 A=100、三靶相邻，强制成功得到 35、26.25、19.6875，失败只给首靶 10。"
+    },
+    {
+      "id": "PSI-W02", "name": "灵能炮塔", "event": "weapon.primary", "state": "member/round",
+      "params": {"chancePct":[35,45,55],"splashAPct":[35,45,55],"radius":[1.5,1.8,2.1],"fallbackAPct":10},
+      "handler": "远程主靶的第一笔有效撞击判一次；副弹、光束跳和子机共用母轮。中心也吃一次，按原武器可打层筛选。",
+      "acceptance": "甲虫弹原爆中三敌，强制 W02 成功只新建一个爆心。Ⅲ档两次命中范围重叠的同一目标，本次额外最多 55%A。"
+    },
+    {
+      "id": "PSI-W03", "name": "灵能增强", "event": "spell.hit", "state": "target/mark",
+      "params": {"vulnerablePct":[20,30,40],"durationS":[4,5,6]},
+      "handler": "实际伤害性法术命中后置标；后续 chain/splash 按目标读最高有效档，刷新期限。",
+      "acceptance": "Ⅰ档有标靶受 100 链伤为 120，未标邻靶为 100；单体直伤与守护力场不挂额外易伤。"
+    },
+    {
+      "id": "PSI-W04", "name": "灵能护盾", "event": "stats.read", "state": "member",
+      "params": {"regenBonusPct":[25,40,55],"armedBonusPct":[10,15,20]},
+      "handler": "自然回盾速率乘系数；取武器预算时读取当刻有效持盾状态。",
+      "acceptance": "Ⅱ档自然回盾 2→2.8，A=100 持盾→115，失去末层后下一轮回到 100。"
+    },
+    {
+      "id": "PSI-W05", "name": "聚焦晶片", "event": "weapon.primary", "state": "member/target/streak",
+      "params": {"requiredRounds":3,"hitAPct":[60,90,120]},
+      "handler": "同兵同靶第三次有效基础武器轮放电并归零；转火换靶从一计，空挥不加。",
+      "acceptance": "甲、甲、乙、乙、乙的五轮，仅末轮引发一次。"
+    },
+    {
+      "id": "PSI-W06", "name": "圣堂导流", "event": "engagement.pulse", "state": "member/clock",
+      "params": {"periodS":4,"energy":[3,5,7]},
+      "handler": "符合交战的有能量队员逐个回能，实际溢出可入 B09。",
+      "acceptance": "两名有蓝队员与一名无蓝兵交战八秒，Ⅰ档各尝试 +6/+6/0。"
+    },
+    {
+      "id": "PSI-W07", "name": "相位反击", "event": "shield.loss+weapon.primary", "state": "member/charge",
+      "params": {"hitAPct":[50,75,100],"holdS":5,"cooldownS":6},
+      "handler": "发生敌伤个人盾实际损失时存一发并起冷却，下一轮命中消费；阵盾单独承担不存。",
+      "acceptance": "仅阵盾扣 10 无反击；随后个人失盾存一发，连续两次普攻只第一轮带出。"
+    },
+    {
+      "id": "PSI-W08", "name": "行军回充", "event": "member.travel", "state": "member/path",
+      "params": {"distance":6,"restoreSPct":[4,6,8],"cooldownS":6},
+      "handler": "只加实际随队连续位移；冷却中累计最多一份，冷却好且再次行进时兑现。",
+      "acceptance": "原地换点、击退、瞬移均为 0；沿折线自走 3+3 格触发一笔。"
+    },
+    {
+      "id": "PSI-W09", "name": "电荷交接", "event": "enemy.death+weapon.primary", "state": "recipient/charge",
+      "params": {"hitAPct":[45,65,85],"holdS":6,"maxCharges":1},
+      "handler": "原生武器或进攻法术击杀正常敌，送最近另一正式武器手；有电时仅刷新，命中按接收者 A。",
+      "acceptance": "孤身击杀不自授，派生击杀无授电，两名合法队友同距取稳定席序。"
+    },
+    {
+      "id": "PSI-G01", "name": "聚能水晶", "event": "command.sample+world.tick", "state": "team/crystal",
+      "params": {"maxInstances":1,"lifetimeS":60,"pulseS":2,"restoreSPct":[3,4,5],"bonusPct":[15,22,30],"radius":[5,6,7]},
+      "handler": "检查当刻光标、交战和唯一实例；在活体正式编队地面坐标均值落地。光标恢复操作后原晶固定，圈内持续增幅并按原相位回盾。",
+      "acceptance": "12 秒松手，(0,2)、(4,6) 落于 (2,4)；14 秒再操控仍回盾；71.9 秒读档，72 秒旧晶到期。"
+    },
+    {
+      "id": "PSI-G02", "name": "能量失控", "event": "psi.begin", "state": "member/window",
+      "params": {"costHPct":4,"shieldedHpFloor":1,"windowS":1,"bonusPct":[60,85,110]},
+      "handler": "打开新窗前冻结受保护状态；按名义代价给全额强化，独立记录实付。无盾献血可致死。",
+      "acceptance": "H=100、3血5盾，两次起窗实付2、0；N08-Ⅰ合计0.6，原盾始终5。"
+    },
+    {
+      "id": "PSI-G03", "name": "复生之盾", "event": "engagement.pulse", "state": "member/clock",
+      "params": {"periodS":1,"healHPct":[1.5,2.5,3.5]},
+      "handler": "S>0 且个人原生盾满时结算活人治疗，超盾和阵盾不补足这个判定。",
+      "acceptance": "Ⅰ档 H=S=100 时，原盾99+阵盾100回0血；原盾100从1血回到2.5。"
+    },
+    {
+      "id": "PSI-G04", "name": "灵能穿透", "event": "psi.hit", "state": "source/target/timer",
+      "params": {"chancePct":[18,25,32],"delayS":2,"burstAPct":[100,140,180],"radius":2.5},
+      "handler": "每根一次，首选实际主靶、否则第一合法受击者；已植入不改截止；到时或提前死亡结算。",
+      "acceptance": "同兵同靶先后命中三次，1.9秒阵亡只在死点爆一次，2秒无第二爆。"
+    },
+    {
+      "id": "PSI-G05", "name": "无限之能", "event": "shield.restore", "state": "member/overflow",
+      "params": {"spillKeepPct":[50,75,100]},
+      "handler": "所有真实个人回盾先填原生，余量乘留存比；有效自然恢复即使已满也按预算入账。",
+      "acceptance": "Ⅱ档95/100收25→100+15超盾；Ⅲ满盾十次25后保留250超盾，换关和读档等值。"
+    },
+    {
+      "id": "PSI-G06", "name": "单极放电", "event": "weapon.settled", "state": "member/cooldown",
+      "params": {"soloAPct":[20,30,40],"noSecondaryAPct":[45,65,85],"isolationRadius":3,"cooldownS":3},
+      "handler": "主靶三格无其他正常敌，读本轮链/溅最终命中集合选倍率；同一轮只放一次。",
+      "acceptance": "Ⅰ档孤立首领，W01已发但无副靶为45%A，未发为20%A。"
+    },
+    {
+      "id": "PSI-G07", "name": "回流晶体", "event": "attack.settled", "state": "source/cooldown",
+      "params": {"targetsRequired":2,"energy":[4,6,8],"range":6,"cooldownS":3},
+      "handler": "一次原生范围或灵能攻击命中不同正常敌达到二，选六格内活体蓝量比例最低者，允许来源。",
+      "acceptance": "连续四跳只中一敌回0；单爆两敌同时覆盖低蓝队友，Ⅰ档一次回4。"
+    },
+    {
+      "id": "PSI-G08", "name": "双极印记", "event": "weapon.primary", "state": "target/polarity",
+      "params": {"windowS":3,"burstAPct":[70,100,130],"cooldownS":3},
+      "handler": "同靶不同兵且武器近远相反方可引爆，消费两极；同极新命中替换第一极。",
+      "acceptance": "A=40和60，Ⅱ档三秒内近远或远近均打50，同兵切武器不满足。"
+    },
+    {
+      "id": "PSI-G09", "name": "天顶折射", "event": "weapon.primary", "state": "member/cooldown",
+      "params": {"hitAPct":[50,75,100],"radius":3,"cooldownS":4},
+      "handler": "原主靶合法，选其地面投影三格内最近的另一层正常敌；折射允许跨层。",
+      "acceptance": "地面死徒不能选空为首靶，但打地后若上空有一敌可折射。"
+    },
+    {
+      "id": "PSI-B01", "name": "灵能爆发", "event": "psi.hit", "state": "member/cooldown",
+      "params": {"chancePct":[12,18,24],"costHPct":10,"burstAPct":[180,240,300],"radius":2.8,"cooldownS":3},
+      "handler": "本根首次有效灵能命中判，成功一次收血、起CD并向实际命中点爆发；子爆不再抽。",
+      "acceptance": "一根五跳只掷一次，成功只扣一笔10%H。只有B01且血不足的来源可真正阵亡。"
+    },
+    {
+      "id": "PSI-B02", "name": "灵能同化", "event": "damage.prehit", "state": "member/window",
+      "params": {"chancePct":[15,20,25],"dodgePct":[45,55,65],"durationS":2,"cooldownS":6},
+      "handler": "有盾、可闪的敌方直接来伤判同化；本击也参与合并闪避，成功起CD。",
+      "acceptance": "装备闪避20%、同化Ⅱ55%，已同化的可闪来伤合计闪避64%；必中包照旧。"
+    },
+    {
+      "id": "PSI-B03", "name": "废墟之能", "event": "shield.break", "state": "member/cooldown",
+      "params": {"burstAPct":[80,110,140],"extraSPct":12,"radius":[2.5,3,3.5],"cooldownS":3},
+      "handler": "仅个人原生与超额合计从正至零的敌伤破裂，取该席 A 和 S，在自身位置结算。",
+      "acceptance": "Ⅰ档 A=S=100 的个人破盾基础92；仅超盾耗尽、原盾尚余时为0。"
+    },
+    {
+      "id": "PSI-B04", "name": "纯净能量", "event": "spell.commit", "state": "cast/echo",
+      "params": {"chancePct":[25,35,45],"delayS":0.35,"extraCasts":1},
+      "handler": "记录原技能、预算与落点，重施重验人、目标和撤离。免蓝免第二次原生CD；仅成功重施支付P02。",
+      "acceptance": "唯一首领允许第二场完整风暴；0.34秒撤离则取消，蓝只付一次，P02也只付原次。"
+    },
+    {
+      "id": "PSI-B05", "name": "结阵之能", "event": "shield.absorb", "state": "team/liveCount",
+      "params": {"coefficientPct":[40,50,60],"curveN":4},
+      "handler": "n为真正存活正式成员；每份敌伤只施一次 k*n/(n+4) 盾减，盾穿透余额换算回原始伤害。",
+      "acceptance": "Ⅲ档5人减33.33%；原始30、有效盾10，无其他防护时耗10盾，再扣15血。"
+    },
+    {
+      "id": "PSI-B06", "name": "风暴余波", "event": "spell.finish", "state": "cast/timer",
+      "params": {"delayS":0.7,"budgetPct":[25,35,45],"radius":2.5},
+      "handler": "完成的原生进攻施法每次发一圈，取原始单靶完整基础预算。被取消、复制、守护类不排期。",
+      "acceptance": "持续风暴八跳只在结束后0.7秒产生一次；100预算Ⅱ档为35。"
+    },
+    {
+      "id": "PSI-B07", "name": "灵能牵引", "event": "psi.hit", "state": "target/cooldown",
+      "params": {"maxTargets":[3,4,5],"pull":[0.7,1,1.3],"radius":3,"cooldownS":4},
+      "handler": "本根首个合格落点，优先离中心最远的正常普通敌，沿可行走地形向内；飞行只平移投影。",
+      "acceptance": "Ⅲ档范围内6普通+1精英最多移动5普通；同靶4秒内不可再拉。"
+    },
+    {
+      "id": "PSI-B08", "name": "退阵余辉", "event": "formation.retreat", "state": "team/path",
+      "params": {"distance":4,"periodS":0.5,"ticks":2,"totalAPct":[120,165,210],"radius":3,"cooldownS":8},
+      "handler": "锁定撤离起点与来源预算，正式队形中心离原交火点四格后，在起点立即及0.5秒各半伤。",
+      "acceptance": "Ⅱ档两拍各82.5%A，前进追敌或原地连点不触发。"
+    },
+    {
+      "id": "PSI-B09", "name": "蓄能法印", "event": "energy.restore+spell.commit", "state": "member/overflow",
+      "params": {"overflowEnergy":10,"maxSeals":1,"refundPct":[20,30,40]},
+      "handler": "实收以外的原本回能累计；满一枚停止积存，原生有耗施法消费并返实付的比例；返还不再入账。",
+      "acceptance": "满蓝溢出6+4存一枚；Ⅱ档施75蓝返22.5，免蓝重施保留余量。"
+    },
+    {
+      "id": "PSI-P01", "name": "坍缩之能", "event": "engagement.pulse", "state": "team/clock",
+      "params": {"periodS":2,"chancePct":[12,16,20],"trueAPct":[220,300,380],"radius":[3,3.5,4]},
+      "handler": "选可见正常敌为中心，覆盖数优先；普通逐个真实斩杀，强敌按真伤进入其阶段/无敌规则。",
+      "acceptance": "圈内普通、精英、首领各一，Ⅰ档A100仅普通斩杀，其余各结220真伤一次。"
+    },
+    {
+      "id": "PSI-P02", "name": "狂暴魔法", "event": "spell.commit", "state": "cast/receipt",
+      "params": {"powerPct":[40,60,80],"costHPct":6},
+      "handler": "原生法术与 P06 每次已提交施法付一笔，增强法术数值；持续段、选敌半径和控制时长不另乘。",
+      "acceptance": "一场风暴与一次有效回响共付12%H；死亡取消的回响付0，力场按防护值增幅。"
+    },
+    {
+      "id": "PSI-P03", "name": "转化灵体", "event": "native.hit+enemy.death", "state": "team/cooldown+target/timer",
+      "params": {"chancePct":[10,14,18],"delayS":0.8,"burstAPct":[120,160,200],"restoreSPct":[6,8,10],"energy":[4,6,8],"radius":3,"cooldownS":6},
+      "handler": "普通目标转化后停止攻击，保留敌方归属；到时自毁或提前死亡兑现一次爆、回盾与蓝。强敌仅在体表引爆伤害。",
+      "acceptance": "普通0.4秒被第三方击杀，只有一次正常掉落及团队补给；首领不转化、无该笔补给，保持阶段。"
+    },
+    {
+      "id": "PSI-P04", "name": "幽能之手", "event": "engagement.pulse", "state": "team/clock",
+      "params": {"hitAPct":[200,260,320],"periodS":[5,4.5,4],"reach":4,"arcDeg":120},
+      "handler": "正式队形中心为扇顶，从可见地敌方向中选实际覆盖最多的扇面，孤立地敌也选；同扇每敌一段。",
+      "acceptance": "正前3格、正后3格、上空各一，孤立正前锁定时仅前方地敌中劈。"
+    },
+    {
+      "id": "PSI-P05", "name": "逆相烙印", "event": "engagement.pulse+shield.loss", "state": "target/ledger",
+      "params": {"periodS":6,"delayS":3,"hitAPct":[100,135,170],"lossPct":30,"returnCapAPct":100},
+      "handler": "按领主、Boss、精英、普通择敌；只记该敌造成的实际各层盾损，盾包同一段不双计；靶死取消。",
+      "acceptance": "Ⅱ档 A=100，目标打掉总盾80，结算135+24；若损400则235。"
+    },
+    {
+      "id": "PSI-P06", "name": "回折闪电", "event": "engagement.pulse", "state": "team/clock+cast/path",
+      "params": {"periodS":6,"maxTargets":3,"hopRadius":4,"returnDelayS":0.5,"outAPct":[50,70,90],"returnPct":60},
+      "handler": "选离首靶最近正式施法来源，无蓝耗；去程按最近未中靶选，返程逆序仅重访仍存活原目标。",
+      "acceptance": "Ⅰ档单靶A100先50后30；A/B/C去程后B死，返程只C、A。"
+    },
+    {
+      "id": "PSI-N01", "name": "灵能掌控", "event": "psi.begin+psi.hit", "state": "source/clock",
+      "params": {"powerPct":[12,18,24],"rangeFreqPct":[10,15,20],"restoreSPct":[2,3,4],"refundCooldownS":1},
+      "handler": "对合格攻击提强度和范围；固定间隔优先缩时，武器附着纯概率则提高概率；有效命中一根最多返一笔。",
+      "acceptance": "Ⅱ档2秒固定间隔→2/1.15秒，概率25%的纯附着→28.75%；多跳共返3%S。"
+    },
+    {
+      "id": "PSI-N02", "name": "废能回收", "event": "shield.break", "state": "pool/cooldown",
+      "params": {"originalBurstBonusPct":[25,40,55],"extraBurstAPct":[70,100,130],"restoreSPct":[6,9,12],"radius":4,"cooldownS":3},
+      "handler": "每个合格破盾事件增幅已有原爆、另放一圈并给四格内其他活队员回盾；无B03也可产生后两项。",
+      "acceptance": "Ⅰ档原爆92→115，另爆70%A，其他队员获6%S；破盾者不吃这笔回盾。"
+    },
+    {
+      "id": "PSI-N03", "name": "蓄能之阵", "event": "team.reconcile+shield.absorb", "state": "team/pool",
+      "params": {"capacitySPct":[20,28,36],"regenPctPerS":[5,7,9],"regenDelayS":3,"burstAPct":[100,140,180],"radius":3},
+      "handler": "首次获卡一次填池；共享池持续按正式活体总S算，扩容只扩上限，实际敌伤由它优先承担。",
+      "acceptance": "两名S100，Ⅰ档池40。30、25两击分别打不同兵，池破1次，第二兵仅扣15个人盾。"
+    },
+    {
+      "id": "PSI-N04", "name": "灵能延体", "event": "weapon.prepare+weapon.primary", "state": "round",
+      "params": {"reachAdd":[0.5,0.75,1],"cleaveAPct":[45,60,75],"arcDeg":90,"remoteAreaPct":[20,30,40]},
+      "handler": "原生近战沿长射程向正面扇劈，排除主目标；远程原有范围和其触发溅射只各扩一次，原武器类别不变。",
+      "acceptance": "Ⅱ档半径2原生远程爆→2.6，点射无凭空原爆；死徒仍是远程。"
+    },
+    {
+      "id": "PSI-N05", "name": "灵能复生", "event": "member.death+psi.hit", "state": "formalSeat/shade",
+      "params": {"windowS":30,"hitsRequired":[6,5,4],"cooldownS":[90,75,60],"reviveHPct":[35,50,65],"reviveSPct":[20,30,40]},
+      "handler": "真实阵亡并无更先救回时占原席30秒。每根队友独立实际灵能命中只充一个最早到期灵体。",
+      "acceptance": "Ⅲ档3次不足，29.99秒第四次能起；30.00秒先过期，同席不能再被这笔命中复活。"
+    },
+    {
+      "id": "PSI-N06", "name": "法术接力", "event": "spell.commit+weapon.primary", "state": "recipient/charge",
+      "params": {"holdS":4,"maxCharges":1,"burstAPct":[80,110,140],"radius":2.5},
+      "handler": "原施法成功将共鸣交最近另一名能普攻的正式兵，有效武器主命中消费；同接收者刷新不叠。",
+      "acceptance": "Ⅱ档哨兵开力场，接棒者下一轮造成110%A一圈；重施力场不会二次发棒。"
+    },
+    {
+      "id": "PSI-N07", "name": "交叠力场", "event": "psi.hit", "state": "team/points",
+      "params": {"windowS":1,"maxDistance":2,"burstAPct":[90,130,170],"radius":2.2,"cooldownS":2},
+      "handler": "每根一个首落点；取最近未用且不同来源的点，两点中点爆发并消费两点。",
+      "acceptance": "相距2格、两人A40/60、Ⅱ档→中点65；同人连锁两个点不配对。"
+    },
+    {
+      "id": "PSI-N08", "name": "血晶回路", "event": "hp.cost+hp.loss+native.hit", "state": "member/ledger",
+      "params": {"paidPct":[30,45,60],"enemyLossPct":15,"capHPct":20,"withdrawHPct":10,"cooldownS":3},
+      "handler": "逐笔以实付血/实际敌伤血入账，超容量舍去；原生命中按缺血和余额实提，零治疗不消费。",
+      "acceptance": "H100、Ⅰ档，实献2、0，敌伤4，余额1.2；治疗后余额0，名义献血不虚增。"
+    },
+    {
+      "id": "PSI-N09", "name": "棱镜齐射", "event": "native.hit", "state": "target/contributors",
+      "params": {"sources":3,"windowS":2,"hitAPct":[160,220,280],"cooldownS":5},
+      "handler": "同靶两秒记录各兵最近一次原生有效命中及A，第三人完成后消费该组。复制、分身和重复的同兵不凑人。",
+      "acceptance": "A=30/60/90，Ⅲ档同靶齐射168；同一人三轮为0。"
+    },
+    {
+      "id": "PSI-O01", "name": "量子幽灵", "event": "orange.mature+quantum.hit", "state": "team/escort",
+      "params": {"members":[3,4,5],"extraJumps":[2,3,4],"restoreSPct":[8,11,14],"pulseCooldownS":4,"cleaveAPct":100,"arcDeg":90,"hopAPct":40,"hopRadius":3},
+      "handler": "单独支援队按正式兵最高入场军衔，普通隐刀近战预算；其他正式活兵保护整队，最后一个倒下当刻解除。自己的有效链可充N05。",
+      "acceptance": "Ⅰ→Ⅱ只增一席。三量子互不提供免伤；单独作战完成一次复活后整队恢复庇护。"
+    },
+    {
+      "id": "PSI-O02", "name": "天照之火", "event": "engagement.pulse", "state": "team/clock+batch",
+      "params": {"periodS":2,"chancePct":[25,35,45],"columns":[1,2,3],"warningS":0.5,"firstAPct":200,"laterAPct":120,"radius":2.5},
+      "handler": "每批只判一次，先选不同合法靶，不足时回用孤立靶；每柱固定地面投影，预警结束按落点验空地。",
+      "acceptance": "Ⅲ档唯一静止首领三柱合计440%A；0.5秒前移出全部光圈则0。"
+    },
+    {
+      "id": "PSI-O03", "name": "晋升之族", "event": "psi.settled+weapon.primary", "state": "member/lifetime",
+      "params": {"bonusPerLevelPct":[6,8,10],"thresholdFactor":6,"ordinaryRounds":4,"starterAPct":25},
+      "handler": "每人按已实现独立(actionId,effectId)一次计数。阶数为满足6k(k+1)≤次数的最大整数。每第4个有效武器轮给单体起步击。",
+      "acceptance": "次数11/12/35/36分别0/1/1/2阶，Ⅱ档36次本人+16%；同席复生保留，替补从0计。"
+    }
+  ]
+}

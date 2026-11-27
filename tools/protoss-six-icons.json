@@ -1,0 +1,26 @@
+[
+  {
+    "id": "unit.dark_templar",
+    "name": "btn-unit-protoss-darktemplar"
+  },
+  {
+    "id": "unit.supplicant",
+    "name": "btn-unit-protoss-alarak-taldarim-supplicant"
+  },
+  {
+    "id": "unit.reaver",
+    "name": "btn-unit-protoss-reaver"
+  },
+  {
+    "id": "unit.disruptor",
+    "name": "btn-unit-protoss-disruptor"
+  },
+  {
+    "id": "unit.tempest",
+    "name": "btn-unit-protoss-tempest"
+  },
+  {
+    "id": "unit.mothership",
+    "name": "btn-unit-protoss-mothership"
+  }
+]

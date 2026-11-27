@@ -16,6 +16,7 @@ export function modelPresentationScale(unit:Pick<Entity,'visualScale'|'modelKey'
  if(unit.modelKey==='overlord')return base*1.55;
  // Fixed caps from 24 Hz samples of every mapped original clip; never resize per frame.
  if(unit.modelKey==='hero.yamato_battlecruiser'||!unit.modelKey&&unit.unitType==='yamato_battlecruiser')return base*1.15*.61742;
+ if(unit.unitType==='mothership'&&!unit.heroId&&!unit.eliteId&&(!unit.modelKey||unit.modelKey==='mothership'))return base*.52;
  if(unit.unitType==='battlecruiser'&&!unit.heroId&&!unit.mission?.fleet&&!unit.missionFleet)return base*.82;
  if(unit.modelKey==='hero.hots_leviathan')return base*1.15*.54065;
  if(unit.heroId==='purifier_flagship')return base*1.15;

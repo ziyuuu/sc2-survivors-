@@ -1,0 +1,114 @@
+[
+  {
+    "bytes": 30780,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/DarkTemplar/DarkTemplar_AttackLaunch0.wav",
+    "sha256": "184d79b346fe2eb278ac46d752c5dcb82b42693cd86f97cdfd097e17ba2e23fe",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/DarkTemplar/DarkTemplar_AttackLaunch0.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 61244,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/zhcn.sc2assets/LocalizedData/Sounds/ProtossUnitVO/DarkTemplar/DarkTemplar_Death00.wav",
+    "sha256": "59090984229f3376d870fef30da8533d46237e357ac848a1e1f86c24d03073f9",
+    "sourcePath": "mods/liberty.sc2mod/zhcn.sc2assets/LocalizedData/Sounds/ProtossUnitVO/DarkTemplar/DarkTemplar_Death00.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 16956,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Supplicant_AttackLaunch01.wav",
+    "sha256": "f03b9b2f57c17f80af0d51e8965069dd616efd0e7c66f9aeacaef22c2e786f1c",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Supplicant_AttackLaunch01.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 41532,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Adept_DeathFX00.wav",
+    "sha256": "6b6bc7596bedbeab27207c56179690c68898bc2015be50447685f2a0308fd209",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Adept_DeathFX00.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 29244,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Supplicant_AttackImpact01.wav",
+    "sha256": "bc1ca9091b7d1bf0f3864e4be2366d56dd001c3e2cb33275180725785683c669",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Supplicant_AttackImpact01.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 35132,
+    "installFile": "assets/private/audio-source/campaigns/void.sc2campaign/base.sc2assets/Assets/Sounds/Reaver_AttackLaunch00.wav",
+    "sha256": "eaee3df15cdcc6d127377cfa1cfe4258aa3fe0e5d901fcb37855630b39873528",
+    "sourcePath": "campaigns/void.sc2campaign/base.sc2assets/Assets/Sounds/Reaver_AttackLaunch00.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 41532,
+    "installFile": "assets/private/audio-source/campaigns/void.sc2campaign/base.sc2assets/Assets/Sounds/Reaver_Death00.wav",
+    "sha256": "e46135bfa0b6388c179e33c512d0039d4e0ed4b8deac98ca97dc219fd57aabfb",
+    "sourcePath": "campaigns/void.sc2campaign/base.sc2assets/Assets/Sounds/Reaver_Death00.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 29088,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Disruptor_Attack_01.ogg",
+    "sha256": "1d925059ce79d0c090e7b9f320b593ce8e63c1aa31b58048bd67bfe2f2eac568",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Disruptor_Attack_01.ogg",
+    "build": "B97563"
+  },
+  {
+    "bytes": 42300,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/SharedEffects/Explosions/Protoss_ExplosionSmall3.wav",
+    "sha256": "1117a147bc5311ec167ba9591be92fc2b78ebc9deac521409d4ce9fecc7aaa2f",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/SharedEffects/Explosions/Protoss_ExplosionSmall3.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 66364,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/Mothership/Mothership_BeamAttackLaunch0.wav",
+    "sha256": "21f93765449e7396c0f0ab5f6d30216b3e038bd0d5d130337d271ebb01030b66",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/Mothership/Mothership_BeamAttackLaunch0.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 197180,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/zhcn.sc2assets/LocalizedData/Sounds/ProtossUnitVO/Mothership/Mothership_Death00.wav",
+    "sha256": "6179e17f7d916ac5c33033cb611d2818760dab4c8755f5d743910f7a5477395f",
+    "sourcePath": "mods/liberty.sc2mod/zhcn.sc2assets/LocalizedData/Sounds/ProtossUnitVO/Mothership/Mothership_Death00.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 67644,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/Colossus/Colossus_AttackImpact0.wav",
+    "sha256": "3de1b63ce582b1a1e316e45e132790f93b6a386e10f4976ffd3b320b1832d66e",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/Colossus/Colossus_AttackImpact0.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 53052,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/Obelisk/Obelisk_ArgusLinkLaunch0.wav",
+    "sha256": "5e0bab32e4cd8cb1dda3523e964348b11038e7cf513a24c53ccc6bbcb74809ad",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Protoss/Obelisk/Obelisk_ArgusLinkLaunch0.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 45116,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Tempest_AirAttackLaunch_06.wav",
+    "sha256": "0c42449340628a75a00183a246ac9027f4cb061a9dafc5c3788d7c785b341029",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Tempest_AirAttackLaunch_06.wav",
+    "build": "B97563"
+  },
+  {
+    "bytes": 37196,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/zhcn.sc2assets/LocalizedData/Sounds/VO/zVO_ProtossTempest_CarrierShip_040.ogg",
+    "sha256": "1ab3cad439b1d18f668c40a05562ca97ff9d357ea1c5fb311f1f5f1a2f37bbae",
+    "sourcePath": "mods/liberty.sc2mod/zhcn.sc2assets/LocalizedData/Sounds/VO/zVO_ProtossTempest_CarrierShip_040.ogg",
+    "build": "B97563"
+  },
+  {
+    "bytes": 70716,
+    "installFile": "assets/private/audio-source/mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Tempest_AirAttackImpact_05.wav",
+    "sha256": "7602d4f9197a190b6bd7769a3041903c56b51ed577d0f33bf660f34a0e2b70ad",
+    "sourcePath": "mods/liberty.sc2mod/base.sc2assets/Assets/Sounds/Tempest_AirAttackImpact_05.wav",
+    "build": "B97563"
+  }
+]

@@ -3,6 +3,12 @@ import type {CoreShape} from './hero-spectacle';
 export interface UnitSpectacle {core:CoreShape;color:number;edge:number;size:number;contact:'gun'|'claw'|'blade'|'flame'|'shell'|'beam'|'spine'|'acid'|'energy'|'support'|'children';death:'armor'|'bio'|'psionic'|'reactor';debris:number;}
 /** Authored for every ordinary family. Elites retain their family weapon and genuine mechanism. */
 export const UNIT_SPECTACLE:Record<FamilyId,UnitSpectacle>={
+ dark_templar:{core:'blade',color:0x68ddab,edge:0xc2ffdf,size:.16,contact:'blade',death:'psionic',debris:4},
+ supplicant:{core:'crystal',color:0xc4444b,edge:0xffa08e,size:.13,contact:'energy',death:'psionic',debris:4},
+ reaver:{core:'crystal',color:0xe3ba56,edge:0xffeba8,size:.2,contact:'shell',death:'reactor',debris:7},
+ disruptor:{core:'crystal',color:0xffad4e,edge:0xffeab0,size:.25,contact:'energy',death:'reactor',debris:6},
+ tempest:{core:'crystal',color:0x89bbff,edge:0xe4faff,size:.22,contact:'energy',death:'reactor',debris:8},
+ mothership:{core:'crystal',color:0x80bfff,edge:0xdcffff,size:.16,contact:'beam',death:'reactor',debris:10},
  ghost:{core:'slug',color:0xeec080,edge:0xffeed2,size:.1,contact:'gun',death:'armor',debris:3},
  widow_mine:{core:'slug',color:0xe7b877,edge:0xfcdd9b,size:.2,contact:'shell',death:'reactor',debris:4},
  cyclone:{core:'slug',color:0xf7b157,edge:0xffe7af,size:.15,contact:'shell',death:'reactor',debris:6},
