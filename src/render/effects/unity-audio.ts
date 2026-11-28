@@ -9,10 +9,18 @@ export class UnityAudio {
  update(w:World,play:(cue:SoundCue)=>void){
   const s=w.expedition.unity;if(!s)return;
   if(this.state!==s){this.state=s;this.serial=0;this.next.clear();}
-  for(const e of s.log){if(e.serial<=this.serial||e.at<w.time-.25||w.paused)continue;
+  const previous=this.serial;
+  if(s.serial===previous)return;
+  this.serial=s.serial;
+  if(w.paused)return;
+  // Receipts are appended in serial order, including after the oldest block is trimmed.
+  let first=s.log.length;
+  while(first>0&&s.log[first-1].serial>previous)first--;
+  for(let i=first;i<s.log.length;i++){
+   const e=s.log[i];if(e.at<w.time-.25)continue;
    const banks=routes.get(e.id),bank=banks?.[e.id==='O03'&&e.phase==='impact'&&banks.length>1?1:0];
    if(!bank||w.time<(this.next.get(bank)??0))continue;
    this.next.set(bank,w.time+.32);play({bank,priority:3,volume:e.id[0]==='O'?.17:.105});
-  }this.serial=s.serial;
+  }
  }
 }

@@ -4,6 +4,40 @@ import {scenario} from '../preview/protoss-unity-20261127/scenarios';
 import {sweepUnity} from '../src/simulation/combat/unity-beam';
 import {ColossusAnimation,followColossus} from '../src/render/scene/unity-colossus';
 import {projectionLook} from '../src/render/effects/unity-projection-look';
+import {UnityAudio} from '../src/render/effects/unity-audio';
+import type {UnityReceipt} from '../src/simulation/combat/unity-state';
+
+test('unity audio reads only new receipts and consumes pause, expiry, trimming and restore in order',()=>{
+ const w=scenario({id:'UNI-O03',rank:1,cargo:'solo'}).world,s=w.expedition.unity!;
+ const audio=new UnityAudio(),played:string[]=[];
+ const receipt=(serial:number,phase:'launch'|'impact',at:number):UnityReceipt=>({
+  id:'O03',serial,at,phase,rank:1,from:{x:0,z:0},to:{x:1,z:0},source:1,target:2,amount:1
+ });
+ let reads=0;
+ s.log=new Proxy(Array.from({length:128},(_,i)=>receipt(i+1,'launch',0)),{
+  get(array,key){if(typeof key==='string'&&/^\d+$/.test(key))reads++;return Reflect.get(array,key);}
+ });
+ s.serial=128;w.time=2;w.paused=false;audio.resume(w);
+ const update=()=>audio.update(w,cue=>played.push(cue.bank));
+ for(let i=0;i<600;i++)update();
+ assert.equal(reads,0);assert.deepEqual(played,[]);
+ s.log.splice(0,32);s.log.push(receipt(++s.serial,'impact',0),receipt(++s.serial,'launch',2),receipt(++s.serial,'impact',2),receipt(++s.serial,'impact',2));
+ reads=0;update();assert.ok(reads<=10);assert.equal(played.length,2);assert.notEqual(played[0],played[1]);
+ w.time=3;w.paused=true;s.log.push(receipt(++s.serial,'launch',3));update();
+ w.paused=false;update();assert.equal(played.length,2);
+ s.log.push(receipt(++s.serial,'impact',3));update();assert.equal(played[2],played[1]);
+ s.log=Array.from(s.log);
+ const snapshot=w.captureRun();w.restoreRun(snapshot);audio.resume(w);w.paused=false;update();assert.equal(played.length,3);
+});
+
+test('a giant loses its beam immediately when the last formal body falls between samples',()=>{
+ const w=scenario({id:'UNI-O03',rank:1,cargo:'solo'}).world;
+ w.entities.clear();
+ const ally=w.addFamilyMember('stalker',{x:0,z:0});
+ const enemy=w.addUnit('roach','zerg',0,3);
+ w.hash.rebuild([ally,enemy]);sweepUnity(w);assert.ok(w.expedition.unity!.beam);
+ w.time=.08;ally.hp=0;sweepUnity(w);assert.equal(w.expedition.unity!.beam,undefined);
+});
 
 test('O03 fires every 150 ticks, hits a standing target once per sweep and resumes mid-sweep',()=>{
  for(const [index,damage] of [650,850,1050].entries()){
