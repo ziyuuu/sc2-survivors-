@@ -203,7 +203,11 @@ export class UnitMaterialSurface {
    shader.uniforms.umRefitTime=this.refitTime;
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float umRefitTime;varying vec3 unitPaintRegion;varying vec3 unitSurfacePoint;varying float unitSteelWeight;');
   }
-  const body=diffuse+emission+refit+`umDiffuse*=umData(${APPARITION}).rgb;umEmission*=umData(${APPARITION}).rgb;`;
+  const body=diffuse+emission+refit+`vec3 ghostPigment=umData(${APPARITION}).rgb;
+   if(ghostPigment.r<0.0){float plate=dot(umDiffuse,vec3(.2126,.7152,.0722));float seam=dot(umEmission,vec3(.23,.62,.15));vec3 tint=abs(ghostPigment);
+    umDiffuse=mix(vec3(.017,.034,.070),tint*vec3(.51,.70,.80),smoothstep(.015,.68,plate));
+    umEmission=tint*(.019+min(.8,seam)*.54+smoothstep(.72,1.25,plate)*.14);
+   }else{umDiffuse*=ghostPigment;umEmission*=ghostPigment;}`;
   if(this.material instanceof THREE.MeshBasicMaterial)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',body+'diffuseColor.rgb=umDiffuse+umEmission;');
   else {
    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',body+'diffuseColor.rgb*=umDiffuse;');

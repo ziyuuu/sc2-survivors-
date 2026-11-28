@@ -1,3 +1,5 @@
+import {unitySpacing} from './unity-roster';
+
 import type {World} from '../world';
 import type {Body,Entity} from '../types';
 import {swarmFormal} from './zerg-swarm-state';
@@ -33,6 +35,7 @@ export function swarmIgnoresPair(w:World,a:Body,b:Body){
  return moving(a)||moving(b);
 }
 export function swarmContactSpan(w:World,a:Body,b:Body,radius:(body:Body)=>number=movementRadius){
+ if(w.expedition.unity&&a.owner===b.owner&&mobile(a)&&mobile(b))return radius(a)*unitySpacing(w,a)+radius(b)*unitySpacing(w,b);
  const ranks=w.expedition.zergSwarm?.ranks;
  if((!ranks?.['ZSW-B09']&&!ranks?.['ZSW-N07'])||!mobile(a)||!mobile(b))return radius(a)+radius(b);
  return radius(a)*swarmContactScale(w,a)+radius(b)*swarmContactScale(w,b);

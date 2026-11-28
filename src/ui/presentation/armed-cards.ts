@@ -1,3 +1,4 @@
+import {UNITY_BY_ID,isUnityId} from '../../data/protoss-unity';
 import {PSIONIC_BY_ID,isPsionicId} from '../../data/protoss-psionic';
 import {PLAGUE_BY_ID,isPlagueId} from '../../data/zerg-plague';
 import {EVOLUTION_BY_ID,isEvoId} from '../../data/zerg-evolution';
@@ -23,6 +24,10 @@ export function doomsdayWorldDetail(w:World,c:DoomsdayCard){
 }
 
 export function armedNodeViews(w:World):CardView[]{const m=pendingBuildChoice(w);if(!m)return [];return m.offers.map(id=>{
+ if(isUnityId(id)){
+  const c=UNITY_BY_ID[id],rank=(w.expedition.unity?.ranks[id]??0)+1,copy=c;
+  return {id:m.id+':'+id,unityId:id,race:'protoss',rarity:c.quality,name:c.name,kicker:'意念合一',flavour:'',stat:copy.brief,detail:copy.detail,rank:c.purchase==='node'?rank:undefined,art:'support',icon:'tech.attack',minerals:0,gas:0,free:true,action:'armed-node',attrs:`data-milestone="${esc(m.id)}" data-node="${id}" data-revision="${w.expedition.shopRevision}"`,detailAction:'ui-info',detailAttrs:`data-title="${esc(c.name)}" data-copy="${esc(copy.detail)}"`};
+ }
  if(isPsionicId(id)){
   const c=PSIONIC_BY_ID[id],rank=(w.expedition.psionic?.ranks[id]??0)+1,copy=c;
   return {id:m.id+':'+id,psionicId:id,race:'protoss',rarity:c.quality,name:c.name,kicker:'灵能掌控',flavour:'',stat:copy.brief,detail:copy.detail,rank:c.purchase==='node'?rank:undefined,art:'support',icon:'tech.attack',minerals:0,gas:0,free:true,action:'armed-node',attrs:`data-milestone="${esc(m.id)}" data-node="${id}" data-revision="${w.expedition.shopRevision}"`,detailAction:'ui-info',detailAttrs:`data-title="${esc(c.name)}" data-copy="${esc(copy.detail)}"`};

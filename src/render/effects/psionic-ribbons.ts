@@ -12,16 +12,24 @@ const fragment=`varying vec4 ink;varying float side;void main(){float k=max(0.,1
 export class PsiInk{
  private geo=new THREE.BufferGeometry();private positions=new Float32Array(CAP*3);private colours=new Float32Array(CAP*4);private edges=new Float32Array(CAP);
  private rgb=new THREE.Color();private eye=new THREE.Vector3();private offset=new THREE.Vector3();private tangent=new THREE.Vector3();private view=new THREE.Vector3();
+ private right=new THREE.Vector3();private up=new THREE.Vector3();
+ onScreen(p:V,x:number,y:number):V{return plus(p,this.right.x*x+this.up.x*y,this.right.y*x+this.up.y*y,this.right.z*x+this.up.z*y);}
  used=0;clipped=false;
  constructor(scene:THREE.Scene){
   for(const [name,array,size] of [['position',this.positions,3],['pigment',this.colours,4],['edge',this.edges,1]] as const)this.geo.setAttribute(name,new THREE.BufferAttribute(array,size).setUsage(THREE.DynamicDrawUsage));
   this.geo.setDrawRange(0,0);const mesh=new THREE.Mesh(this.geo,new THREE.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false}));
   mesh.frustumCulled=false;mesh.name='psionic-card-strokes';scene.add(mesh);
  }
- begin(camera:THREE.Camera){this.eye.setFromMatrixPosition(camera.matrixWorld);this.used=0;this.clipped=false;}
+ begin(camera:THREE.Camera){this.right.setFromMatrixColumn(camera.matrixWorld,0);this.up.setFromMatrixColumn(camera.matrixWorld,1);this.eye.setFromMatrixPosition(camera.matrixWorld);this.used=0;this.clipped=false;}
  finish(){this.geo.setDrawRange(0,this.used);for(const a of Object.values(this.geo.attributes)){const b=a as THREE.BufferAttribute;b.clearUpdateRanges();if(this.used){b.addUpdateRange(0,this.used*b.itemSize);b.needsUpdate=true;}}}
  private vertex(p:V,side:number,alpha:number){
   const i=this.used++;this.positions.set(p,i*3);this.colours[i*4]=this.rgb.r;this.colours[i*4+1]=this.rgb.g;this.colours[i*4+2]=this.rgb.b;this.colours[i*4+3]=alpha;this.edges[i]=side;
+ }
+ fillLoop(center:V,ring:readonly V[],tint:number,alpha:number){
+  if(alpha<=.006||ring.length<3)return;
+  if(this.used+(ring.length-1)*3>CAP){this.clipped=true;return;}
+  this.rgb.setHex(tint);
+  for(let i=1;i<ring.length;i++){this.vertex(center,0,alpha);this.vertex(ring[i-1],0,alpha);this.vertex(ring[i],0,alpha);}
  }
  stroke(points:readonly V[],width:number,tint:number,alpha=1){
   if(width<=0||alpha<=.006||points.length<2)return;

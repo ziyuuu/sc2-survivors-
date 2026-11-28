@@ -99,7 +99,7 @@ export class AnimatedBatch {
    const aim=new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY*4),4).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('unitAimTier',aim);
    const assetMatrix=this.normalization.clone().multiply(n.matrixWorld).multiply(n.bindMatrixInverse),bind=n.bindMatrix.clone();
    geometry.computeBoundingBox();const accentTop=geometry.boundingBox?.max.y??0,accentBottom=geometry.boundingBox?.min.y??0,accentStart=accentTop-Math.max(.001,accentTop-accentBottom)*.18;
-   const poseUniforms={simple:this.simplePose,atlas:textures.get(paletteKey(n.skeleton))!,bind,asset:assetMatrix,pivot:this.turretPivot,accent:new THREE.Vector2(accentStart,accentTop)};
+   const poseUniforms={simple:this.simplePose,wholeBodyBlend:profile==='colossus',atlas:textures.get(paletteKey(n.skeleton))!,bind,asset:assetMatrix,pivot:this.turretPivot,accent:new THREE.Vector2(accentStart,accentTop)};
    const materials=(Array.isArray(n.material)?n.material:[n.material]).map(m=>{const surface=createUnitMaterialSurface(m,CAPACITY),mat=surface?.material??m.clone();if(surface)this.materialSurfaces.push(surface);
     mat.onBeforeCompile=(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);
      compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);
@@ -108,8 +108,8 @@ export class AnimatedBatch {
      if(this.evolutionSurface&&mat instanceof THREE.MeshStandardMaterial)compileEvolutionMetal(shader,geometry.boundingBox!);
      if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight);
      if(profile==='dark_templar')compileQuantumSkin(shader,geometry.boundingBox!);
-    };mat.customProgramCacheKey=()=> 'sc2-original-gpu-bones-v16:'+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.evolutionSurface?'hydra-shell:':'')+(this.bioRig?'bio-skin:':'')+(this.simplePose?'fun-simple:':'')+(surface?.programKey(geometry)??m.customProgramCacheKey());
-    bindSourceDepth(mat,{key:()=>surface?'sc2-original-gpu-bones-depth-v12:'+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.simplePose?'fun-simple:':'')+surface.programKey(geometry,true,true):mat.customProgramCacheKey(),compile:(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);surface?.compile(shader,geometry,true,true);if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight,true);if(!surface)compileFallbackApparition(shader);if(profile==='dark_templar')compileQuantumSkin(shader,geometry.boundingBox!,true);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float specialTier;').replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(specialTier<-.5||specialTier>14.5)discard;');}});return mat;});
+    };mat.customProgramCacheKey=()=> 'sc2-original-gpu-bones-v16:'+(profile==='colossus'?'whole-pose:':'')+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.evolutionSurface?'hydra-shell:':'')+(this.bioRig?'bio-skin:':'')+(this.simplePose?'fun-simple:':'')+(surface?.programKey(geometry)??m.customProgramCacheKey());
+    bindSourceDepth(mat,{key:()=>surface?'sc2-original-gpu-bones-depth-v12:'+(profile==='colossus'?'whole-pose:':'')+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.simplePose?'fun-simple:':'')+surface.programKey(geometry,true,true):mat.customProgramCacheKey(),compile:(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);surface?.compile(shader,geometry,true,true);if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight,true);if(!surface)compileFallbackApparition(shader);if(profile==='dark_templar')compileQuantumSkin(shader,geometry.boundingBox!,true);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float specialTier;').replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(specialTier<-.5||specialTier>14.5)discard;');}});return mat;});
    const mesh=new THREE.InstancedMesh(geometry,materials.length===1?materials[0]:materials,CAPACITY);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);this.meshes.push(mesh);this.attributes.push(pose);this.blendAttributes.push(blend);this.aimAttributes.push(aim);yield;
   }
   this.ownedPoseTextures=[...textures.values()];
@@ -147,7 +147,7 @@ export class AnimatedBatch {
  setLod(low:boolean){if(this.lowDetail===low)return;this.lowDetail=low;this.meshes.forEach((mesh,i)=>{const indices=this.lodIndices[i];if(indices){mesh.geometry.setIndex(low?indices.low:indices.full);if(mesh.geometry.groups.length===1)mesh.geometry.groups[0].count=mesh.geometry.getIndex()!.count;}});}
  begin(){this.count=0;this.apparitionCount=0;}
  pose(action:keyof ReturnType<typeof mapAnimations>){const clip=this.actions[action]??this.actions.idle;return clip?this.clips.get(clip.name):this.clips.values().next().value;}
- add(x:number,y:number,z:number,facing:number,action:keyof ReturnType<typeof mapAnimations>,seconds:number,once=false,hit=0,shrink=1,interpolate=true,attackSeconds=-1,turretYaw=0,tier=0,attackKey:keyof ReturnType<typeof mapAnimations>='attack',poseSampled=false,materialContext?:UnitMaterialContext){
+ add(x:number,y:number,z:number,facing:number,action:keyof ReturnType<typeof mapAnimations>,seconds:number,once=false,hit=0,shrink=1,interpolate=true,attackSeconds=-1,turretYaw=0,tier=0,attackKey:keyof ReturnType<typeof mapAnimations>='attack',poseSampled=false,materialContext?:UnitMaterialContext,fromPose?:{action:keyof ReturnType<typeof mapAnimations>;seconds:number;weight:number}){
   if(this.count>=CAPACITY)return;const p=this.pose(action);if(!p)return;
   if(materialContext?.apparition)this.apparitionCount++;
   const apparition=materialContext?.apparition,q=materialContext?.quantum;for(const attribute of this.apparitionAttributes){if(q)attribute.setXYZW(this.count,9+q[0],q[1],q[2],1);else attribute.setXYZW(this.count,...(apparition?.tint??[1,1,1]),apparition?.opacity??1);}
@@ -155,11 +155,17 @@ export class AnimatedBatch {
   const t=once?Math.min(p.duration,Math.max(0,seconds)):((seconds%p.duration)+p.duration)%p.duration;
   const frame=t/p.duration*(p.frames-1),a=Math.floor(frame),b=Math.min(p.frames-1,a+1);
   const attack=this.pose(attackKey),shot=attack&&attackSeconds>=0?Math.min(attack.frames-1,attackSeconds/attack.duration*(attack.frames-1)):0,sa=Math.floor(shot),sb=Math.min((attack?.frames??1)-1,sa+1),weight=attackSeconds>=0?(attackKey==='attackLeft'||attackKey==='attackRight'?Math.min(1,Math.max(0,((attack?.duration??0)-attackSeconds)/.12)):Math.max(0,1-attackSeconds/.55)):0;
+  let blendA=(attack?.offset??0)+sa,blendB=(attack?.offset??0)+sb,blendT=interpolate?shot-sa:0,blendWeight=weight;
+  const outgoing=fromPose&&this.pose(fromPose.action);
+  if(fromPose&&outgoing){
+   const oldFrame=Math.min(1,Math.max(0,fromPose.seconds/outgoing.duration))*(outgoing.frames-1),at=Math.floor(oldFrame);
+   blendA=outgoing.offset+at;blendB=outgoing.offset+Math.min(outgoing.frames-1,at+1);blendT=oldFrame-at;blendWeight=-fromPose.weight;
+  }
   if(this.materialSurfaces.length){const pose={clip:sourceAnimationName(this.actions[action]??this.actions.idle),seconds:t,attackClip:weight>.001?sourceAnimationName(this.actions[attackKey]):undefined,attackSeconds:Math.max(0,Math.min(attack?.duration??0,attackSeconds))};for(const surface of this.materialSurfaces)surface.write(this.count,pose,materialContext);}
   object.position.set(x,y,z);object.rotation.set(0,facing,materialContext?.limbRoll??0,'YXZ');object.scale.setScalar(shrink);object.updateMatrix();
   const vessels=materialContext?.evolutionVessels??0;
   const finish=materialContext?.metalShell?-1-vessels:(materialContext?.evolutionFinish||materialContext?.bioSurface||0)+16*vessels;
-  this.meshes.forEach((m,i)=>{m.setMatrixAt(this.count,object.matrix);this.aimAttributes[i].setXYZW(this.count,materialContext?.evolutionWound||Math.sin(turretYaw),Math.cos(turretYaw)+4*(materialContext?.evolutionDye??0),tier,finish);this.attributes[i].setXYZW(this.count,p.offset+a,p.offset+b,interpolate?frame-a:0,hit);this.blendAttributes[i].setXYZW(this.count,(attack?.offset??0)+sa,(attack?.offset??0)+sb,interpolate?shot-sa:0,weight);});this.count++;
+  this.meshes.forEach((m,i)=>{m.setMatrixAt(this.count,object.matrix);this.aimAttributes[i].setXYZW(this.count,materialContext?.evolutionWound||Math.sin(turretYaw),Math.cos(turretYaw)+4*(materialContext?.evolutionDye??0),tier,finish);this.attributes[i].setXYZW(this.count,p.offset+a,p.offset+b,interpolate?frame-a:0,hit);this.blendAttributes[i].setXYZW(this.count,blendA,blendB,blendT,blendWeight);});this.count++;
   if(this.bioRig&&materialContext?.bioSurface!==undefined){
    const mounts:BioMounts={};
    const bodyClip=this.actions[action]??this.actions.idle,upperClip=this.actions[attackKey];
@@ -181,5 +187,5 @@ function compileFallbackApparition(shader:THREE.WebGLProgramParametersWithUnifor
  shader.uniforms.umApparitionPass={value:0};
  // The pose shader replaces begin_vertex. Assign the pass data in both colour and depth shaders.
  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 unitApparition;varying vec4 fallbackApparition;').replace(/void main\(\)\s*\{/, 'void main() {\nfallbackApparition=unitApparition;');
- shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 fallbackApparition;uniform float umApparitionPass;').replace('#include <alphatest_fragment>','if(umApparitionPass<.5){if(fallbackApparition.a<1.0)discard;}else{if(fallbackApparition.a>=1.0)discard;diffuseColor.a*=fallbackApparition.a;}diffuseColor.rgb*=fallbackApparition.rgb;\n#include <alphatest_fragment>');
+ shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 fallbackApparition;uniform float umApparitionPass;').replace('#include <alphatest_fragment>','if(umApparitionPass<.5){if(fallbackApparition.a<1.0)discard;}else{if(fallbackApparition.a>=1.0)discard;diffuseColor.a*=fallbackApparition.a;}if(fallbackApparition.r<0.0){float silver=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));diffuseColor.rgb=mix(vec3(.018,.037,.070),abs(fallbackApparition.rgb)*.76,smoothstep(.015,.68,silver));}else diffuseColor.rgb*=fallbackApparition.rgb;\n#include <alphatest_fragment>');
 }

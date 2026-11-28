@@ -96,7 +96,7 @@ function novaIntercept(w:World,enemy:Entity,allies:Entity[]):Point{
  const point={x:enemy.x+dx*travel,z:enemy.z+dz*travel};
  return clearLine(enemy,point,enemy.unitRadius,w.obstacles,w.terrain)?point:enemy;
 }
-function novaAim(w:World,caster:Entity,targets:Entity[]){
+export function novaAim(w:World,caster:Entity,targets:Entity[]){
  if(!targets.length)return;
  const allies=w.combatAllies;
  const predicted=targets.map(t=>novaIntercept(w,t,allies));

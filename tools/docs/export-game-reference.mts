@@ -1,3 +1,5 @@
+import {UNITY_CARDS} from '../../src/data/protoss-unity';
+
 import {PSIONIC_CARDS} from '../../src/data/protoss-psionic';
 import {protossSix,protossProfiles} from '../../src/data/protoss-six';
 import {PLAGUE_CARDS} from '../../src/data/zerg-plague';
@@ -193,6 +195,7 @@ text.push('## 当前地图',
  '## 核对命令','```sh\nnpm run docs:data\nnpm run docs:check\nnode tools/build-expansion-unit-data.mjs --check\nnode tools/build-campaign-science-vessel.mjs --check\n```');
 text.push('## 虫族 · 基因进化',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','时机'],EVOLUTION_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
 text.push('## 神族 · 灵能掌控',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','成熟时机'],PSIONIC_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
+text.push('## 神族 · 意念合一',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','成熟时机'],UNITY_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
 text.push('## 虫族 · 瘟疫侵蚀',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','成熟时机'],PLAGUE_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
 const output=text.join('\n\n')+'\n',path=new URL('../../docs/GAME_DATA_REFERENCE.md',import.meta.url);
 if(process.argv.includes('--check')){if((await fs.readFile(path,'utf8')).replace(/\r\n/g,'\n')!==output)throw Error('数据参考过期，请运行 npm run docs:data');console.log('Game reference matches runtime data.');}

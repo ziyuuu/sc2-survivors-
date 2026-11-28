@@ -1,3 +1,6 @@
+import {unityCast,unityImpact} from './unity-music';
+import {unityValue} from './unity-state';
+
 import {restoreLife} from './evolution-combat';
 import {maturity} from './evolution-state';
 import {bioHealingFactor} from './bio-runtime';
@@ -157,8 +160,13 @@ function castHeroSource(w:World,source:Entity,record:HeroRecord,battleView?:Batt
  const id=record.id,target=selected??(id==='tosh'?toshTargets(w,source,battleView!)[0]:castTarget(w,id,source)),data=HEROES[id];if(!target)return false;const serial=w.nextId++;
  const talents=talentModifiers(w,source,'hero');record.skillReady=w.time+data.cooldown*(1-(talents.abilityCooldownReductionPct??0));source.lastSkillAt=w.time;
  const base:ExtendedCast={beganAt:w.time,rank:record.rank,id:serial,hero:id,source:source.id,target:target.id,origin:{x:source.x,z:source.z},point:{x:target.x,z:target.z},at:w.time+data.delay,damage:data.skillDamage*(w.expedition.evolution?.hero===id?1.2+.2*maturity(w.expedition.evolution):1)*(isProtossHero(id)?protossHeroGrowth(record.rank).skill/9200:isZergHero(id)?zergHeroGrowth(record.rank).skill/9200:terranHeroGrowth(record.rank).skill/9200)*(1+(talents.abilityDamagePct??0))*equipmentOutputFactor(w,source.id)*equipmentNativeFactor(w,source),phase:'impact'};
+ let shieldScale=1;
+ if(w.expedition.unity&&isProtossHero(id)){
+  if(source.temporaryKind==='unity-echo'){shieldScale=unityValue(w,'O01','powerPct')*.01;base.damage*=shieldScale;}
+  else if(!source.temporary){if(id==='artanis')shieldScale=unityCast(w,source,target,id,1,0);else base.damage=unityCast(w,source,target,id,base.damage,0);record.skillReady=w.time+(record.skillReady-w.time)*(1-unityValue(w,'P03','cooldownCutPct')*.01);}
+ }
  source.attackFacing=Math.atan2(target.x-source.x,target.z-source.z);source.action='skill';
- if(id==='artanis'){registerShieldReconstruction(w,source,serial,record.rank,alliesFor(w,id,source).slice(0,7));base.frozenTargets=alliesFor(w,id,source).slice(0,7).map(a=>({id:a.id,maxHp:a.maxShield!}));}
+ if(id==='artanis'){registerShieldReconstruction(w,source,serial,record.rank,alliesFor(w,id,source).slice(0,7),shieldScale);base.frozenTargets=alliesFor(w,id,source).slice(0,7).map(a=>({id:a.id,maxHp:a.maxShield!}));}
  if(id==='niadra'){if(unique)registerZergRevival(w,source,serial,record.rank);base.frozenTargets=alliesFor(w,id,source).slice(0,7).map(a=>({id:a.id,maxHp:a.maxHp}));base.at=w.time+.3;}
  if(id==='nova')heroState(source).charge=1;
  if(id==='swann'){const targets=alliesFor(w,id,source).slice(0,equipmentSwannTargets(w,source));base.frozenTargets=targets.map(a=>({id:a.id,maxHp:a.maxHp}));for(const a of targets)heroState(a).protectedUntil=Math.max(heroState(a).protectedUntil,w.time+equipmentSwannProtection(w,source));for(let pulse=1;pulse<=4;pulse++)w.heroCasts.push({...base,at:w.time+pulse,damage:(.25+.0625*Math.min(4,record.rank-1))*heroExtraAmount(record.rank)/4,phase:'channel'});}
@@ -191,6 +199,11 @@ function affectedArea(w:World,cast:HeroCast,radius:number):Body[]{
  for(const body of [w.hive,...w.expansionHives.values(),...w.fortifications.values()])if(body&&!seen.has(body.id)){seen.add(body.id);add(body);}
  return result.sort((a,b)=>a.id-b.id);
 }
+function heroPacket(w:World,cast:HeroCast,...args:Parameters<World['hit']>){
+ const t=args[0],before=t.hp+('shield' in t?Number(t.shield??0):0);w.hit(...args);
+ if(!w.expedition.unity||!('unitType' in t)||!isProtossHero(cast.hero))return;
+ const u=w.entities.get(cast.source);if(u){const target=t as Entity;unityImpact(w,u,target,cast.damage,Math.max(0,before-target.hp-(target.shield??0)),'hero:'+cast.id,true);}
+}
 export function resolveExpeditionHeroCasts(w:World):void{
  tickEquipmentHeroes(w);const submitted=[...w.heroCasts],pending:ExtendedCast[]=[],scheduled:ExtendedCast[]=[],cancelledChannels=new Set<number>();
  for(const cast of w.heroCasts as ExtendedCast[]){
@@ -209,12 +222,12 @@ export function resolveExpeditionHeroCasts(w:World):void{
    const consider=(body:Body)=>{if(body.hp<=0||body.owner!=='zerg'||seen.has(body.id)||(isZergHero(cast.hero)||isProtossHero(cast.hero))&&!visible(w,body))return;const dx=body.x-cast.origin.x,dz=body.z-cast.origin.z,along=dx*sin+dz*cos,side=Math.abs(dx*cos-dz*sin);if(along>=Math.max(0,previous*data.length-body.unitRadius)&&along<=progress*data.length+body.unitRadius&&side<=data.width/2+body.unitRadius&&(!w.terrain||w.terrain.lineOfFire(cast.origin,body,false,body.flying)))victims.push(body);};
    w.hash.query(cast.origin,data.length+3,consider,'zerg');
    for(const body of [w.hive,...w.expansionHives.values()])if(body)consider(body);
-   victims.sort((a,b)=>distance(cast.origin,a)-distance(cast.origin,b)||a.id-b.id);for(const body of victims){seen.add(body.id);const hp=body.hp;w.hit(body,cast.damage,[],1,'terran',0,1,source.id);equipmentHeroHit(w,cast,body,hp);if(cast.hero==='alarak')slow(w,body,.4,2);w.visual('skill-impact',source,body,cast.id);}
+   victims.sort((a,b)=>distance(cast.origin,a)-distance(cast.origin,b)||a.id-b.id);for(const body of victims){seen.add(body.id);const hp=body.hp;heroPacket(w,cast,body,cast.damage,[],1,'terran',0,1,source.id);equipmentHeroHit(w,cast,body,hp);if(cast.hero==='alarak')slow(w,body,.4,2);w.visual('skill-impact',source,body,cast.id);}
    cast.hitIds=[...seen];cast.progress=progress;if(progress<1-1e-8)pending.push(cast);continue;
   }
   if(cast.phase==='channel'&&cast.hero!=='swann'&&(!source||source.hp<=0||!target||target.hp<=0||w.edgeDistance(source,target)>data.skillRange||!target.attributes.includes('Mechanical'))){cancelledChannels.add(cast.id);continue;}
   if(cast.at>w.time+1e-8){pending.push(cast);continue;}
-  if(cast.phase==='dot'){if(target&&target.hp>0){w.hit(target,cast.damage,[],1,'terran',0,1,cast.source);if(source)w.visual('skill-dot',source,target,cast.id);}continue;}
+  if(cast.phase==='dot'){if(target&&target.hp>0){heroPacket(w,cast,target,cast.damage,[],1,'terran',0,1,cast.source);if(source)w.visual('skill-dot',source,target,cast.id);}continue;}
   if(cast.hero==='nova'){
    if(!source||source.hp<=0)continue;
    const angle=Math.atan2(cast.point.x-cast.origin.x,cast.point.z-cast.origin.z),sin=Math.sin(angle),cos=Math.cos(angle),seen=new Set<number>();
@@ -223,20 +236,20 @@ export function resolveExpeditionHeroCasts(w:World):void{
     if(body.hp<=0||body.owner!=='zerg'||body.attributes.includes('Structure')||seen.has(body.id))return;
     const dx=body.x-cast.origin.x,dz=body.z-cast.origin.z,along=dx*sin+dz*cos,side=Math.abs(dx*cos-dz*sin);
     if(along<0||along>data.length+body.unitRadius||side>data.width/2+body.unitRadius||w.terrain&&!w.terrain.lineOfFire(cast.origin,body,false,body.flying))return;
-    seen.add(body.id);const hp=body.hp;w.hit(body,cast.damage,[],1,'terran',0,1,source.id);equipmentHeroHit(w,cast,body,hp);w.visual('skill-impact',source,body,cast.id);
+    seen.add(body.id);const hp=body.hp;heroPacket(w,cast,body,cast.damage,[],1,'terran',0,1,source.id);equipmentHeroHit(w,cast,body,hp);w.visual('skill-impact',source,body,cast.id);
    },'zerg');
    // One instant line event follows the completed windup. It carries the saved launch direction.
    w.visual('skill-line',source,end,cast.id,{...cast.origin,facing:angle,poseSeconds:data.delay});continue;
   }
   if(cast.hero==='yamato_battlecruiser'){
    const main=target&&target.hp>0&&distance(target,cast.point)<=target.unitRadius+.5?target:null;
-   if(main){const hp=main.hp;w.hit(main,cast.damage,[],1,'terran',0,1,cast.source);equipmentHeroHit(w,cast,main,hp);}
+   if(main){const hp=main.hp;heroPacket(w,cast,main,cast.damage,[],1,'terran',0,1,cast.source);equipmentHeroHit(w,cast,main,hp);}
    const extras=affectedArea(w,cast,data.radius).filter(body=>body.id!==main?.id).sort((a,b)=>distance(a,cast.point)-distance(b,cast.point)||a.id-b.id).slice(0,5);
-   for(const body of extras)w.hit(body,cast.damage*.4,[],1,'terran',0,1,cast.source);
+   for(const body of extras)heroPacket(w,cast,body,cast.damage*.4,[],1,'terran',0,1,cast.source);
    if(source){w.visual('skill-impact',source,cast.point,cast.id);w.effect('explosion',source,cast.point,data.radius,.5);}continue;
   }
   if(cast.hero==='hots_leviathan'||cast.hero==='purifier_flagship'){
-   for(const body of affectedArea(w,cast,data.radius))w.hit(body,cast.damage,[],1,'terran',0,1,cast.source);
+   for(const body of affectedArea(w,cast,data.radius))heroPacket(w,cast,body,cast.damage,[],1,'terran',0,1,cast.source);
    if(source){w.visual('skill-impact',source,cast.point,cast.id);w.effect(cast.hero==='hots_leviathan'?'bile':'explosion',source,cast.point,data.radius,.5);}continue;
   }
   if(!source)continue;
@@ -246,12 +259,12 @@ export function resolveExpeditionHeroCasts(w:World):void{
   if(cast.hero==='artanis')continue;
   if(cast.hero==='zeratul'||cast.hero==='dehaka'){
    if(source.hp>0&&target&&validEnemy(w,cast.hero,source,target)){
-    const before=target.hp;w.hit(target,cast.damage,[],1,'terran',0,1,source.id);if(cast.hero==='zeratul'||before>target.hp)equipmentHeroHit(w,cast,target,before);w.effect('hero-line',source,target,.14,.2);w.visual('skill-impact',source,target,cast.id);
+    const before=target.hp;heroPacket(w,cast,target,cast.damage,[],1,'terran',0,1,source.id);if(cast.hero==='zeratul'||before>target.hp)equipmentHeroHit(w,cast,target,before);w.effect('hero-line',source,target,.14,.2);w.visual('skill-impact',source,target,cast.id);
     if(cast.hero==='dehaka'){const live=w.entities.get(source.id);if(live&&before>target.hp)dehakaDevour(w,live,target,cast.rank??source.rank);}
     if(cast.hero==='zeratul'){
      const extra:Body[]=[];w.hash.query(target,1.2+3,body=>{if(body.id!==target.id&&body.owner==='zerg'&&body.hp>0&&!body.flying&&!body.attributes.includes('Structure')&&distance(body,target)<=1.2+body.unitRadius&&(!w.terrain||w.terrain.lineOfFire(target,body,false,false)))extra.push(body);},'zerg');
      extra.sort((a,b)=>distance(a,target)-distance(b,target)||a.id-b.id);
-     for(const body of extra.slice(0,2)){const hp=body.hp;w.hit(body,cast.damage*.35,[],1,'terran',0,1,source.id,false,false,0,false);equipmentHeroHit(w,cast,body,hp,.35);w.visual('skill-impact',source,body,cast.id);}
+     for(const body of extra.slice(0,2)){const hp=body.hp;heroPacket(w,cast,body,cast.damage*.35,[],1,'terran',0,1,source.id,false,false,0,false);equipmentHeroHit(w,cast,body,hp,.35);w.visual('skill-impact',source,body,cast.id);}
     }
    }continue;
   }
@@ -260,7 +273,7 @@ export function resolveExpeditionHeroCasts(w:World):void{
    let impacted=false;
    w.hash.query(cast.origin,data.length+3,body=>{
     const dx=body.x-cast.origin.x,dz=body.z-cast.origin.z,along=dx*sin+dz*cos,side=Math.abs(dx*cos-dz*sin);
-    if(body.hp>0&&body.owner==='zerg'&&along>=0&&along<=data.length+body.unitRadius&&side<=data.width/2+body.unitRadius&&(!w.terrain||w.terrain.lineOfFire(cast.origin,body,false,body.flying))){w.hit(body,cast.damage,[],1,'terran',0,1,source.id);impacted=true;if(cast.hero==='alarak')slow(w,body,.4,2);}
+    if(body.hp>0&&body.owner==='zerg'&&along>=0&&along<=data.length+body.unitRadius&&side<=data.width/2+body.unitRadius&&(!w.terrain||w.terrain.lineOfFire(cast.origin,body,false,body.flying))){heroPacket(w,cast,body,cast.damage,[],1,'terran',0,1,source.id);impacted=true;if(cast.hero==='alarak')slow(w,body,.4,2);}
    },'zerg');w.effect('hero-line',source,end,data.width/2,.3);if(impacted)w.visual('skill-impact',source,end,cast.id);continue;
   }
   let impacted=false;
@@ -272,7 +285,7 @@ export function resolveExpeditionHeroCasts(w:World):void{
     else entity.stoppedUntil=Math.max(entity.stoppedUntil??0,w.time+P.vorazun.stasis[Math.max(0,Math.min(4,(cast.rank??1)-1))]);
     equipmentHeroHit(w,cast,body,body.hp);w.visual('skill-status',source,body,cast.id);impacted=true;
    }else{
-    const hp=body.hp;w.hit(body,cast.damage,[],1,'terran',0,1,source.id);equipmentHeroHit(w,cast,body,hp);impacted=true;
+    const hp=body.hp;heroPacket(w,cast,body,cast.damage,[],1,'terran',0,1,source.id);equipmentHeroHit(w,cast,body,hp);impacted=true;
     if((cast.hero==='stukov'||cast.hero==='tychus'&&!body.attributes.includes('Structure'))&&body.hp>0){
      for(let i=pending.length-1;i>=0;i--)if(pending[i].hero===cast.hero&&pending[i].phase==='dot'&&pending[i].source===cast.source&&pending[i].target===body.id)pending.splice(i,1);
      const pulseDamage=cast.hero==='tychus'?data.skillDamage*(.05/.45):data.skillDamage*.5625,pulseCount=cast.hero==='tychus'?3:4;

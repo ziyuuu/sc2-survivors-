@@ -10,7 +10,7 @@ const armed=(weapon:{attackDamage:number;targetType:string}|null|undefined)=>!!w
  * renewable energy, weapon cooldowns and a carrier's hangar remain combat paths.
  * Detached summons and pure healers do not keep a defeated squad alive. */
 export function hasCombatPotential(w:Pick<World,'expedition'>,u:Entity){
- if(u.heldBy||u.fun?.faction==='neutral'||u.owner!=='terran'||u.hp<=0||u.summonKind||u.zergSix?.temp||u.mission?.holdout||u.mission?.fleet||u.mission?.supportStage!==undefined)return false;
+ if(u.temporaryKind==='unity-echo'||u.heldBy||u.fun?.faction==='neutral'||u.owner!=='terran'||u.hp<=0||u.summonKind||u.zergSix?.temp||u.mission?.holdout||u.mission?.fleet||u.mission?.supportStage!==undefined)return false;
  if(u.bio?.role)return u.bio.role==='twin'||u.bio.role==='cocoon';
  if(u.unitType==='swarm_host'||u.unitType==='disruptor')return true;
  if(!w.expedition)return SC2_UNITS[u.unitType].attackDamage>0||!!u.heroId;

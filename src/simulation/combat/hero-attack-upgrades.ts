@@ -1,3 +1,5 @@
+import {unityImpact} from './unity-music';
+import {trueMember,strength} from './unity-roster';
 import {cloneCombatSource,nativeCombatSource} from '../starship/runtime';
 import {equipmentAreaRadius,equipmentAreaFactor,equipmentAreaHit,equipmentCluster} from '../starship/weapon-areas';
 import type {World} from '../world';
@@ -45,7 +47,10 @@ function novaLine(w:World,p:AttackPacket,target:Body){
 }
 /** One real main cycle enters here after World has frozen crit, talent bonuses and opening charge. */
 export function launchHeroAttacks(w:World,u:Entity,target:Body,bonuses:AttackPacket['bonuses'],shieldBonus:number,crit:number){
- if(!isRevisedHero(u.heroId)&&!isZergHero(u.heroId)&&!isProtossHero(u.heroId))return false;const source=cloneCombatSource(w,u),hero=u.heroId!,definition=HEROES[hero],salvo=w.nextId++,apm=(talentModifiers(w,u).apmDuplicate??0)>0;
+ const projection=u.temporaryKind==='unity-echo'?w.expedition.unity?.echoes.find(e=>e.kind==='hero'&&e.id===u.id&&e.generation===u.bornAt):undefined;
+ const hero=u.heroId??(projection?.family.slice(5) as Entity['heroId']);if(!isRevisedHero(hero)&&!isZergHero(hero)&&!isProtossHero(hero))return false;
+ const source=cloneCombatSource(w,u);if(projection)source.heroId=hero;
+ const definition=HEROES[hero!],salvo=w.nextId++,apm=(talentModifiers(w,u).apmDuplicate??0)>0;
  w.heroAttacks.chains.push({salvo,seen:[target.id]});
  const opposite=hero==='yamato_battlecruiser'?[...w.entities.values()].filter(e=>e.flying!==target.flying&&legal(w,u,e)&&w.edgeDistance(u,e)<=u.attackRange).sort((a,b)=>distance(u,a)-distance(u,b)||a.id-b.id)[0]:undefined;
  const main=launch(w,source,target,'main',salvo,target.id,u.weaponDamage,opposite?1:definition.attacks,bonuses,shieldBonus,crit,apm,0,0,null,true,opposite?'Right':undefined);
@@ -59,7 +64,11 @@ export function launchHeroAttacks(w:World,u:Entity,target:Body,bonuses:AttackPac
 }
 function damage(w:World,p:AttackPacket,target:Body,amount:number,hits=1,primary=false){w.attackHit(p.source,target,amount,p.bonuses,hits,p.shieldBonus,primary,p.crit,{enemyFactor:1,apm:primary&&p.apm});}
 function impact(w:World,p:AttackPacket){const target=w.body(p.target);if(p.lost||!target||!legal(w,p.source,target)||['kerrigan','dehaka','artanis','zeratul','alarak','vorazun'].includes(p.hero)&&w.edgeDistance(p.source,target)>p.source.attackRange+.3)return;
- damage(w,p,target,p.damage,p.hits,p.primary);emit(w,{kind:'impact',packet:p,at:w.time,p:point(w,target)});
+ const child=w.expedition.unity&&p.source.summonKind==='interceptor'&&p.source.summonOwnerId!==undefined?w.entities.get(p.source.summonOwnerId):undefined;
+ const before=child?target.hp+(w.entities.get(target.id)?.shield??0):0;
+ damage(w,p,target,p.damage,p.hits,p.primary);
+ if(child&&trueMember(w,child)&&'unitType' in target){const victim=target as Entity;unityImpact(w,child,victim,p.damage*p.hits,before-victim.hp-(victim.shield??0),'flagship:'+p.salvo);}
+ emit(w,{kind:'impact',packet:p,at:w.time,p:point(w,target)});
  if(p.rank<3)return;
  if(p.hero==='swann'&&(p.kind==='main'||p.kind==='bounce')&&p.hop<T.swann.maxHops){const chain=w.heroAttacks.chains.find(c=>c.salvo===p.salvo);if(chain){const pool=[...w.entities.values()].filter(e=>!chain.seen.includes(e.id)&&legal(w,p.source,e)&&e.flying===target.flying&&distance(target,e)<=T.swann.range+e.unitRadius&&(!w.terrain||w.terrain.lineOfFire(target,e,false,e.flying))).sort((a,b)=>distance(target,a)-distance(target,b)||a.id-b.id);
   for(const e of pool.slice(0,p.rank>=5?T.swann.vBranches:T.swann.iiiBranches)){chain.seen.push(e.id);launch(w,p.source,e,'bounce',p.salvo,p.primaryTarget,p.damage*T.swann.retainedFraction,1,p.bonuses.map(b=>({...b,amount:b.amount*T.swann.retainedFraction})),p.shieldBonus*T.swann.retainedFraction,p.crit,false,0,p.hop+1,p,false);}}}
@@ -89,4 +98,4 @@ export function validateHeroAttacks(s:HeroAttackState){
 }
 
 /** Actual flagship-owned bolt; the child's original identity and mount remain the source. */
-export function launchProtossChildAttack(w:World,child:Entity,mother:Entity,target:Body,crit=1){const source=cloneCombatSource(w,child);source.heroId='purifier_flagship';source.rank=mother.rank;const salvo=w.nextId++;w.heroAttacks.chains.push({salvo,seen:[target.id]});return launch(w,source,target,'main',salvo,target.id,child.weaponDamage,1,[],0,crit,false,0,0,null,false);}
+export function launchProtossChildAttack(w:World,child:Entity,mother:Entity,target:Body,crit=1){const source=cloneCombatSource(w,child);source.heroId='purifier_flagship';source.rank=mother.rank;const salvo=w.nextId++;w.heroAttacks.chains.push({salvo,seen:[target.id]});return launch(w,source,target,'main',salvo,target.id,child.weaponDamage*(w.expedition.unity?strength(w,mother):1),1,[],0,crit,false,0,0,null,false);}

@@ -1,3 +1,5 @@
+import {UnityAudio} from './unity-audio';
+
 import {fetchAsset,waitForAsset,ASSET_REQUEST_TIMEOUT} from '../../assets/preparation-wait';
 import {optimizedGraphics,runtimeBudget} from '../../platform/graphics-profile';
 import {audioDecodeLane} from '../../platform/preparation-budget';
@@ -12,6 +14,7 @@ import {EquipmentLootAudio,type EquipmentLootCue} from './equipment-loot-audio';
 import {BackgroundMusic} from './background-music';
 import {PsionicAudio} from './psionic-audio';
 export class AudioEffects {
+ private unityAudio=new UnityAudio();
  private psionicAudio=new PsionicAudio();
  /** Advisor speech or original gland vibration; cancellable, independent of game progression. */
  tutorialCue(id:string,duration:number,volume=.6){
@@ -93,10 +96,10 @@ export class AudioEffects {
   const id='local.equipment.'+cue.kind+(cue.kind==='drop'?'.'+cue.quality:'');this.played.set(id,(this.played.get(id)??0)+1);
   if(cue.polluted)this.played.set('local.equipment.pollution',(this.played.get('local.equipment.pollution')??0)+1);
  }
- resumeAt(w:World){this.reset();this.psionicAudio.resume(w);this.router.resumeAt(w);this.resumeChannels=true;this.lastSerial=w.visualEvents.at(-1)?.serial??0;this.lastRescue=w.stats.rescued;this.lastFailure=w.stats.failed;}
+ resumeAt(w:World){this.reset();this.psionicAudio.resume(w);this.unityAudio.resume(w);this.router.resumeAt(w);this.resumeChannels=true;this.lastSerial=w.visualEvents.at(-1)?.serial??0;this.lastRescue=w.stats.rescued;this.lastFailure=w.stats.failed;}
  playBank(cue:SoundCue,loop=false){return this.native.play(cue,loop);}
  update(w:World){
-  this.music.setPhase(w.phase);this.psionicAudio.update(w,c=>this.playBank(c));
+  this.music.setPhase(w.phase);this.psionicAudio.update(w,c=>this.playBank(c));this.unityAudio.update(w,c=>this.playBank(c));
   const equipmentCue=this.equipmentAudio.update(w);if(equipmentCue)this.equipmentCue(equipmentCue);
   const frame=this.router.update(w),live=new Set(frame.channels.map(c=>c.key));
   if(frame.silentStop){this.native.reset();for(const s of [...this.activeSources])s.stop();this.channels.clear();this.resumeChannels=true;}

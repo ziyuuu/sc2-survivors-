@@ -20,7 +20,7 @@ export class EngagementSlots {
  clear(){this.cache.clear();this.deferred.clear();this.reservations.clear();}
  available(u:Entity,p:Point,time:number){
   for(const [id,r] of this.reservations){if(r.until<=time||r.unit.hp<=0||r.target.hp<=0||r.unit.attackTarget!==r.target.id){this.reservations.delete(id);continue;}
-   if(id!==u.id&&r.unit.flying===u.flying&&distance(r.point,p)<r.unit.unitRadius+u.unitRadius+.04)return false;
+   if(id!==u.id&&r.unit.flying===u.flying&&distance(r.point,p)<r.unit.unitRadius*(r.unit.unitySpacing??1)+u.unitRadius*(u.unitySpacing??1)+.04)return false;
   }return true;
  }
  reserve(u:Entity,target:Body,point:Point,time:number){if(!this.available(u,point,time))return false;this.reservations.set(u.id,{unit:u,target,point:{...point},until:time+.4});return true;}
@@ -39,17 +39,17 @@ export class EngagementSlots {
    const peers=allies.filter(eligible);
    const goals=new Map<number,Point>(),unavailable=new Set<number>(),placed:{p:Point;r:number;flying:boolean}[]=[];
    const firing=(a:Entity)=>distance(a,target)<=a.attackRange+a.unitRadius+target.unitRadius&&(!terrain||terrain.lineOfFire(a,target,a.flying,target.flying,a.attackRange<1.5));
-   for(const a of peers)if(firing(a)){goals.set(a.id,{x:a.x,z:a.z});placed.push({p:{x:a.x,z:a.z},r:a.unitRadius,flying:a.flying});}
+   for(const a of peers)if(firing(a)){goals.set(a.id,{x:a.x,z:a.z});placed.push({p:{x:a.x,z:a.z},r:a.unitRadius*(a.unitySpacing??1),flying:a.flying});}
    for(const a of peers.filter(a=>!goals.has(a.id)).sort((a,b)=>a.attackRange-b.attackRange||a.id-b.id)){
     const bearing=Math.atan2(a.x-target.x,a.z-target.z),radius=a.unitRadius+target.unitRadius+Math.max(.005,a.attackRange*.85-.08);
     let goal:Point|undefined;
     for(const offset of [0,.3,-.3,.6,-.6,.9,-.9,1.25,-1.25,1.6,-1.6,2,-2,2.5,-2.5,Math.PI]){
      const theta=bearing+offset,p={x:target.x+Math.sin(theta)*radius,z:target.z+Math.cos(theta)*radius};
-     if(!this.available(a,p,time)||Math.abs(p.x)+a.unitRadius>=half||Math.abs(p.z)+a.unitRadius>=half||terrain?.isOpen&&!terrain.isOpen(p)||!a.flying&&(blocked(p,a.unitRadius,obstacles)||terrain&&!terrain.canOccupy(p,a.unitRadius))||terrain&&!terrain.lineOfFire(p,target,a.flying,target.flying,a.attackRange<1.5)||placed.some(b=>b.flying===a.flying&&distance(b.p,p)<b.r+a.unitRadius+.04))continue;
+     if(!this.available(a,p,time)||Math.abs(p.x)+a.unitRadius>=half||Math.abs(p.z)+a.unitRadius>=half||terrain?.isOpen&&!terrain.isOpen(p)||!a.flying&&(blocked(p,a.unitRadius,obstacles)||terrain&&!terrain.canOccupy(p,a.unitRadius))||terrain&&!terrain.lineOfFire(p,target,a.flying,target.flying,a.attackRange<1.5)||placed.some(b=>b.flying===a.flying&&distance(b.p,p)<b.r+a.unitRadius*(a.unitySpacing??1)+.04))continue;
      goal=p;break;
     }
     // Blocked contact rings never send bodies into the target center.
-    if(!goal){unavailable.add(a.id);goal={x:a.x,z:a.z};}goals.set(a.id,goal);placed.push({p:goal,r:a.unitRadius,flying:a.flying});
+    if(!goal){unavailable.add(a.id);goal={x:a.x,z:a.z};}goals.set(a.id,goal);placed.push({p:goal,r:a.unitRadius*(a.unitySpacing??1),flying:a.flying});
    }
    entry={until:time+.4,target:{x:target.x,z:target.z},peers:peers.map(a=>({id:a.id,range:a.attackRange,flying:a.flying})),goals,blocked:unavailable};this.cache.set(target.id,entry);
    if(this.cache.size>64)for(const [id,c] of this.cache)if(c.until<time)this.cache.delete(id);

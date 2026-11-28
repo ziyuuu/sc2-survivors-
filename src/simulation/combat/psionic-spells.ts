@@ -1,3 +1,7 @@
+import {receipt as unityReceipt} from './unity-roster';
+import {unityCast,unityImpact} from './unity-music';
+import {unityValue} from './unity-state';
+
 import {cue,site} from './psionic-presentation';
 import type {World} from '../world';
 import type {Entity,Point} from '../types';
@@ -9,6 +13,15 @@ import {movementIntent} from './tactics/intent';
 import {restoreLife} from './evolution-combat';
 
 export function nativeCast(w:World,u:Entity,t:Point,kind:string,amount:number,paid:number,copy=false){
+ if(u.temporaryKind==='unity-echo'){
+  const e=w.expedition.unity?.echoes.find(p=>p.id===u.id);
+  const strength=e?.kind==='hero'?unityValue(w,'O01','powerPct')*.01:unityValue(w,'G03','attackPct')*.01*(1+unityValue(w,'N05','attackBonusPct')*.01)*(1+unityValue(w,'N04','mainBenefitPct')*.01);
+  return amount*strength;
+ }
+ if(!copy&&w.expedition.unity&&formal(u)){
+  if(u.abilityReady&&u.abilityReady>w.time)u.abilityReady=w.time+(u.abilityReady-w.time)*(1-unityValue(w,'P03','cooldownCutPct')*.01);
+  amount=unityCast(w,u,t,kind,amount,paid);
+ }
  const s=w.expedition.psionic;if(!s||!formal(u))return amount;
  const m=member(u),offensive=kind!=='guardian'&&kind!=='field';
  const value=amount*(param(w,'P02','powerPct')/100+(amount>0&&offensive?power(w,u):1));
@@ -29,8 +42,9 @@ function action(w:World,a:PsionicAction){
   for(const v of nearby(w,a,a.radius).filter(v=>!v.flying)){
    const before=v.hp+(v.shield??0);w.hit(v,a.amount,[],1,'terran',0,0,a.source,false,false,a.amount);
    const loss=Math.max(0,before-v.hp-(v.shield??0));
-   if(loss){hits++;total+=loss;if(u)nativeHit(w,u,v,a.amount,true,'nova:'+a.sequence);}
+   if(loss){hits++;total+=loss;if(u){if(w.expedition.unity)unityImpact(w,u,v,a.amount,loss,'nova:'+a.sequence,true);nativeHit(w,u,v,a.amount,true,'nova:'+a.sequence);}}
   }
+  if(a.talent==='unity-spirit'&&total>0)unityReceipt(w,'N01',a.from??a,a,total,'impact');
   log(w,'nova-impact',a.source,0,total,a,hits);
   if(u)w.visual('skill-impact',u,a);return;
  }

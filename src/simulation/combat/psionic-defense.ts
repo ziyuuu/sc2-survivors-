@@ -12,7 +12,7 @@ export function psiDodge(w:World,u:Entity,direct:boolean){
  if((u.shield??0)+m.extraShield+w.expedition.psionic.pool>0&&w.time>=(m.clocks.dodgeReady??0)&&roll(w,param(w,'B02','chancePct'))){m.clocks.dodge=w.time+2;m.clocks.dodgeReady=w.time+6;}
  const avoided=m.clocks.dodge>w.time&&roll(w,param(w,'B02','dodgePct'));if(avoided)log(w,'B02',u.id,u.id,1);return avoided;
 }
-export function absorbPsi(w:World,u:Entity,raw:number,source?:Entity){
+export function absorbPsi(w:World,u:Entity,raw:number,source?:Entity,publicOnly=false){
  const s=w.expedition.psionic;if(!s||!formal(u))return raw;
  const m=member(u),n=rank(w,'B05')?allies(w).length:0;
  const factor=1-param(w,'B05','coefficientPct')/100*n/(n+4);
@@ -23,11 +23,18 @@ export function absorbPsi(w:World,u:Entity,raw:number,source?:Entity){
  }
  const shared=Math.min(s.pool,remaining);
  if(shared){cue(w,'N03','guard',site(source??u),site(u),shared);s.pool-=shared;s.damaged=w.time;remaining-=shared;if(!s.pool){schedule(w,'blast',u,u,w.time,budget(w,u)*param(w,'N03','burstAPct')/100,3,'N03');shieldBreak(w,u,true);}}
- const extra=Math.min(m.extraShield,remaining);m.extraShield-=extra;remaining-=extra;
- if(extra){cue(w,'G05','guard',site(source??u),site(u),extra);u.lastDamagedAt=w.time;if(!m.extraShield&&!u.shield)shieldBreak(w,u,false);counter(w,u);}
- if(source?.psiEnemy?.brandLoss!==undefined)source.psiEnemy.brandLoss+=shared+extra;
+ if(!publicOnly)remaining=absorbPsiExtra(w,u,remaining,source);
+ if(shared&&source?.psiEnemy?.brandLoss!==undefined)source.psiEnemy.brandLoss+=shared;
  if(remaining<=0)return 0;
  const native=Math.min(u.shield??0,remaining);return native+(remaining-native)/factor;
+}
+export function absorbPsiExtra(w:World,u:Entity,remaining:number,source?:Entity){
+ if(!u.psi)return remaining;
+ const m=u.psi;
+ const extra=Math.min(m.extraShield,remaining);m.extraShield-=extra;remaining-=extra;
+ if(extra){cue(w,'G05','guard',site(source??u),site(u),extra);u.lastDamagedAt=w.time;if(!m.extraShield&&!u.shield)shieldBreak(w,u,false);counter(w,u);}
+ if(source?.psiEnemy?.brandLoss!==undefined)source.psiEnemy.brandLoss+=extra;
+ return remaining;
 }
 function counter(w:World,u:Entity){const m=member(u);if(rank(w,'W07')&&w.time>=(m.clocks.counterReady??0)){m.clocks.counter=w.time+5;m.clocks.counterReady=w.time+6;}}
 function shieldBreak(w:World,u:Entity,shared:boolean){
