@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {UNITY_CARDS} from '../src/data/protoss-unity';
-const base=process.env.SC2_UNITY_URL??'http://127.0.0.1:15328/preview/protoss-unity-20261127/',out='reports/local/unity-frames';
+const base=process.env.SC2_UNITY_URL??'http://127.0.0.1:15328/preview/protoss-unity-20261127/',out=process.env.SC2_UNITY_FRAMES??'reports/local/unity-frames';
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',args:['--no-proxy-server','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
 try{

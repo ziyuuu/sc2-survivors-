@@ -28,8 +28,15 @@ function segmentDistance(a:Point,b:Point){
 }
 const minus=(a:Point,b:Point)=>({x:a.x-b.x,z:a.z-b.z});
 export function sweepUnity(w:World){
- const s=w.expedition.unity!,army=roster(w).members.filter(u=>u.hp>0);
- if(!army.length){delete s.beam;return;}if(!s.beam&&w.time+1e-8<(s.clocks.beam??0))return;
+ const s=w.expedition.unity!,now=w.time+1e-8;
+ if(!s.beam&&now<(s.clocks.beam??0))return;
+ const members=roster(w).members,beam=s.beam;
+ if(beam&&now<beam.start+Math.min(beam.duration,beam.sample*.1)){
+  if(!members.some(u=>u.hp>0))delete s.beam;
+  return;
+ }
+ const army=members.filter(u=>u.hp>0);
+ if(!army.length){delete s.beam;return;}
  const center={x:0,z:0};for(const u of army){center.x+=u.x/army.length;center.z+=u.z/army.length;}
  if(!s.beam){
   const ground=army.reduce((n,u)=>n+layerOutput(w,u,false,true),0),air=army.reduce((n,u)=>n+layerOutput(w,u,true,true),0),width=3+.12*army.length;

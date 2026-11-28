@@ -8,7 +8,7 @@ import {build} from 'vite';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const unity=process.argv.includes('--unity');
 const folder=unity?'preview/protoss-unity-20261127':'preview/protoss-psionic-20261126';
-const output=path.join(root,unity?'reports/local/protoss-unity-serving':'reports/local/protoss-showcase-serving');
+const output=path.resolve(root,process.env.SC2_PREVIEW_OUTPUT??(unity?'reports/local/protoss-unity-serving':'reports/local/protoss-showcase-serving'));
 const publicRoot=path.join(root,'public');
 const gallery=folder+'/cards.html';
 if(process.argv.includes('--campaign')){
@@ -45,5 +45,5 @@ const server=createServer(async(req,res)=>{
   if(req.method==='HEAD')res.end();else createReadStream(file).on('error',()=>res.destroy()).pipe(res);
  }catch{if(!res.headersSent)res.writeHead(404);res.end();}
 });
-const port=unity?15328:15326;server.listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/'+gallery));
+const port=Number(process.env.SC2_PREVIEW_PORT??(unity?15328:15326));server.listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port+'/'+gallery));
 }
