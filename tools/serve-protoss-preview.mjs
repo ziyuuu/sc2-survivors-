@@ -6,16 +6,17 @@ import {stat,copyFile} from 'node:fs/promises';
 import {build} from 'vite';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const folder='preview/protoss-psionic-20261126';
-const output=path.join(root,'reports/local/protoss-showcase-serving');
+const unity=process.argv.includes('--unity');
+const folder=unity?'preview/protoss-unity-20261127':'preview/protoss-psionic-20261126';
+const output=path.join(root,unity?'reports/local/protoss-unity-serving':'reports/local/protoss-showcase-serving');
 const publicRoot=path.join(root,'public');
 const gallery=folder+'/cards.html';
 if(process.argv.includes('--campaign')){
  const {createGameServer}=await import('./coze-web-server.mjs');
- const webRoot=path.join(root,'dist/protoss-review-20261126');
- if(!existsSync(path.join(webRoot,'web-release.json')))throw Error('请先构建 dist/protoss-review-20261126');
+ const webRoot=path.resolve(root,process.env.SC2_PROTOSS_WEB??(unity?'dist/protoss-unity-final-20261127':'dist/protoss-review-20261126'));
+ if(!existsSync(path.join(webRoot,'web-release.json')))throw Error('请先构建 '+webRoot);
  const game=createGameServer({webRoot,backendOptions:{config:{enabled:false},maintenance:false}});
- game.listen(15327,'127.0.0.1',()=>console.log('本地正式游戏　http://127.0.0.1:15327/'));
+ const port=unity?15329:15327;game.listen(port,'127.0.0.1',()=>console.log('本地正式游戏　http://127.0.0.1:'+port+'/'));
 }else{
 if(process.argv.includes('--build-only')||process.argv.includes('--rebuild')||!existsSync(path.join(output,gallery))){
  await build({root,base:'/',publicDir:false,configFile:path.join(root,'vite.config.ts'),build:{
@@ -44,5 +45,5 @@ const server=createServer(async(req,res)=>{
   if(req.method==='HEAD')res.end();else createReadStream(file).on('error',()=>res.destroy()).pipe(res);
  }catch{if(!res.headersSent)res.writeHead(404);res.end();}
 });
-server.listen(15326,'127.0.0.1',()=>console.log('灵能掌控　http://127.0.0.1:15326/'+gallery));
+const port=unity?15328:15326;server.listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/'+gallery));
 }

@@ -1,3 +1,6 @@
+import {strength,trueMember} from './unity-roster';
+import {unityImpact} from './unity-music';
+
 import {inheritMissionSource} from '../missions/combat';
 import {equipmentCarrierSpeed} from '../starship/hero-advancements';
 import {equipmentNativeRank,equipmentOutputFactor} from '../starship/advanced-support';
@@ -27,7 +30,7 @@ const HANGAR=SOURCE_ABILITIES.carrierHangar,BASE=SOURCE_INTERCEPTOR;
 /** Survivors steering adaptation. Immutable source data plus the approved player adaptation; hangar costs remain unchanged. */
 export const INTERCEPTOR_STEERING={orbitRadius:1.4,leash:14,orbitSpeed:1.1} as const;
 export const isInterceptor=(u:Entity)=>u.summonKind==='interceptor';
-const isCarrier=(u:Entity)=>(u.unitType==='carrier'&&!u.heroId||u.heroId==='purifier_flagship')&&!u.summonKind;
+const isCarrier=(u:Entity)=>(u.unitType==='carrier'&&!u.heroId||u.heroId==='purifier_flagship')&&!u.summonKind&&u.temporaryKind!=='unity-echo';
 export function ownedInterceptors(w:World,carrierId:number){const children:Entity[]=[];for(const u of w.entities.values())if(isInterceptor(u)&&u.summonOwnerId===carrierId&&u.hp>0)children.push(u);return children;}
 /** Local to one subsystem call. No cached ownership survives damage, capture, restore or an add-unit transaction. */
 function carrierRoster(w:World){const carriers:Entity[]=[],children=new Map<number,Entity[]>();for(const u of w.entities.values()){if(isCarrier(u)&&u.hp>0){carriers.push(u);if(!children.has(u.id))children.set(u.id,[]);}if(isInterceptor(u)&&u.hp>0&&u.summonOwnerId!==undefined){let owned=children.get(u.summonOwnerId);if(!owned)children.set(u.summonOwnerId,owned=[]);owned.push(u);}}return {carriers,children};}
@@ -50,7 +53,7 @@ export function refreshInterceptorStats(w:World,u:Entity,fill=false){if(refreshE
 }
 function spawnInterceptor(w:World,carrier:Entity){const hangar=carrier.carrierHangar!,serial=hangar.serial++,angle=serial*2.399963,p={x:carrier.x+Math.sin(angle)*.7,z:carrier.z+Math.cos(angle)*.7};
  // Reuse the entity DTO, not the carrier's gameplay data. The explicit summon tag routes its logic.
- const u:Entity={...carrier,arenaHero:undefined,arenaElite:undefined,arenaParent:carrier.arenaHero?carrier.id:undefined,id:w.nextId++,...p,prev:{...p},unitType:'carrier',summonKind:'interceptor',summonOwnerId:carrier.id,carrierHangar:undefined,temporary:true,temporaryUntil:undefined,protossEliteCombat:undefined,eliteCombat:undefined,zergEliteCombat:undefined,teamAuraFactors:undefined,carrierEliteCycles:0,protossCombat:undefined,heroCombat:undefined,zergCombat:undefined,heroId:undefined,eliteId:undefined,enemyTier:undefined,enemyLevel:undefined,enemyName:undefined,lordTrait:undefined,modelKey:'interceptor',visualScale:1,
+ const u:Entity={...carrier,arenaHero:undefined,arenaElite:undefined,arenaParent:carrier.arenaHero?carrier.id:undefined,id:w.nextId++,...p,prev:{...p},temporaryKind:undefined,unityShot:undefined,unityStats:undefined,unitySpacing:undefined,unitType:'carrier',summonKind:'interceptor',summonOwnerId:carrier.id,carrierHangar:undefined,temporary:true,temporaryUntil:undefined,protossEliteCombat:undefined,eliteCombat:undefined,zergEliteCombat:undefined,teamAuraFactors:undefined,carrierEliteCycles:0,protossCombat:undefined,heroCombat:undefined,zergCombat:undefined,heroId:undefined,eliteId:undefined,enemyTier:undefined,enemyLevel:undefined,enemyName:undefined,lordTrait:undefined,modelKey:'interceptor',visualScale:1,
   rank:1,slot:2000+serial,attackTarget:null,pendingTarget:null,action:'spawn',facing:angle,attackFacing:angle,velocity:{x:0,z:0},windup:0,attackLock:0,weaponCooldown:0,nextShotAt:w.time,lastShotAt:-100,shotSequence:0,aimStartedAt:null,repositionUntil:0,mode:'tank',desiredMode:'tank',modeTimer:0,nativeMode:undefined,desiredNativeMode:undefined,nativeModeUntil:undefined,
   guardianPod:null,guardOrigin:false,freeConscript:false,stimUntil:0,deadAt:null,bornAt:w.time,thinkAt:0,distanceWalked:0,lastDamagedAt:undefined,healTarget:null,healTargets:[],abilityReady:undefined,specialReady:Infinity,cloaked:false,barrier:undefined,barrierReady:undefined,stoppedUntil:undefined,slowUntil:undefined,slowFactor:undefined,attackSlowUntil:undefined,attackSlowFactor:undefined,moveSlowUntil:undefined,moveSlowFactor:undefined,tacticalTier:undefined,tacticalDirection:undefined,lastStandUntil:undefined,lastStandStage:undefined};
  inheritMissionSource(w,u,carrier);w.entities.set(u.id,u);refreshInterceptorStats(w,u,true);return u;
@@ -96,7 +99,10 @@ export function fireInterceptor(w:World,u:Entity,target:Body){return w.starship.
 function fireInterceptorNative(w:World,u:Entity,target:Body){if(!isInterceptor(u)||u.hp<=0||!canStrike(w,u,target))return false;const mother=u.summonOwnerId===undefined?undefined:w.entities.get(u.summonOwnerId);if(!mother||mother.hp<=0)return false;
  if(revisedProtossElite(mother)&&mother.eliteId==='carrier.2'&&reserveInterceptor(w,u,mother.id))return false;
  u.rewardOwnerId=mother.id;u.rewardOwnerGeneration=mother.bornAt;u.rewardSourceKind=mother.temporary?'temporary':mother.heroId?'hero':mother.eliteId?'elite':'ordinary';
- u.attackFacing=Math.atan2(target.x-u.x,target.z-u.z);u.facing=u.attackFacing;u.lastShotAt=w.time;u.shotSequence=(u.shotSequence??0)+1;w.stats.shots++;w.visual('attack',u,target);const gear=equipmentCrit(w,u),crit=equipmentCritResult(w,u,gear.chance,1.75+gear.damage);if(mother.arenaHero){w.hit(target,u.weaponDamage,[],BASE.weapon.attacks,u.owner,.5,0,u.id,false,false,0,true);return true;}if(mother.heroId==='purifier_flagship'){launchProtossChildAttack(w,u,mother,target,crit);return true;}if(fireProtossEliteChild(w,u,mother,target,crit))return true;w.hit(target,u.weaponDamage*crit,[],BASE.weapon.attacks,u.owner,.5,0,u.id,false,false,0,true);applyEquipmentTrueHit(w,u,target,BASE.weapon.attacks,crit);
+ u.attackFacing=Math.atan2(target.x-u.x,target.z-u.z);u.facing=u.attackFacing;u.lastShotAt=w.time;u.shotSequence=(u.shotSequence??0)+1;w.stats.shots++;w.visual('attack',u,target);const gear=equipmentCrit(w,u),crit=equipmentCritResult(w,u,gear.chance,1.75+gear.damage);if(mother.arenaHero){w.hit(target,u.weaponDamage,[],BASE.weapon.attacks,u.owner,.5,0,u.id,false,false,0,true);return true;}if(mother.heroId==='purifier_flagship'){launchProtossChildAttack(w,u,mother,target,crit);return true;}if(fireProtossEliteChild(w,u,mother,target,crit))return true;const hp=target.hp+('shield' in target?Number(target.shield??0):0),power=w.expedition.unity&&trueMember(w,mother)?strength(w,mother):1;
+ w.hit(target,u.weaponDamage*crit*power,[],BASE.weapon.attacks,u.owner,.5,0,u.id,false,false,0,true);
+ if(w.expedition.unity&&'unitType' in target){const t=target as Entity;unityImpact(w,mother,t,u.weaponDamage*BASE.weapon.attacks*power,hp-t.hp-(t.shield??0),'carrier:'+u.shotSequence);}
+ applyEquipmentTrueHit(w,u,target,BASE.weapon.attacks,crit);
  if(target.hp>0&&mother.team==='player'&&!mother.temporary&&w.talent('apm_master'))w.hit(target,u.weaponDamage*BASE.weapon.attacks*1.15,[],1,u.owner,.5,0,u.id,false,false,0,true);
  w.effect('shot',u,target,.07,.14);return true;
 }

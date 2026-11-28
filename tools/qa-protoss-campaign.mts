@@ -14,6 +14,8 @@ import {readArchive,writeArchive} from '../src/persistence/archive';
 import {startQaReleaseServer} from './qa-release-server.mjs';
 import type {ExpeditionReward} from '../src/simulation/progression/expedition-drafts';
 
+const branch=process.argv.includes('--unity')?'unity':'psionic';
+function cardLevel(w:World,id:string){const ranks:Record<string,number|undefined>=w.expedition[branch]?.ranks??{};return ranks[id];}
 function shop(f:ProtossSix){
  const seed=112611;const w=new World({race:'protoss',seed,waves:false,terrain:campaignTerrain(chooseCampaignMap(seed))});
  w.starship.enabled=true;if(w.starship.account.tutorial)w.starship.account.tutorial.status='completed';
@@ -32,12 +34,12 @@ function shop(f:ProtossSix){
  const before=save();assert.ok(w.purchaseDevelopmentOffer(w.draftWindowKey,offer.offerId));assert.equal(w.expedition.tech['unlock.'+f],1);
  let card:ExpeditionReward|undefined;
  for(let i=0;i<100;i++){
-  card=(w.rewards as ExpeditionReward[]).find(r=>r.expeditionEffect.kind==='psionic');if(card)break;
+  card=(w.rewards as ExpeditionReward[]).find(r=>r.expeditionEffect.kind===branch);if(card)break;
   w.expedition.bonusRefreshRemaining=1;assert.ok(w.refreshOffers());
  }
- assert.ok(card&&card.expeditionEffect.kind==='psionic','正式商店未投放灵能牌');const cardId=card.expeditionEffect.cardId,cardOffer=card.offerId;
- assert.ok(w.setProductionOutputs(line,[f]),'无法选择 '+f+' 的训练');const shelf=save();assert.ok(w.claimReinforcement(w.draftWindowKey,cardOffer));assert.equal(w.expedition.psionic!.ranks[cardId],1);
- const run=readArchive(save()).bundle.run!;w.restoreRun(run);assert.equal(w.expedition.psionic!.ranks[cardId],1);
+ assert.ok(card&&card.expeditionEffect.kind===branch,'正式商店未投放灵能牌');const cardId=card.expeditionEffect.cardId,cardOffer=card.offerId;
+ assert.ok(w.setProductionOutputs(line,[f]),'无法选择 '+f+' 的训练');const shelf=save();assert.ok(w.claimReinforcement(w.draftWindowKey,cardOffer));assert.equal(cardLevel(w,cardId),1);
+ const run=readArchive(save()).bundle.run!;w.restoreRun(run);assert.equal(cardLevel(w,cardId),1);
  assert.ok(w.finishIntermission());assert.equal(w.stage,spec.firstBattle);
  // The facility must open an actual paid order after returning from intermission.
  w.paused=false;w.advance(.5);
@@ -64,7 +66,7 @@ function nodeShelf(){
  w.endStage();w.rewardRound='random';w.expedition.developmentBought=true;
  const nodes:number[]=[];
  for(let round=0;round<150&&nodes.length<4;round++){
-  const shelf=(w.rewards as ExpeditionReward[]).find(r=>!r.sold&&r.expeditionEffect.kind==='psionic'&&w.canChooseReward(r));
+  const shelf=(w.rewards as ExpeditionReward[]).find(r=>!r.sold&&r.expeditionEffect.kind===branch&&w.canChooseReward(r));
   if(shelf)assert.ok(w.claimReinforcement(w.draftWindowKey,shelf.offerId));
   const choice=pendingBuildChoice(w);
   if(choice){
@@ -72,12 +74,12 @@ function nodeShelf(){
    assert.equal(offers.length,3);assert.ok(!w.finishIntermission());w.restoreRun(w.captureRun());
    assert.deepEqual(pendingBuildChoice(w)?.offers,offers);assert.ok(w.claimBuildChoice(choice.id,w.expedition.shopRevision,offers[0]));
    assert.ok(!w.claimBuildChoice(choice.id,w.expedition.shopRevision,offers[0]));assert.deepEqual(w.wallet,wallet);
-   assert.match(offers[0],nodes.length<3?/^PSI-N/:/^PSI-O/);nodes.push(choice.at);
+   assert.match(offers[0],new RegExp('^'+(branch==='unity'?'UNI':'PSI')+'-'+(nodes.length<3?'N':'O')));nodes.push(choice.at);
   }
   if(nodes.length===4)break;
   w.expedition.bonusRefreshRemaining=1;assert.ok(w.refreshOffers());
  }
- assert.deepEqual(nodes,[3,6,9,12]);assert.equal(w.expedition.build!.main,'protoss-psionic');
+ assert.deepEqual(nodes,[3,6,9,12]);assert.equal(w.expedition.build!.main,'protoss-'+branch);
  console.log('正式货架与免费节点',nodes.join('/'));
 }
 if(process.argv.includes('--nodes'))nodeShelf();
@@ -160,12 +162,12 @@ if(process.argv.includes('--browser')){
   await page.waitForFunction(()=>{const s=(window as any).__SC2_REPORT__().save;return s.message.includes('已保存')&&!s.busy;});
   const pending=page.waitForEvent('download');
   await page.locator('[data-action=save-export]').click();const bytes=await fs.readFile((await(await pending).path())!);
-  assert.equal(readArchive(bytes.toString()).bundle.run?.state.expedition.psionic?.ranks[fixture.cardId],1);console.log('购卡回执已从实际导出文件核对',fixture.cardId);
+  assert.equal(readArchive(bytes.toString()).bundle.run?.state.expedition[branch]?.ranks[fixture.cardId as never],1);console.log('购卡回执已从实际导出文件核对',fixture.cardId);
   let reload=bytes;
   if(process.env.SC2_QA_SHADER_SAVE){
    const file=process.env.SC2_QA_SHADER_SAVE;
    try{await fs.writeFile(file,bytes,{flag:'wx'});}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;}
-   reload=await fs.readFile(file);assert.equal(readArchive(reload.toString()).bundle.run?.state.expedition.psionic?.ranks[fixture.cardId],1);
+   reload=await fs.readFile(file);assert.equal(readArchive(reload.toString()).bundle.run?.state.expedition[branch]?.ranks[fixture.cardId as never],1);
    console.log('复测存档 SHA256',createHash('sha256').update(reload).digest('hex'));
   }
   await load(reload);

@@ -1,3 +1,13 @@
+import {unityGuarded,unityImpact} from './unity-music';
+import {unityValue} from './unity-state';
+
+import {refreshEcho} from './unity-projections';
+
+import {unityCanSplit,personalLayers,unityDistribute,absorbUnityLayers} from './unity-defense';
+import {absorbPsiExtra} from './psionic-defense';
+
+import {naturalBudget} from './unity-roster';
+
 import {statLoss as plagueLoss} from './plague-ledger';
 import {rank as plagueRank,param as plagueParam} from './plague-state';
 import {traitValue} from './evolution-traits';
@@ -150,7 +160,7 @@ export function refreshExpeditionStats(w:World,u:Entity,fill=false){if(w.expedit
  bioStats(w,u,fill);applyDoomsdayStats(w,u);if(u.plagueQueen&&w.expedition.plague){const s=w.expedition.plague;u.maxHp*=plagueParam(s,'O01','hp');u.hp=u.maxHp*(fill?1:hpFraction);u.weaponDamage*=plagueParam(s,'O01','attack');}
  applyEquipmentStats(w,u,fill);refreshDoomsdayPools(w,u);
  u.weaponDamage*=lurkerDamageFactor(u);if(friendly&&!u.heroId&&u.unitType==='lurker'&&u.nativeMode==='lurker_burrowed')u.moveSpeed*=PLAYER_LURKER.burrowMove;
- applyEvolutionStats(w,u,hpFraction,fill);
+ applyEvolutionStats(w,u,hpFraction,fill);refreshEcho(w,u,fill,hpFraction);
 }
 export function visibleTo(w:World,target:Body,owner:Body['owner']){if(owner==='terran'&&target.owner!==owner&&!crossingExplored(w,target))return false;if(!w.expedition||target.owner===owner)return true;const u=w.entities.get(target.id);if(!u?.cloaked)return true;return ravenDetects(w,target,owner)||doomsdayDetection(w,target,owner)||armedDetection(w,target,owner)||shopDetects(w,target,owner)||w.expedition.detectionFields.some(f=>f.team===(owner==='terran'?'player':'enemy')&&f.until>w.time&&distance(f,target)<=f.radius+target.unitRadius);}
 export function validAttackTarget(w:World,u:Entity,b:Body){if(!sixAllows(u,b)||b.hp<=0||(b as Entity).temporaryKind==='shop-nydus'||u.heldBy||b.heldBy||funRelation(w,u,b)===false||funRelation(w,u,b)!==true&&b.owner===u.owner||!visibleTo(w,b,u.owner))return false;if(u.winged&&unitData(u).targetType!=='none')return true;const target=w.entities.get(b.id),planes=target?.unitType==='colossus'?['ground','air']:[b.flying?'air':'ground'];if(u.heroId==='purifier_flagship')return true;const weapons=!u.heroId&&u.unitType in SOURCE_UNIT_WEAPON_IDS?sourceWeaponsForUnit(u.unitType as VerifiedAddedUnitType,weaponMode(u)):[unitData(u)];return weapons.some(data=>data.targetType==='both'||planes.includes(data.targetType));}
@@ -171,17 +181,40 @@ export function tickExpeditionRecovery(w:World,u:Entity,dt:number){const source=
  if(u.lastStandUntil&&u.lastStandUntil>w.time)return;
  if(u.maxTalentShield&&w.time-(u.lastDamagedAt??-Infinity)>=5)u.talentShield=Math.min(u.maxTalentShield,(u.talentShield??0)+u.maxTalentShield*.03*dt);
  uniqueShieldTick(w,u,dt);const observedHp=u.hp,observedShield=u.shield??0;
- if(w.time-(u.lastDamagedAt??-Infinity)>=u.shieldDelay!&&u.maxShield){const gain=(u.shieldRegen??0)*dt*equipmentRecoveryFactor(w,u);if(w.expedition.psionic&&u.team==='player')psiShield(w,u,gain*(1+psiParam(w,'W04','regenBonusPct')/100),'natural');else u.shield=Math.min(u.maxShield,(u.shield??0)+gain);}
+ if(w.time-(u.lastDamagedAt??-Infinity)>=u.shieldDelay!&&u.maxShield){const psiNatural=w.expedition.psionic&&u.team==='player',rate=(u.shieldRegen??0)*(psiNatural?1+psiParam(w,'W04','regenBonusPct')/100:1);const gain=naturalBudget(w,u,rate*dt*equipmentRecoveryFactor(w,u));if(psiNatural)psiShield(w,u,gain,'natural');else u.shield=Math.min(u.maxShield,(u.shield??0)+gain);}
  if(u.zergSix?.temp)return;
  const native=(!isZergSixFamily(u.unitType)||u.team==='player')&&(!u.heroId||u.heroId==='hots_leviathan')&&w.time-(u.lastDamagedAt??-Infinity)>=source.lifeDelay/FASTER?source.lifeRegen*FASTER:0;const extraRegen=w.time-(u.lastDamagedAt??-Infinity)>=source.lifeDelay/FASTER?u.maxHp*((w.expedition.evolution&&u.unitType!=='evolution_queen'?traitValue(w.expedition.evolution,'roach',.001,.002,.003):0)+evoValue(w.expedition.evolution,'W04',.003,.0045,.006)+(w.expedition.evolution?.meatLevels.regen??0)*evoValue(w.expedition.evolution,'B03',.00005,.000075,.0001)):0;
  const heal=((u.evolution?.totals.regen??0)+native*(isZergSixFamily(u.unitType)?w.growth(u).healing:1)+u.maxHp*(t.regenMaxHpPerSecond??0))*recovery*dt*teamHealingFactor(w,u,false);
  restoreLife(w,u,heal*(1-plagueLoss(w,u,'healing'))+(u.evolution&&u.team==='player'?extraRegen*dt:0),'natural_regeneration',false);if((u.shield??0)>observedShield)observeRecovery(w,'natural_regeneration',u,0,(u.shield??0)-observedShield);
 }
 /** Shield armor and life armor are applied to their own portion of each hit. */
-export function expeditionDamage(w:World,target:Body,raw:number,hits:number,minimum:number,penetration:number,sourceOwner:Body['owner'],armor:number,sourceId?:number,shieldBonus=0,shieldOnly=false,bypassEquipment=false,hitReduction=1,outer=false,directBonus=1){const u=w.entities.get(target.id),attacker=sourceId===undefined?undefined:w.entities.get(sourceId);const reduction=u&&!bypassEquipment&&sourceOwner!==u.owner?(1-equipmentIncomingReduction(w,u))*hitReduction*armedIncoming(w,u):hitReduction;let healthDamage=0;if(u&&u.team==='player'&&!bypassEquipment&&sourceOwner!==u.owner&&w.tick<(w.expedition.support.armed?.counter?.invulnerableUntil??0))return 0;if(raw>0&&!bypassEquipment&&target.owner!==sourceOwner){const outerFactor=doomsdayOuterDamage(w,u,outer);raw*=outerFactor;shieldBonus*=outerFactor;}if(u&&target.owner!==sourceOwner){u.lastDamagedAt=w.time;if(raw>0)damageDoomsdayShield(w,u);}
+export function expeditionDamage(w:World,target:Body,raw:number,hits:number,minimum:number,penetration:number,sourceOwner:Body['owner'],armor:number,sourceId?:number,shieldBonus=0,shieldOnly=false,bypassEquipment=false,hitReduction=1,outer=false,directBonus=1,direct=true){const u=w.entities.get(target.id),attacker=sourceId===undefined?undefined:w.entities.get(sourceId);const reduction=u&&!bypassEquipment&&sourceOwner!==u.owner?(1-equipmentIncomingReduction(w,u))*hitReduction*armedIncoming(w,u):hitReduction;let healthDamage=0;if(u&&u.team==='player'&&!bypassEquipment&&sourceOwner!==u.owner&&w.tick<(w.expedition.support.armed?.counter?.invulnerableUntil??0))return 0;if(raw>0&&!bypassEquipment&&target.owner!==sourceOwner){const outerFactor=doomsdayOuterDamage(w,u,outer);raw*=outerFactor;shieldBonus*=outerFactor;}if(u&&target.owner!==sourceOwner){u.lastDamagedAt=w.time;if(raw>0)damageDoomsdayShield(w,u);}
+ const split=!!(u&&sourceOwner==='zerg'&&!bypassEquipment&&!shieldOnly&&unityCanSplit(w,u));
+ const blue=!!(split&&direct&&w.expedition.unity?.ranks['UNI-B01']&&personalLayers(w,u!)>0);
+ const shieldArmor=()=>u?.shield?Math.max(0,(u.shieldArmor??0)-((u.six?.armorUntil??0)>w.time?TERRAN_SIX_NATIVE.raven.reduction:0))*fieldArmorFactor(w,u)*(1-Math.max(eliteDebuffValue(w,u,'armor'),zergEliteDebuff(w,u,'armor'),compositeHeroDebuff(w,u,'armorReduction'),compositeEliteDebuff(w,u,'armor'))):0;
  if(u&&!u.heroId&&u.unitType==='immortal'&&raw>0&&target.owner!==sourceOwner&&w.time>=(u.barrierReady??0)){u.barrier=SOURCE_ABILITIES.immortalBarrier.absorption*(revisedProtossElite(u)&&u.eliteId==='immortal.2'?4:1);u.barrierReady=w.time+SOURCE_ABILITIES.immortalBarrier.cooldown;w.visual('barrier-start',u);}
- for(let i=0;i<hits;i++){let amount=raw;if(u&&amount>0)amount=absorbArmedShield(w,u,amount);if(attacker&&attacker.attackRange>1&&w.expedition!.spells.some(s=>s.kind==='guardian'&&s.owner===target.owner&&s.until>w.time&&distance(s,target)<=s.radius+target.unitRadius))amount=Math.max(minimum,amount-SOURCE_ABILITIES.guardianShield.rangedDamageReduction*eliteDefenseEffectFactor(w,target));
-  if(u&&sourceOwner!==u.owner&&amount>0&&w.expedition.psionic)amount=absorbPsi(w,u,amount,attacker);
+ for(let i=0;i<hits;i++){let amount=raw;if(u&&amount>0)amount=absorbArmedShield(w,u,amount);if(attacker&&attacker.attackRange>1){const field=w.expedition!.spells.find(s=>s.kind==='guardian'&&s.owner===target.owner&&s.until>w.time&&distance(s,target)<=s.radius+target.unitRadius);
+   if(field){const before=amount;amount=Math.max(minimum,amount-(w.expedition.unity&&field.owner==='terran'?field.amount:SOURCE_ABILITIES.guardianShield.rangedDamageReduction)*eliteDefenseEffectFactor(w,target));if(u&&w.expedition.unity)unityGuarded(w,field.source,u,before-amount);}}
+  if(u&&sourceOwner!==u.owner&&amount>0&&w.expedition.psionic)amount=absorbPsi(w,u,amount,attacker,split);
+  if(split&&u&&amount>0){
+   const shield=u.shield??0;
+   const bonus=Math.min(shield,Math.max(0,shieldBonus)*reduction*directBonus);
+   if(bonus)u.shield=shield-bonus;
+   const packet=resolveArmorPacket({amount,armor,shield:u.shield??0,shieldArmor:shieldArmor(),shieldBonus:0,minimum,penetration,reduction:reduction*directBonus,shieldOnly,armorPaid:false});
+   const budget=packet.health+(u.shield??0)-packet.shield;
+   healthDamage+=unityDistribute(w,u,attacker,budget,blue,(v,n)=>{
+    let left=absorbPersonalLayers(w,v,absorbPsiExtra(w,v,absorbUnityLayers(w,v,n),attacker),sourceOwner,sourceId,bypassEquipment);
+    const paid=Math.min(left,v.shield??0);if(paid)v.shield!-=paid;return left-paid;
+   });
+   continue;
+  }
+  if(u&&amount>0)amount=absorbPersonalLayers(w,u,absorbUnityLayers(w,u,amount),sourceOwner,sourceId,bypassEquipment);
+  const reserve=u&&!shieldOnly?absorbDehakaReserve(w,u,amount,armor,minimum,penetration):{amount,armorPaid:false};amount=reserve.amount;
+  const packet=resolveArmorPacket({amount,armor,shield:u?.shield??0,shieldArmor:shieldArmor(),shieldBonus,minimum,penetration,reduction:reduction*directBonus,shieldOnly,armorPaid:reserve.armorPaid});
+  if(u?.evolution&&sourceOwner==='zerg'&&!shieldOnly&&!reserve.armorPaid&&!u.shield&&w.expedition.evolution?.ranks['EVO-B07'])evoBody(u).blocked=Math.min(u.maxHp*.2,evoBody(u).blocked+Math.max(0,Math.min(amount-minimum,armor*(1-penetration)))*reduction);
+  if(u?.shield&&amount>0)u.shield=packet.shield;healthDamage+=packet.health;
+ }return w.expedition.evolution&&(u?.evolution||w.expedition.evolution.hero&&u?.heroId===w.expedition.evolution.hero)||equipmentValue(w,'share_damage')?healthDamage:Math.min(target.hp,healthDamage);}
+function absorbPersonalLayers(w:World,u:Entity,amount:number,sourceOwner:Body['owner'],sourceId:number|undefined,bypassEquipment:boolean){
   if(u&&amount>0)amount=absorbTeamBarrier(w,u,amount);if(u&&amount>0)amount=absorbProtossEliteBarrier(w,u,amount);if(u&&amount>0)amount=absorbEliteBarrier(w,u,amount);
   if(u&&amount>0)amount=absorbZergEliteBarrier(w,u,amount);
   if(u?.eliteCombat&&u.eliteCombat.barrierUntil>w.time){const absorbed=Math.min(u.eliteCombat.barrier,amount);u.eliteCombat.barrier-=absorbed;amount-=absorbed;}
@@ -190,12 +223,9 @@ export function expeditionDamage(w:World,target:Body,raw:number,hits:number,mini
   if(u?.talentShield&&amount>0){const absorbed=Math.min(u.talentShield,amount);u.talentShield-=absorbed;amount-=absorbed;}
   if(u&&amount>0)amount=absorbReserve(w,u,amount);if(u&&!bypassEquipment&&sourceOwner!==u.owner&&amount>0)amount=absorbEquipmentBarrier(w,u,amount);
   if(u&&amount>0)amount=absorbHeroArmor(w,u,amount,sourceId);if(u&&amount>0)amount=absorbDoomsdayShield(w,u,amount,sourceId);
-  const reserve=u&&!shieldOnly?absorbDehakaReserve(w,u,amount,armor,minimum,penetration):{amount,armorPaid:false};amount=reserve.amount;
-  const packet=resolveArmorPacket({amount,armor,shield:u?.shield??0,shieldArmor:u?.shield&&amount>0?Math.max(0,(u.shieldArmor??0)-((u.six?.armorUntil??0)>w.time?TERRAN_SIX_NATIVE.raven.reduction:0))*fieldArmorFactor(w,u)*(1-Math.max(eliteDebuffValue(w,u,'armor'),zergEliteDebuff(w,u,'armor'),compositeHeroDebuff(w,u,'armorReduction'),compositeEliteDebuff(w,u,'armor'))):0,shieldBonus,minimum,penetration,reduction:reduction*directBonus,shieldOnly,armorPaid:reserve.armorPaid});
-  if(u?.evolution&&sourceOwner==='zerg'&&!shieldOnly&&!reserve.armorPaid&&!u.shield&&w.expedition.evolution?.ranks['EVO-B07'])evoBody(u).blocked=Math.min(u.maxHp*.2,evoBody(u).blocked+Math.max(0,Math.min(amount-minimum,armor*(1-penetration)))*reduction);
-  if(u?.shield&&amount>0)u.shield=packet.shield;healthDamage+=packet.health;
- }return w.expedition.evolution&&(u?.evolution||w.expedition.evolution.hero&&u?.heroId===w.expedition.evolution.hero)||equipmentValue(w,'share_damage')?healthDamage:Math.min(target.hp,healthDamage);}
-export function tickAutoAbilities(w:World,u:Entity){if(u.heldBy||u.fun)return;if(u.unitType!=='queen'&&u.unitType!=='sentry'&&u.unitType!=='high_templar')return;const s=w.expedition!;if(equipmentSkillSealed(w,u)||u.heroId||w.time<(u.abilityReady??0)||u.nativeModeUntil||(u.stoppedUntil??0)>w.time)return;if(protossEliteAbility(w,u))return;const t=talentModifiers(w,u,u.unitType==='high_templar'?'storm':u.unitType==='queen'?'transfusion':'guardianShield'),costFactor=1-(t.abilityEnergyReductionPct??0);
+ return amount;
+}
+export function tickAutoAbilities(w:World,u:Entity){if(u.heldBy||u.fun)return;if(u.unitType!=='queen'&&u.unitType!=='sentry'&&u.unitType!=='high_templar')return;const s=w.expedition!;if(equipmentSkillSealed(w,u)||u.heroId||w.time<(u.abilityReady??0)||u.nativeModeUntil||(u.stoppedUntil??0)>w.time)return;if(protossEliteAbility(w,u))return;const t=talentModifiers(w,u,u.unitType==='high_templar'?'storm':u.unitType==='queen'?'transfusion':'guardianShield'),costFactor=(1-(t.abilityEnergyReductionPct??0))*(u.team==='player'&&!u.temporary?1-unityValue(w,'P03','energyCutPct')*.01:1);
  if(u.unitType==='queen'){if(zergEliteQueenAbility(w,u))return;const a=SOURCE_ABILITIES.transfusion,cost=a.energy*costFactor;if(u.energy<cost)return;const p=[...w.entities.values()].filter(p=>p.owner===u.owner&&canReceiveRecovery(p)&&missionSupportAllowed(u,p)&&p.id!==u.id&&p.hp>0&&p.maxHp-p.hp>=a.instantHealing*.5&&p.attributes.includes('Biological')&&!p.attributes.includes('Structure')&&w.edgeDistance(u,p)<=a.range&&w.hasAttackLine(u,p)&&!s.spells.some(f=>f.kind==='transfusion'&&f.target===p.id&&f.until>w.time)).sort((left,right)=>healingOrder(w,a.instantHealing*u.healRate/HEAL.hpPerSecond,left,right))[0];if(p&&u.energy>=cost){const healing=equipmentHealingOutput(w,u);restoreLife(w,p,a.instantHealing*u.healRate/HEAL.hpPerSecond*healing*equipmentRecoveryFactor(w,p),u);u.energy-=cost;resetInterference(u,'abilityReady');u.abilityReady=w.time+a.cooldown;s.spells.push({id:w.nextId++,kind:'transfusion',source:u.id,target:p.id,x:p.x,z:p.z,owner:u.owner,radius:0,next:w.time+a.tickPeriod,until:w.time+a.duration,period:a.tickPeriod,amount:a.tickHealing*u.healRate/HEAL.hpPerSecond*healing});w.effect('heal',u,p,.4,.5);}}
  if(u.unitType==='sentry'){const a=SOURCE_ABILITIES.guardianShield,cost=a.energy*costFactor,shieldRadius=a.radius;if(u.energy<cost)return;const threat=[...w.entities.values()].some(e=>e.owner!==u.owner&&e.hp>0&&e.attackRange>1&&visibleTo(w,e,u.owner)&&distance(e,u)<10);if(threat&&u.energy>=cost&&!s.spells.some(f=>f.kind==='guardian'&&f.owner===u.owner&&distance(f,u)<shieldRadius&&f.until>w.time)){u.energy-=cost;u.abilityReady=w.time+a.cooldown;s.spells.push({id:w.nextId++,kind:'guardian',source:u.id,target:null,x:u.x,z:u.z,owner:u.owner,radius:shieldRadius,next:Infinity,until:w.time+a.duration,period:1,amount:nativeCast(w,u,u,'guardian',2,cost)});}}
  if(u.unitType==='high_templar'&&(u.owner==='zerg'||s.tech.storm)){const a=SOURCE_ABILITIES.psiStorm,cost=a.energy*costFactor;if(u.energy<cost)return;const candidates=[...w.entities.values()].filter(e=>e.owner!==u.owner&&e.hp>0&&visibleTo(w,e,u.owner)&&w.edgeDistance(u,e)<=a.range&&w.hasAttackLine(u,e)&&!s.spells.some(f=>f.kind==='storm'&&f.owner===u.owner&&distance(f,e)<a.radius*1.5&&f.until>w.time));
@@ -205,7 +235,7 @@ export function tickAutoAbilities(w:World,u:Entity){if(u.heldBy||u.fun)return;if
 }
 export function tickAreaSpells(w:World){const s=w.expedition!;for(const spell of s.spells){if(spell.kind==='guardian'){const source=w.entities.get(spell.source);if(!source||source.hp<=0){spell.until=w.time;continue;}spell.x=source.x;spell.z=source.z;}
   while(spell.next<=w.time+1e-8&&spell.next<=spell.until+1e-8){if(spell.kind==='transfusion'){const target=spell.target===null?undefined:w.entities.get(spell.target);if(target&&target.hp>0){restoreLife(w,target,spell.amount*equipmentRecoveryFactor(w,target),spell.source);}}
-   else if(spell.kind==='storm'){let impacted=false;for(const target of w.entities.values())if(target.hp>0&&target.owner!==spell.owner&&distance(target,spell)<=spell.radius+target.unitRadius){const before=target.hp+(target.shield??0);w.hitOverTime(target,spell.amount,[],1,spell.owner,0,1,spell.source);const caster=w.entities.get(spell.source);if(w.expedition.psionic&&caster&&target.hp+(target.shield??0)<before)nativeHit(w,caster,target,spell.amount,true,'storm:'+spell.id);impacted=true;}const source=w.entities.get(spell.source);if(impacted&&source)w.visual('skill-impact',source,spell);}spell.next+=spell.period;}
+   else if(spell.kind==='storm'){let impacted=false;for(const target of w.entities.values())if(target.hp>0&&target.owner!==spell.owner&&distance(target,spell)<=spell.radius+target.unitRadius){const before=target.hp+(target.shield??0);w.hitOverTime(target,spell.amount,[],1,spell.owner,0,1,spell.source);const caster=w.entities.get(spell.source);if(w.expedition.unity&&caster)unityImpact(w,caster,target,spell.amount,Math.max(0,before-target.hp-(target.shield??0)),'storm:'+spell.id,true);if(w.expedition.psionic&&caster&&target.hp+(target.shield??0)<before)nativeHit(w,caster,target,spell.amount,true,'storm:'+spell.id);impacted=true;}const source=w.entities.get(spell.source);if(impacted&&source)w.visual('skill-impact',source,spell);}spell.next+=spell.period;}
  }s.spells=s.spells.filter(spell=>spell.until>w.time+1e-8);}
 /** Sequential simulation updates reserve only HP that was actually restored. */
 export function healExpedition(w:World,u:Entity,dt:number){if(terranMedical(w,u,dt))return u.healTarget? w.entities.get(u.healTarget):undefined;const candidates=medicalTargets(w,u,HEAL.range,u.eliteId==='medivac.2'?3:1,u.healTarget);u.healTarget=null;u.healTargets=[];const p=candidates[0];if(!p||u.energy<=0)return p;

@@ -1,0 +1,1763 @@
+{
+  "branch": "protoss-unity",
+  "title": "意念合一",
+  "idPrefix": "UNI-",
+  "edition": "2026-11-27-r1",
+  "stage": "开发首版基线",
+  "simulationSchema": {
+    "read": [26, 27, 28, 29, 30, 31],
+    "write": 31,
+    "observed": 30
+  },
+  "grades": {
+    "W": {
+      "quality": "white",
+      "purchase": "white-rank",
+      "price": [50, 0]
+    },
+    "G": {
+      "quality": "green",
+      "purchase": "rank",
+      "price": [90, 20]
+    },
+    "B": {
+      "quality": "blue",
+      "purchase": "rank",
+      "price": [150, 50]
+    },
+    "P": {
+      "quality": "purple",
+      "purchase": "rank",
+      "price": [225, 90]
+    },
+    "N": {
+      "quality": "purple",
+      "purchase": "node",
+      "price": [0, 0]
+    },
+    "O": {
+      "quality": "orange",
+      "purchase": "orange",
+      "price": [0, 0]
+    }
+  },
+  "progress": {
+    "primary": 1,
+    "secondaryWeight": 0.5,
+    "purpleAt": [3, 6, 9],
+    "orangeAfterLastPurple": 3,
+    "orangeMaturityS": [0, 120, 240]
+  },
+  "defaults": {
+    "sharedDamageShield": "直接敌击命中前本人有效的原生、超额或个人临时护盾。公共阵盾单独存在时不启用B01。",
+    "heroEcho": "全军单独一个有血英雄影",
+    "colossus": "不可被选为敌方靶，无体积、无生命，随最后一名在场真身离场停攻。",
+    "familyAura": {
+      "attack": [
+        "dark_templar",
+        "immortal",
+        "colossus",
+        "reaver",
+        "tempest"
+      ],
+      "haste": [
+        "adept",
+        "stalker",
+        "phoenix",
+        "void_ray",
+        "carrier"
+      ],
+      "reduction": [
+        "zealot",
+        "supplicant",
+        "sentry"
+      ],
+      "maxNativeShield": [
+        "high_templar",
+        "disruptor",
+        "mothership"
+      ]
+    }
+  },
+  "heroCopies": {
+    "artanis": "护盾复苏",
+    "zeratul": "虚空斩",
+    "alarak": "毁灭波",
+    "fenix": "太阳炮",
+    "vorazun": "时间停滞",
+    "purifier_flagship": "聚变核爆"
+  },
+  "audio": {
+    "quiet": {
+      "banks": [],
+      "mode": "静音或原单位移动声"
+    },
+    "native": {
+      "banks": [],
+      "mode": "沿真实武器或施法现有音路"
+    },
+    "arc": {
+      "banks": [
+        "melee:Stalker_AttackImpact"
+      ]
+    },
+    "shield": {
+      "banks": [
+        "melee:Protoss_ShieldImpact"
+      ]
+    },
+    "charge": {
+      "banks": [
+        "melee:Sentry_GuardianShieldLaunch"
+      ]
+    },
+    "release": {
+      "banks": [
+        "melee:Sentry_GuardianShieldDeath"
+      ]
+    },
+    "surge": {
+      "banks": [
+        "melee:HighTemplar_PsionicStormImpact"
+      ]
+    },
+    "blade": {
+      "banks": [
+        "melee:Zealot_AttackLaunch"
+      ]
+    },
+    "thermal": {
+      "banks": [
+        "melee:Colossus_AttackLaunch",
+        "melee:Colossus_AttackImpact"
+      ]
+    }
+  },
+  "sourceAnchors": {
+    "build": {
+      "file": "src/simulation/progression/build-progress.ts",
+      "symbols": [
+        "BuildCardId",
+        "BuildBranch",
+        "buildCard",
+        "buildCardBranch",
+        "ordinaryBuildCardAllowed",
+        "buildCardRank",
+        "buildNodeLegal",
+        "prepareBuildChoices",
+        "scheduleOrangeChoice",
+        "validateBuildProgress"
+      ],
+      "purpose": "UNI 商品识别、种族、混池、紫橙节点及旧报价白名单"
+    },
+    "shelf": {
+      "file": "src/simulation/progression/expedition-drafts.ts",
+      "symbols": [
+        "ExpeditionCardEffect",
+        "ExpeditionDraftContext",
+        "drawExpeditionReinforcements",
+        "canTakeExpeditionOffer"
+      ],
+      "purpose": "为神族两套普通牌共用分支抽签和价目"
+    },
+    "purchase": {
+      "file": "src/simulation/expedition-economy.ts",
+      "symbols": [
+        "offerEligible",
+        "purchaseOffer",
+        "refreshOffers"
+      ],
+      "purpose": "正常三格货架、真实支付和重试"
+    },
+    "claim": {
+      "file": "src/simulation/combat/armed-support.ts",
+      "symbols": [
+        "prepareArmedChoices",
+        "claimBuildChoice",
+        "pendingBuildChoice"
+      ],
+      "purpose": "普通牌锁主后领取、重复回执及阻止越过待领奖励"
+    },
+    "psiBuy": {
+      "file": "src/simulation/progression/psionic-acquisition.ts",
+      "symbols": [
+        "psionicLegal",
+        "applyPsionic"
+      ],
+      "purpose": "参照现有神族普通/节点领取路径，增加独立的合一状态"
+    },
+    "cardView": {
+      "file": "src/ui/presentation/intermission.ts",
+      "symbols": [
+        "offerView",
+        "catalogueCards"
+      ],
+      "purpose": "卡面简要/详细、图鉴和同名 W01 的命名空间"
+    },
+    "mark": {
+      "file": "src/ui/intermission-skin/branch-mark.ts",
+      "symbols": [
+        "branchMark"
+      ],
+      "purpose": "复用现有 protoss-unity 三棱合心徽记"
+    },
+    "roster": {
+      "file": "src/simulation/world.ts",
+      "symbols": [
+        "World.familyUnits",
+        "World.addFamilyMember",
+        "World.addUnit",
+        "World.expireUnit",
+        "World.commitUnitDeath"
+      ],
+      "purpose": "实名单、到队、临时影建立与死亡清理"
+    },
+    "qualified": {
+      "file": "src/simulation/combat/psionic-effects.ts",
+      "symbols": [
+        "formal",
+        "budget",
+        "nativeHit",
+        "shield",
+        "energize"
+      ],
+      "purpose": "沿用正式兵条件并区分家族和英雄，区分预算、实收与灵能专属资格"
+    },
+    "enemies": {
+      "file": "src/simulation/zerg-encounters.ts",
+      "symbols": [
+        "isExperience"
+      ],
+      "purpose": "核对正常敌、精英/首领与体验层资格"
+    },
+    "stats": {
+      "file": "src/simulation/combat/expedition-combat.ts",
+      "symbols": [
+        "refreshExpeditionStats",
+        "tickExpeditionRecovery",
+        "tickAutoAbilities",
+        "tickAreaSpells",
+        "expeditionDamage"
+      ],
+      "purpose": "面板重算、自然回盾、法术报价提交和个人扣盾前接线"
+    },
+    "incoming": {
+      "file": "src/simulation/world.ts",
+      "symbols": [
+        "World.hit",
+        "World.attackHit",
+        "World.commitUnitDeath"
+      ],
+      "purpose": "敌方来伤、母轮实损与最终死亡"
+    },
+    "armor": {
+      "file": "src/simulation/combat/damage-packet.ts",
+      "symbols": [
+        "resolveArmorPacket"
+      ],
+      "purpose": "逐段盾甲包，不重复扣盾或把接伤者当新直接命中"
+    },
+    "psiShield": {
+      "file": "src/simulation/combat/psionic-defense.ts",
+      "symbols": [
+        "psiDodge",
+        "absorbPsi",
+        "incoming"
+      ],
+      "purpose": "原躲避、阵盾、超额盾及真正的个人破盾"
+    },
+    "weapon": {
+      "file": "src/simulation/world.ts",
+      "symbols": [
+        "World.fire",
+        "World.attackHit",
+        "World.canFireAt",
+        "World.targetAllowed"
+      ],
+      "purpose": "原武器提交、射界、主目标首个实损"
+    },
+    "flight": {
+      "file": "src/simulation/combat/weapon-flight.ts",
+      "symbols": [
+        "launchWeaponFlight",
+        "launchMothershipBeams",
+        "tickWeaponFlights",
+        "validateWeaponFlights"
+      ],
+      "purpose": "母舰四束、弹道冻结、回执和读档"
+    },
+    "area": {
+      "file": "src/simulation/combat/weapon-patterns.ts",
+      "symbols": [
+        "tickWeaponAreas"
+      ],
+      "purpose": "按同一次母范围命中集合、武器范围时序"
+    },
+    "six": {
+      "file": "src/simulation/combat/protoss-six.ts",
+      "symbols": [
+        "sixTick",
+        "sixFire",
+        "advanceScarab",
+        "scarabImpact"
+      ],
+      "purpose": "金甲虫扣弹、新星前摇/提交、普通母舰自动技能"
+    },
+    "carriers": {
+      "file": "src/simulation/combat/carriers.ts",
+      "symbols": [
+        "ownedInterceptors",
+        "fireInterceptor",
+        "tickCarrierSubsystem"
+      ],
+      "purpose": "子机火力归母舰，独立于参战人数"
+    },
+    "spells": {
+      "file": "src/simulation/combat/psionic-spells.ts",
+      "symbols": [
+        "nativeCast",
+        "psionicTick"
+      ],
+      "purpose": "既有施法、时间钟、原生与复制的区分"
+    },
+    "hero": {
+      "file": "src/simulation/world.ts",
+      "symbols": [
+        "World.castHero",
+        "World.resolveHeroCasts"
+      ],
+      "purpose": "真实英雄技能提交与释放，英雄影使用独立实例"
+    },
+    "heroData": {
+      "file": "src/data/protoss-heroes.ts",
+      "symbols": [
+        "PROTOSS_HERO_IDS",
+        "PROTOSS_HERO_RULES"
+      ],
+      "purpose": "六名英雄身份和主动/被动区分"
+    },
+    "heroRules": {
+      "file": "src/simulation/combat/protoss-hero-passives.ts",
+      "symbols": [
+        "protossStats",
+        "registerShieldReconstruction",
+        "tickProtossHeroState"
+      ],
+      "purpose": "英雄属性与主动召回盾，影不复制全套被动"
+    },
+    "heroWeapon": {
+      "file": "src/simulation/combat/hero-attack-upgrades.ts",
+      "symbols": [
+        "launchHeroAttacks",
+        "launchProtossChildAttack",
+        "tickHeroAttacks"
+      ],
+      "purpose": "英雄主轮、旗舰子机与武器投影来源"
+    },
+    "aura": {
+      "file": "src/simulation/combat/team-auras.ts",
+      "symbols": [
+        "tickTeamAuras"
+      ],
+      "purpose": "家族与英雄光环重算"
+    },
+    "healing": {
+      "file": "src/simulation/combat/evolution-combat.ts",
+      "symbols": [
+        "restoreLife"
+      ],
+      "purpose": "保留当前治疗抑制与实收中继，不走治疗动画造血"
+    },
+    "formation": {
+      "file": "src/simulation/formation/squad.ts",
+      "symbols": [
+        "SquadFormation.plan"
+      ],
+      "purpose": "目标槽避让尺度与原地形通过条件分离"
+    },
+    "motion": {
+      "file": "src/simulation/movement/steering.ts",
+      "symbols": [
+        "movementRadius",
+        "locomote"
+      ],
+      "purpose": "行军、实际追赶、阻挡/地图边界"
+    },
+    "separation": {
+      "file": "src/simulation/world.ts",
+      "symbols": [
+        "World.separation",
+        "World.step"
+      ],
+      "purpose": "友方实时间距、固定步节拍"
+    },
+    "presence": {
+      "file": "src/simulation/combat/combat-presence.ts",
+      "symbols": [
+        "hasCombatPotential"
+      ],
+      "purpose": "临时影、巨像独存不得续战，真身纯法术仍可作战"
+    },
+    "save": {
+      "file": "src/simulation/persistence/run-snapshot.ts",
+      "symbols": [
+        "RUN_SCHEMA",
+        "PREVIOUS_RUN_SCHEMA",
+        "migrateRun"
+      ],
+      "purpose": "基于30规划31及兼容26至30"
+    },
+    "expState": {
+      "file": "src/simulation/expedition-state.ts",
+      "symbols": [
+        "ExpeditionState",
+        "validateExpedition"
+      ],
+      "purpose": "完整身份、购买状态和种族合法性"
+    },
+    "runData": {
+      "file": "src/simulation/persistence/run-fields.ts",
+      "symbols": [
+        "RUN_FIELDS",
+        "RUN_REBUILT_FIELDS",
+        "validateRunData"
+      ],
+      "purpose": "事件、实体、在途、派生缓存与快照字段"
+    },
+    "resume": {
+      "file": "src/simulation/world.ts",
+      "symbols": [
+        "World.captureRun",
+        "World.restoreRun"
+      ],
+      "purpose": "恢复原期限、实体、队形和随机位置"
+    },
+    "eventView": {
+      "file": "src/simulation/combat/psionic-presentation.ts",
+      "symbols": [
+        "FxSite",
+        "PsiCue",
+        "site",
+        "cue",
+        "cues"
+      ],
+      "purpose": "参考一次性画面队列，现有 PsiCue 专属于 PSI"
+    },
+    "scene": {
+      "file": "src/render/scene/battle-renderer.ts",
+      "symbols": [
+        "BattleRenderer.render",
+        "BattleRenderer.prepareCurrentAssets",
+        "BattleRenderer.prepareSnapshotAssets",
+        "BattleRenderer.applyCombatDetail",
+        "BattleRenderer.resumeCombatEffects"
+      ],
+      "purpose": "两条预载路径、低档场景根与恢复游标"
+    },
+    "strokes": {
+      "file": "src/render/effects/psionic-ribbons.ts",
+      "symbols": [
+        "PsiInk.begin",
+        "PsiInk.stroke",
+        "PsiInk.finish"
+      ],
+      "purpose": "色线条、几何批绘与清理"
+    },
+    "overlay": {
+      "file": "src/render/effects/psionic-scene.ts",
+      "symbols": [
+        "PsionicScene.prepare",
+        "PsionicScene.render"
+      ],
+      "purpose": "复用高度、视锥、模拟时钟、挂点读取方式"
+    },
+    "beam": {
+      "file": "src/render/effects/source/weapon-channels.ts",
+      "symbols": [
+        "thermalMotion",
+        "SourceWeaponChannels.render",
+        "SourceWeaponChannels.resumeAt"
+      ],
+      "purpose": "原巨像02/03发射位与连续双通道，接收模拟扫线路径"
+    },
+    "danger": {
+      "file": "src/render/effects/low-danger-effects.ts",
+      "symbols": [
+        "LowDangerEffects"
+      ],
+      "purpose": "低画质场景挂接的参考，合一用自有友方可见组"
+    },
+    "audio": {
+      "file": "src/render/effects/native-sound-player.ts",
+      "symbols": [
+        "NativeSoundPlayer.play"
+      ],
+      "purpose": "原声银行和空间音量入口"
+    },
+    "soundResume": {
+      "file": "src/render/effects/psionic-audio.ts",
+      "symbols": [
+        "PsionicAudio.resume",
+        "PsionicAudio.update"
+      ],
+      "purpose": "按根事件及阶段去重，恢复后只播新声"
+    },
+    "life": {
+      "file": "src/simulation/starship/lifecycle.ts",
+      "symbols": [
+        "equipmentBodyDied",
+        "tickEquipmentLife"
+      ],
+      "purpose": "装备救回与真正死亡/重返的边沿"
+    },
+    "beamRoutes": {
+      "file": "src/data/combat-fx-routes.json",
+      "tokens": [
+        "ColossusAttackBeam",
+        "ColossusAttackBeamImpact"
+      ],
+      "purpose": "原版连续光柱与落点的表现名"
+    },
+    "production": {
+      "file": "src/simulation/expedition-production.ts",
+      "symbols": [
+        "releasePaidPassenger",
+        "commitReplacement",
+        "updateExpeditionProduction"
+      ],
+      "purpose": "区分实际到队、满编晋升和已付未交的席位"
+    },
+    "heroCast": {
+      "file": "src/simulation/combat/expedition-heroes.ts",
+      "symbols": [
+        "refreshExpeditionHero",
+        "deployExpeditionHero",
+        "canCastExpeditionHero",
+        "castExpeditionHero",
+        "resolveExpeditionHeroCasts"
+      ],
+      "purpose": "英雄专用面板、报价与真实施放/到期执行"
+    },
+    "hostile": {
+      "file": "src/simulation/combat/enemy-specials.ts",
+      "symbols": [
+        "EnemySpecials.update",
+        "EnemySpecialsSnapshot"
+      ],
+      "purpose": "真实敌方范围根、导弹和持续区的归属与恢复"
+    },
+    "eliteTypes": {
+      "file": "src/data/protoss-elites.ts",
+      "symbols": [
+        "PROTOSS_ELITE_RULES",
+        "PROTOSS_ELITE_IDS",
+        "isProtossEliteId"
+      ],
+      "purpose": "精英第二抽在当前已注册家族中选合法模板"
+    },
+    "models": {
+      "file": "src/data/elites.ts",
+      "symbols": [
+        "ELITES"
+      ],
+      "purpose": "共用身体的精英仍按实际变体取武器与外观"
+    }
+  },
+  "proposedEvents": {
+    "damage.plan": {
+      "anchors": [
+        "incoming",
+        "armor",
+        "psiShield",
+        "stats",
+        "hostile"
+      ],
+      "when": "通过原躲避、截得命中前个人盾后，个人盾尚未写入。按原靶及入站段号产出唯一分配计划。"
+    },
+    "damage.settled": {
+      "anchors": [
+        "incoming",
+        "armor",
+        "psiShield"
+      ],
+      "when": "原靶、每个受益者的各盾与生命实损以及化解额已经提交，敏感触发区分 direct/share/cost。"
+    },
+    "stats.read": {
+      "anchors": [
+        "stats",
+        "aura",
+        "heroRules",
+        "heroCast"
+      ],
+      "when": "读取常态面板或提交一次增益，收集真实贡献者，使用无副作用的预算。"
+    },
+    "roster.change": {
+      "anchors": [
+        "roster",
+        "qualified",
+        "heroData",
+        "presence",
+        "production"
+      ],
+      "when": "真身到队、阵亡、晋升、复生或家族更换后更新实名单和人数版本。"
+    },
+    "weapon.commit": {
+      "anchors": [
+        "weapon",
+        "flight",
+        "six",
+        "carriers",
+        "heroWeapon"
+      ],
+      "when": "冻结轮号、武器档、主靶、攻击层和一轮预算，包含延迟到达的载荷。"
+    },
+    "spell.commit": {
+      "anchors": [
+        "stats",
+        "spells",
+        "six",
+        "hero",
+        "heroRules",
+        "heroCast"
+      ],
+      "when": "真的支付与立冷却后冻结技能、支付、目标、预算与是否复制，强奏在挂各跳前生效。"
+    },
+    "weapon.primary": {
+      "anchors": [
+        "weapon",
+        "flight",
+        "six",
+        "carriers",
+        "heroWeapon",
+        "enemies"
+      ],
+      "when": "实际合法主靶第一次实损，一轮一次，转发迟到的入靶结果。"
+    },
+    "move.plan": {
+      "anchors": [
+        "formation",
+        "motion",
+        "separation"
+      ],
+      "when": "队形规划及实际自走避让，只改真队员接触与追赶意图。"
+    },
+    "ally.arrive": {
+      "anchors": [
+        "roster",
+        "expState",
+        "production"
+      ],
+      "when": "订单兑现为真实兵员/替补，区分补员、即时复活、模型重建与临时影。"
+    },
+    "shield.settled": {
+      "anchors": [
+        "stats",
+        "psiShield",
+        "qualified"
+      ],
+      "when": "分别记名义回盾、原生实收、临时盾新厚度、超额与到期。"
+    },
+    "resource.settled": {
+      "anchors": [
+        "healing",
+        "qualified",
+        "stats"
+      ],
+      "when": "记录治疗与能量的实付、实收、溢出，支付不能当伤害根。"
+    },
+    "spell.firsthit": {
+      "anchors": [
+        "stats",
+        "six",
+        "spells",
+        "hero",
+        "heroCast"
+      ],
+      "when": "只有原生伤害法术首个实际命中可作该次施法的补影判定。"
+    },
+    "echo.slot": {
+      "anchors": [
+        "roster",
+        "presence",
+        "separation",
+        "eliteTypes",
+        "models"
+      ],
+      "when": "按家族血席/常驻位/全军英雄席原子建影、保留代际与模板。"
+    },
+    "weapon.extra": {
+      "anchors": [
+        "weapon",
+        "six",
+        "flight",
+        "carriers",
+        "heroWeapon"
+      ],
+      "when": "产生独立额外轮，不改变常规冷却；扣有限弹仓并按原层投送。"
+    },
+    "song.finish": {
+      "anchors": [
+        "weapon",
+        "spells",
+        "healing"
+      ],
+      "when": "单乐句的效果完成后结算收尾。多弹协奏等其命中回执封账，余音不返回起奏。"
+    },
+    "regen.tick": {
+      "anchors": [
+        "stats",
+        "qualified"
+      ],
+      "when": "读取自然回复资格、名义预算与可溢出量，在原生回盾同一拍分配。"
+    },
+    "enemy.death": {
+      "anchors": [
+        "incoming",
+        "enemies"
+      ],
+      "when": "正常死亡已确定，取冻结死点、代际和原掉落身份。"
+    },
+    "echo.retire": {
+      "anchors": [
+        "roster",
+        "presence"
+      ],
+      "when": "到期、被击溃、换图、母队退出分别编码，不进入正式阵亡回路。"
+    },
+    "clock.tick": {
+      "anchors": [
+        "separation",
+        "spells"
+      ],
+      "when": "战斗固定步和有效交战时长，处理截止、发射和在途落点。"
+    },
+    "area.hit": {
+      "anchors": [
+        "area",
+        "incoming",
+        "six",
+        "beam"
+      ],
+      "when": "从真实扫段、灼跳或余响的合法空间查询提取被击靶和实损。"
+    },
+    "member.death": {
+      "anchors": [
+        "incoming",
+        "heroRules",
+        "roster",
+        "life"
+      ],
+      "when": "装备救回/延期处理判定完毕，再决定真身阵亡与母队是否全灭。"
+    },
+    "echo.hit": {
+      "anchors": [
+        "weapon",
+        "heroWeapon",
+        "roster"
+      ],
+      "when": "影用独立来源号回报武器或复制法术，不升级为正式轮。"
+    },
+    "area.settled": {
+      "anchors": [
+        "area",
+        "incoming",
+        "hostile"
+      ],
+      "when": "同一次敌方AOE完成后的直接命中去重集合，供下一击防护。"
+    },
+    "spell.quote": {
+      "anchors": [
+        "stats",
+        "six",
+        "hero",
+        "heroCast"
+      ],
+      "when": "施放合法性与资源预检，共用最终扣蓝和冷却的同一报价。"
+    },
+    "engagement.edge": {
+      "anchors": [
+        "separation",
+        "weapon",
+        "presence"
+      ],
+      "when": "真实交火开始/结束、进入撤离和重新接敌的战斗钟边沿。"
+    },
+    "scope.read": {
+      "anchors": [
+        "roster",
+        "stats",
+        "qualified"
+      ],
+      "when": "按N04白名单解析同队收益对象和作用面，不改所有权和席位。"
+    }
+  },
+  "cards": [
+    {
+      "id": "UNI-W01",
+      "name": "通感",
+      "origin": "原案",
+      "handler": "shareSquad",
+      "events": [
+        "damage.plan"
+      ],
+      "params": {
+        "sharePct": [25, 35, 45]
+      },
+      "visual": "银色分伤线",
+      "audio": "shield",
+      "accept": {
+        "positive": "同队三人无盾受80，Ⅰ档主靶60、两人各10。",
+        "negative": "孤身受80全额由本人承担，生命支付不发分担。"
+      }
+    },
+    {
+      "id": "UNI-W02",
+      "name": "意识流散",
+      "origin": "原案",
+      "handler": "squadPower",
+      "events": [
+        "stats.read",
+        "roster.change"
+      ],
+      "params": {
+        "limitPct": [24, 32, 40],
+        "halfAtOthers": 4
+      },
+      "visual": "珠链入刃",
+      "audio": "quiet",
+      "accept": {
+        "positive": "五人同队Ⅰ档武器和伤害法术各加12%。",
+        "negative": "只补幻影或读取面板两次，倍率不变。"
+      }
+    },
+    {
+      "id": "UNI-W03",
+      "name": "联合打击",
+      "origin": "原案",
+      "handler": "armyPower",
+      "events": [
+        "weapon.commit",
+        "spell.commit",
+        "roster.change"
+      ],
+      "params": {
+        "perBodyPct": [0.8, 1, 1.2]
+      },
+      "visual": "合心合击印",
+      "audio": "charge",
+      "accept": {
+        "positive": "四死徒、三追猎、一英雄在场，Ⅱ档两类伤害加8%。",
+        "negative": "截击机、两种幻影、巨像、待复生席和在途补员均不加人。"
+      }
+    },
+    {
+      "id": "UNI-W04",
+      "name": "急速亢奋",
+      "origin": "原案",
+      "handler": "squadHaste",
+      "events": [
+        "weapon.primary",
+        "stats.read"
+      ],
+      "params": {
+        "hastePerStackPct": [5, 7, 9],
+        "durationS": 2,
+        "stackCap": 3,
+        "perEmitterS": 0.6
+      },
+      "visual": "腕部传拍",
+      "audio": "arc",
+      "accept": {
+        "positive": "A命中时B、C各得一层，下一可调攻击周期缩短。",
+        "negative": "出手者不吃自己的层，同轮四束或派生集火不加四层。"
+      }
+    },
+    {
+      "id": "UNI-W05",
+      "name": "灵魂叠加",
+      "origin": "原案",
+      "handler": "contactScale",
+      "events": [
+        "move.plan",
+        "roster.change"
+      ],
+      "params": {
+        "radiusCutPct": [12, 20, 28]
+      },
+      "visual": "重叠的双足轮廓",
+      "audio": "quiet",
+      "accept": {
+        "positive": "第一名正式队员的避让半径即为原值的88%、80%、72%。",
+        "negative": "英雄、幻影、飞弹命中半径、武器射程及地形通行半径原样取值。"
+      }
+    },
+    {
+      "id": "UNI-W06",
+      "name": "相互掩护",
+      "origin": "补案",
+      "handler": "coverRetort",
+      "events": [
+        "damage.settled",
+        "weapon.commit",
+        "weapon.primary"
+      ],
+      "params": {
+        "bonusPct": [20, 30, 40],
+        "windowS": 3
+      },
+      "visual": "求援与回击",
+      "audio": "arc",
+      "accept": {
+        "positive": "甲受直接敌伤，乙在3秒内首个合格命中吃一次增伤。",
+        "negative": "甲自己还击、弹着点落空、第二位回应者均不兑现。"
+      }
+    },
+    {
+      "id": "UNI-W07",
+      "name": "归队脉冲",
+      "origin": "补案",
+      "handler": "arrivalShield",
+      "events": [
+        "ally.arrive",
+        "shield.settled"
+      ],
+      "params": {
+        "shieldPct": [6, 9, 12]
+      },
+      "visual": "折跃落点回流",
+      "audio": "charge",
+      "accept": {
+        "positive": "一名正式新兵和本队缺盾比例最高的老兵分别按自身盾上限回盾。",
+        "negative": "下单、在途、满盾、读档重新建模均不发回复光。"
+      }
+    },
+    {
+      "id": "UNI-W08",
+      "name": "心声传递",
+      "origin": "补案",
+      "handler": "paidEnergyRelay",
+      "events": [
+        "spell.commit",
+        "resource.settled"
+      ],
+      "params": {
+        "paidPct": [12, 18, 24]
+      },
+      "visual": "转交能量晶粒",
+      "audio": "charge",
+      "accept": {
+        "positive": "Ⅱ档实际付50蓝后，另一名缺蓝队员最多收到9。",
+        "negative": "免费重施和无能耗新星不返蓝，满蓝不画入流。"
+      }
+    },
+    {
+      "id": "UNI-W09",
+      "name": "齐步转进",
+      "origin": "补案",
+      "handler": "catchUp",
+      "events": [
+        "move.plan"
+      ],
+      "params": {
+        "speedPct": [15, 23, 30],
+        "enterGap": 3,
+        "exitGap": 1.5
+      },
+      "visual": "追队踏痕",
+      "audio": "quiet",
+      "accept": {
+        "positive": "落后超过3格且朝队心归队时加速，回到1.5格内结束。",
+        "negative": "横向交战、瞬移或正在往外撤离的单位不被拉回。"
+      }
+    },
+    {
+      "id": "UNI-G01",
+      "name": "意识加固",
+      "origin": "原案",
+      "handler": "squadMitigation",
+      "events": [
+        "damage.plan",
+        "roster.change"
+      ],
+      "params": {
+        "limitPct": [20, 28, 36],
+        "halfAtOthers": 4
+      },
+      "visual": "迎击鳞片",
+      "audio": "shield",
+      "accept": {
+        "positive": "四名同队真队友时Ⅰ档将100点合格来伤降为90。",
+        "negative": "分担产生的二次结算和读面板不再次减伤。"
+      }
+    },
+    {
+      "id": "UNI-G02",
+      "name": "灵魂同步",
+      "origin": "原案",
+      "handler": "marchSync",
+      "events": [
+        "move.plan",
+        "stats.read"
+      ],
+      "params": {
+        "closeGapPct": [35, 50, 65]
+      },
+      "visual": "前导行迹",
+      "audio": "quiet",
+      "accept": {
+        "positive": "原速2和4的真身，Ⅱ档分别为3和4。",
+        "negative": "连续重算不会向4反复逼近，传送和冲刺速度不作基准。"
+      }
+    },
+    {
+      "id": "UNI-G03",
+      "name": "虚空意识",
+      "origin": "原案",
+      "handler": "spawnBloodEcho",
+      "events": [
+        "weapon.primary",
+        "spell.firsthit",
+        "echo.slot"
+      ],
+      "params": {
+        "firstPct": [24, 30, 36],
+        "secondPct": [8, 10, 12],
+        "thirdPct": [1, 1.5, 2],
+        "squadAttemptS": 2,
+        "lifetimeS": [20, 24, 28],
+        "hpPct": [45, 55, 65],
+        "attackPct": [35, 45, 55]
+      },
+      "visual": "可伤的本体倒影",
+      "audio": "charge",
+      "accept": {
+        "positive": "只取此牌时普通兵及纯法术干扰者均能造首影，能够跟队、命中并真实掉血。",
+        "negative": "同一次范围新星命中三靶只摇一次。满席、余波、影攻击及无目标不耗抽数。"
+      }
+    },
+    {
+      "id": "UNI-G04",
+      "name": "协奏曲",
+      "origin": "原案",
+      "handler": "focusVolley",
+      "events": [
+        "weapon.primary",
+        "weapon.extra"
+      ],
+      "params": {
+        "chancePct": [12, 16, 20],
+        "squadCdS": 4,
+        "roundPct": [45, 60, 75]
+      },
+      "visual": "双翼准星集火",
+      "audio": "native",
+      "accept": {
+        "positive": "远程本体命中后，让射程内的另一名队员额外射击，核对其正常开火时刻。",
+        "negative": "无弹的金甲虫、打不到空军的近战、移动锁武器均不伪造弹道。"
+      }
+    },
+    {
+      "id": "UNI-G05",
+      "name": "灵魂夜曲",
+      "origin": "原案",
+      "handler": "healingNocturne",
+      "events": [
+        "weapon.primary",
+        "resource.settled",
+        "song.finish"
+      ],
+      "params": {
+        "chancePct": [12, 16, 20],
+        "healPct": [3, 4, 5],
+        "armyCdS": 4
+      },
+      "visual": "夜曲上行",
+      "audio": "release",
+      "accept": {
+        "positive": "Ⅱ档全体缺血正式队员和英雄各回自身最大生命4%，逐人记实收。",
+        "negative": "满血组没有回血回执或临时盾余响，分身攻击不摇夜曲。"
+      }
+    },
+    {
+      "id": "UNI-G06",
+      "name": "同步回盾",
+      "origin": "补案",
+      "handler": "pairedRecovery",
+      "events": [
+        "regen.tick",
+        "shield.settled"
+      ],
+      "params": {
+        "ratePct": [20, 30, 40],
+        "minMembers": 2
+      },
+      "visual": "回盾双节拍",
+      "audio": "quiet",
+      "accept": {
+        "positive": "两名同队友同时脱离受击延迟且有缺盾，Ⅱ档都回原速的1.3倍。",
+        "negative": "一人重新受击后，若只余一名合格，两人的加成同时撤下。"
+      }
+    },
+    {
+      "id": "UNI-G07",
+      "name": "轮替掩护",
+      "origin": "补案",
+      "handler": "reliefBarrier",
+      "events": [
+        "damage.settled",
+        "shield.settled"
+      ],
+      "params": {
+        "shieldPct": [8, 12, 16],
+        "windowS": 3,
+        "recipientCdS": 9,
+        "radius": 6
+      },
+      "visual": "侧移补盾",
+      "audio": "shield",
+      "accept": {
+        "positive": "原生盾由正至零且未死，6格内最近同队真身给予独立临时盾。",
+        "negative": "只耗公共阵盾、目标真死、无队友或转移伤害造成破盾不触发。"
+      }
+    },
+    {
+      "id": "UNI-G08",
+      "name": "换靶接力",
+      "origin": "补案",
+      "handler": "relayTarget",
+      "events": [
+        "enemy.death",
+        "weapon.commit",
+        "weapon.primary"
+      ],
+      "params": {
+        "bonusPct": [30, 45, 60],
+        "windowS": 3,
+        "targetRadius": 6
+      },
+      "visual": "换靶接力标",
+      "audio": "arc",
+      "accept": {
+        "positive": "击杀正常敌后，队友下一轮打最近同层合法敌，Ⅱ档伤害乘1.45。",
+        "negative": "撤离优先，死亡目标、体验兵或超时标记均不强制出手。"
+      }
+    },
+    {
+      "id": "UNI-G09",
+      "name": "镜像归还",
+      "origin": "补案",
+      "handler": "echoReturn",
+      "events": [
+        "echo.retire",
+        "shield.settled"
+      ],
+      "params": {
+        "shieldPct": [8, 12, 16],
+        "squadCdS": 3
+      },
+      "requires": "UNI-G03",
+      "visual": "回家的镜片",
+      "audio": "release",
+      "accept": {
+        "positive": "有血队影到期或击溃，老兵缺盾实收，若无缺盾则无入体表现。",
+        "negative": "永久灵体、英雄影、武器投影及换图清理都不发归还。"
+      }
+    },
+    {
+      "id": "UNI-B01",
+      "name": "分流伤害",
+      "origin": "原案",
+      "handler": "shareArmy",
+      "events": [
+        "damage.plan",
+        "damage.settled"
+      ],
+      "params": {
+        "reducePct": [20, 25, 30],
+        "sharePct": [50, 60, 70],
+        "bloodEchoWeight": 2
+      },
+      "visual": "跨队分流网",
+      "audio": "shield",
+      "accept": {
+        "positive": "有个人盾的受击者搭配Ⅰ档N01等分例得到20、8、36、12、24。",
+        "negative": "只有公共阵盾、既往已破的临时盾或DOT不启用全军分流。"
+      }
+    },
+    {
+      "id": "UNI-B02",
+      "name": "意识深化",
+      "origin": "原案",
+      "handler": "echoVitality",
+      "events": [
+        "echo.slot",
+        "stats.read"
+      ],
+      "params": {
+        "maxHpBonusPct": [60, 100, 140]
+      },
+      "requires": "UNI-G03",
+      "visual": "增厚的血影内核",
+      "audio": "quiet",
+      "accept": {
+        "positive": "Ⅱ档有血影原上限100、现血50，变为上限200、现血100。",
+        "negative": "永久灵体与英雄影不获此生命加成，升档不能复活旧影。"
+      }
+    },
+    {
+      "id": "UNI-B03",
+      "name": "思维乱流",
+      "origin": "原案",
+      "handler": "burnAura",
+      "events": [
+        "weapon.primary",
+        "clock.tick",
+        "area.hit"
+      ],
+      "params": {
+        "chancePct": [12, 16, 20],
+        "durationS": 4,
+        "pulseS": 1,
+        "radius": [2, 2.4, 2.8],
+        "burnRoundPct": [18, 24, 30]
+      },
+      "visual": "随敌行走的灼烧环",
+      "audio": "surge",
+      "accept": {
+        "positive": "移动宿主携环，每秒对宿主和仍在半径内的合法敌人各烧一次。",
+        "negative": "同一宿主重挂只刷新，离圈无伤，灼伤不再种环。"
+      }
+    },
+    {
+      "id": "UNI-B04",
+      "name": "法力风暴",
+      "origin": "原案",
+      "handler": "spellPower",
+      "events": [
+        "spell.commit"
+      ],
+      "params": {
+        "limitPct": [48, 64, 80],
+        "halfAtOthers": 4
+      },
+      "visual": "聚进原法术的弧冠",
+      "audio": "native",
+      "accept": {
+        "positive": "四个同队真队友时Ⅱ档伤害法术增加32%。",
+        "negative": "武器光束、治疗和缺席的幻影不提供此增益。"
+      }
+    },
+    {
+      "id": "UNI-B05",
+      "name": "灵魂悲腔",
+      "origin": "原案",
+      "handler": "mourning",
+      "events": [
+        "member.death",
+        "stats.read"
+      ],
+      "params": {
+        "attackPct": [14, 20, 26],
+        "hastePct": [14, 20, 26],
+        "durationS": 5
+      },
+      "visual": "悲腔降调",
+      "audio": "release",
+      "accept": {
+        "positive": "真死事件使全军攻击与攻速成对上涨，第二次死亡只刷新5秒。",
+        "negative": "余命救回、影到期及满员晋升均不奏悲腔。"
+      }
+    },
+    {
+      "id": "UNI-B06",
+      "name": "镜像夹击",
+      "origin": "补案",
+      "handler": "echoPincer",
+      "events": [
+        "weapon.primary",
+        "echo.hit"
+      ],
+      "params": {
+        "roundPct": [30, 45, 60],
+        "windowS": 2,
+        "pairCdS": 3
+      },
+      "requires": "UNI-G03",
+      "visual": "对向剪痕",
+      "audio": "blade",
+      "accept": {
+        "positive": "本人和所生战斗影2秒内命中同靶，第二次落点结算一笔。",
+        "negative": "不同母体、不同代际或连续由同一影击中不合成夹击。"
+      }
+    },
+    {
+      "id": "UNI-B07",
+      "name": "错拍突围",
+      "origin": "补案",
+      "handler": "scatterCover",
+      "events": [
+        "area.settled",
+        "move.plan",
+        "damage.plan"
+      ],
+      "params": {
+        "speedPct": [15, 22, 30],
+        "nextAreaReducePct": [12, 18, 24],
+        "windowS": 2,
+        "squadCdS": 8,
+        "minDirectTargets": 2
+      },
+      "visual": "错开的撤步",
+      "audio": "shield",
+      "accept": {
+        "positive": "同一敌方范围根实际击中两名同队真身，下一次范围敌伤获得减免。",
+        "negative": "同帧不同敌弹和同一次分伤多收件人均不计，也不减触发当击。"
+      }
+    },
+    {
+      "id": "UNI-B08",
+      "name": "余音传导",
+      "origin": "补案",
+      "handler": "transferAura",
+      "events": [
+        "enemy.death",
+        "area.hit"
+      ],
+      "params": {
+        "maxTransfers": [1, 2, 3],
+        "jumpRadius": 6
+      },
+      "requires": "UNI-B03",
+      "visual": "接走未尽的余环",
+      "audio": "arc",
+      "accept": {
+        "positive": "Ⅱ档同一乱流最多转移两次，剩余持续与下一跳时刻不变。",
+        "negative": "找不到合法宿主、已到期或只打体验兵时直接消散。"
+      }
+    },
+    {
+      "id": "UNI-B09",
+      "name": "合声回流",
+      "origin": "补案",
+      "handler": "castGuardRelay",
+      "events": [
+        "spell.commit",
+        "weapon.primary",
+        "shield.settled"
+      ],
+      "params": {
+        "shieldPct": [8, 12, 16],
+        "windowS": 4
+      },
+      "visual": "合声回线",
+      "audio": "charge",
+      "accept": {
+        "positive": "本队另一人于施法后4秒内首击命中，按施法者盾上限回一次。",
+        "negative": "施法者自己命中、后续齐射和武器投影不取回执。"
+      }
+    },
+    {
+      "id": "UNI-P01",
+      "name": "护盾重置",
+      "origin": "原案",
+      "handler": "resetShield",
+      "events": [
+        "damage.settled",
+        "shield.settled"
+      ],
+      "params": {
+        "basePct": [4, 6, 8],
+        "perOtherPct": [0.4, 0.6, 0.8],
+        "personalCdS": 12
+      },
+      "visual": "整壳再闭合",
+      "audio": "shield",
+      "accept": {
+        "positive": "有原生盾上限且受直接敌伤后存活时摇一次，八人Ⅱ档机会10.2%。 零原盾者直接掉血后也可从零回满。",
+        "negative": "直接死亡、转移份额、盾已满或冷却内不摇，不清超额盾。"
+      }
+    },
+    {
+      "id": "UNI-P02",
+      "name": "意志光环",
+      "origin": "原案",
+      "handler": "familyAura",
+      "events": [
+        "roster.change",
+        "stats.read"
+      ],
+      "params": {
+        "firstPct": [8, 12, 16],
+        "nextFactor": 0.5
+      },
+      "visual": "四种阵心印",
+      "audio": "quiet",
+      "accept": {
+        "positive": "两支同类贡献Ⅱ档合计18%，换一家族后按新的光环类型重算。",
+        "negative": "家族五席只算一队，英雄、已有幻影不重复供应。"
+      }
+    },
+    {
+      "id": "UNI-P03",
+      "name": "急速施法",
+      "origin": "原案",
+      "handler": "quickCast",
+      "events": [
+        "spell.quote",
+        "spell.commit"
+      ],
+      "params": {
+        "cooldownCutPct": [12, 18, 24],
+        "energyCutPct": [12, 18, 24]
+      },
+      "visual": "压缩施法刻弧",
+      "audio": "native",
+      "accept": {
+        "positive": "Ⅱ档100能量、10秒基础冷却变为82能量、8.2秒，W08读82。",
+        "negative": "新星零蓝仍零，取消前摇不耗能、不启动技能冷却。"
+      }
+    },
+    {
+      "id": "UNI-P04",
+      "name": "英雄之魂",
+      "origin": "原案",
+      "handler": "heroGuard",
+      "events": [
+        "stats.read",
+        "damage.plan",
+        "roster.change"
+      ],
+      "params": {
+        "statPct": [25, 40, 55],
+        "auraStrengthPct": [25, 40, 55],
+        "heroSharePct": [55, 60, 65],
+        "heroDiscountPct": [50, 60, 70]
+      },
+      "visual": "英雄援护束带",
+      "audio": "shield",
+      "accept": {
+        "positive": "Ⅱ档净来伤100，英雄接60并化解36，英雄实际预算24，原靶余40。",
+        "negative": "无可承伤英雄则全额回到受击者，英雄影不承担英雄专份。"
+      }
+    },
+    {
+      "id": "UNI-P05",
+      "name": "复调轰鸣",
+      "origin": "补案",
+      "handler": "weaponSpellDuet",
+      "events": [
+        "weapon.primary",
+        "spell.firsthit",
+        "area.hit"
+      ],
+      "params": {
+        "roundPct": [55, 75, 95],
+        "pairWindowS": 2,
+        "radius": 2.2,
+        "armyCdS": 4
+      },
+      "visual": "两拍叠出的余震",
+      "audio": "surge",
+      "accept": {
+        "positive": "两支不同队的真实武器和原生伤害法术按任一先后次序打同靶，只爆一次。",
+        "negative": "同队、不同靶、DOT和派生余响不匹配。"
+      }
+    },
+    {
+      "id": "UNI-P06",
+      "name": "静默序曲",
+      "origin": "补案",
+      "handler": "preparedOverture",
+      "events": [
+        "engagement.edge",
+        "weapon.primary",
+        "shield.settled"
+      ],
+      "params": {
+        "chargeS": 4,
+        "shieldPct": [12, 18, 24],
+        "nextRoundBonusPct": [35, 50, 65],
+        "shieldS": 3
+      },
+      "visual": "沉默预备拍",
+      "audio": "charge",
+      "accept": {
+        "positive": "脱战满4秒再次真实命中，前排得盾，另一队员下一轮获加强。",
+        "negative": "3.99秒接敌无牌效，读档不重发已消耗的预备拍。"
+      }
+    },
+    {
+      "id": "UNI-N01",
+      "name": "意识灵体",
+      "origin": "原案",
+      "handler": "permanentSpirit",
+      "events": [
+        "roster.change",
+        "damage.plan",
+        "echo.hit"
+      ],
+      "params": {
+        "attackPct": [110, 130, 150],
+        "attackSpeedPct": [115, 130, 145],
+        "erasePct": [10, 14, 18],
+        "slotsPerSquad": 1
+      },
+      "visual": "悬在母队身后的无血灵体",
+      "audio": "shield",
+      "accept": {
+        "positive": "本队尚有一员时灵体真实出手，划给其的10/14/18%记化解。",
+        "negative": "无血量、不作直接靶，最后一个正式队员死亡即消失，待补席不续命。"
+      }
+    },
+    {
+      "id": "UNI-N02",
+      "name": "交响曲",
+      "origin": "原案",
+      "handler": "symphony",
+      "events": [
+        "weapon.primary",
+        "weapon.extra",
+        "song.finish"
+      ],
+      "params": {
+        "chancePct": [10, 14, 18],
+        "armyWeaponPct": [14, 18, 22],
+        "concertoBonusPct": [25, 40, 55],
+        "armyCdS": 5
+      },
+      "visual": "交响的单个重音",
+      "audio": "surge",
+      "accept": {
+        "positive": "三名可打该层目标的正式成员一轮预算合计1000，Ⅱ档合击180一次。",
+        "negative": "无法打该层者不计，不能召出三笔普攻或再次发动交响曲。"
+      }
+    },
+    {
+      "id": "UNI-N03",
+      "name": "法术组曲",
+      "origin": "原案",
+      "handler": "spellChoir",
+      "events": [
+        "spell.commit",
+        "song.finish"
+      ],
+      "params": {
+        "accentChancePct": [18, 24, 30],
+        "perVoicePct": [4, 6, 8]
+      },
+      "visual": "全军齐声吟唱",
+      "audio": "charge",
+      "accept": {
+        "positive": "八名真身Ⅱ档强奏使该次真实伤害、施疗或防护数值乘1.48。",
+        "negative": "移动中继续吟唱，无人被锁步或再付一次蓝，复制施法不摇强奏。"
+      }
+    },
+    {
+      "id": "UNI-N04",
+      "name": "意念合一",
+      "origin": "原案",
+      "handler": "extendSquad",
+      "events": [
+        "scope.read",
+        "roster.change"
+      ],
+      "params": {
+        "mainBenefitPct": [15, 25, 35]
+      },
+      "visual": "跨队接通的三棱结",
+      "audio": "quiet",
+      "accept": {
+        "positive": "两队互援和跨队集火可见，Ⅱ档G04配Ⅱ档本牌的额外弹为75%一轮。",
+        "negative": "W05仍只作用于正式兵，三血影上限、逐席概率、家族归属和冷却不扩增。"
+      }
+    },
+    {
+      "id": "UNI-N05",
+      "name": "意识分裂",
+      "origin": "原案",
+      "handler": "splitEcho",
+      "events": [
+        "echo.slot",
+        "echo.hit"
+      ],
+      "params": {
+        "bloodSlotCap": 3,
+        "attackBonusPct": [50, 75, 100],
+        "eliteAfterSlotPct": [12, 18, 25]
+      },
+      "requires": "UNI-G03",
+      "visual": "母影分裂出精英",
+      "audio": "charge",
+      "accept": {
+        "positive": "已有普通影，必须先过当席概率再摇精英，出生后普通与精英合计≤3。",
+        "negative": "已满3血影不耗随机数，永久另列不能提供一个免费精英。"
+      }
+    },
+    {
+      "id": "UNI-N06",
+      "name": "折光编队",
+      "origin": "补案",
+      "handler": "coverProjection",
+      "events": [
+        "damage.settled",
+        "weapon.extra"
+      ],
+      "params": {
+        "roundPct": [45, 65, 85],
+        "squadCdS": 4
+      },
+      "visual": "一击即收的武器投影",
+      "audio": "native",
+      "accept": {
+        "positive": "供伤真人实损盾或血后从获救者侧面反击原攻击者一次。",
+        "negative": "永久灵体化解、实际零损和无合法反击目标都不建投影或耗冷却。"
+      }
+    },
+    {
+      "id": "UNI-N07",
+      "name": "同心一线",
+      "origin": "补案",
+      "handler": "overflowRelay",
+      "events": [
+        "regen.tick",
+        "shield.settled"
+      ],
+      "params": {
+        "transferPct": [40, 60, 80]
+      },
+      "visual": "没有浪费的回盾光流",
+      "audio": "quiet",
+      "accept": {
+        "positive": "满盾供体一个名义10点的恢复节拍，Ⅱ档最多给另一人6点。",
+        "negative": "同一名义量不可既作为PSI超盾存下又向队友转出；实际接收不再启动转赠。"
+      }
+    },
+    {
+      "id": "UNI-N08",
+      "name": "随行残响",
+      "origin": "补案",
+      "handler": "rearGuard",
+      "events": [
+        "engagement.edge",
+        "move.plan",
+        "echo.retire"
+      ],
+      "params": {
+        "holdS": [2, 3, 4]
+      },
+      "requires": "UNI-G03",
+      "visual": "撤离后方的哨影",
+      "audio": "quiet",
+      "accept": {
+        "positive": "已生成的战斗影在撤离边沿守原地至多2/3/4秒后追队。",
+        "negative": "不阻碍真人撤离，不延长幻影寿命，同次撤退多次采样只留守一次。"
+      }
+    },
+    {
+      "id": "UNI-N09",
+      "name": "意志继承",
+      "origin": "补案",
+      "handler": "legacy",
+      "events": [
+        "member.death",
+        "ally.arrive",
+        "stats.read"
+      ],
+      "params": {
+        "inheritPct": [15, 23, 30],
+        "squadCap": 1
+      },
+      "visual": "印记的继承与归席",
+      "audio": "release",
+      "accept": {
+        "positive": "死者常驻武器和盾上限的Ⅲ档30%暂传给幸存者，原席补员后解除。",
+        "negative": "递归继承的旧遗赠、投影退场与跨战新图不形成新遗赠。"
+      }
+    },
+    {
+      "id": "UNI-O01",
+      "name": "英魂意识",
+      "origin": "原案",
+      "handler": "heroEcho",
+      "events": [
+        "weapon.primary",
+        "spell.commit",
+        "echo.slot"
+      ],
+      "params": {
+        "chancePct": [18, 24, 30],
+        "armyCap": 1,
+        "lifetimeS": [12, 16, 20],
+        "hpPct": [45, 55, 65],
+        "powerPct": [45, 60, 75],
+        "copyCastsPerEcho": 1
+      },
+      "visual": "可辨真身的英雄倒影",
+      "audio": "charge",
+      "accept": {
+        "positive": "两位英雄同帧成功也只生成一个英雄影，复制外观、普攻和该英雄的白名单主动。",
+        "negative": "不占英雄位或普通三席，不继承英雄光环、重生、额外召唤权或购卡计数。"
+      }
+    },
+    {
+      "id": "UNI-O02",
+      "name": "灵魂乐章",
+      "origin": "原案",
+      "handler": "masterwork",
+      "events": [
+        "song.finish",
+        "weapon.primary",
+        "spell.commit",
+        "resource.settled"
+      ],
+      "params": {
+        "effectBonusPct": [50, 75, 100],
+        "cooldownFactor": [0.8, 0.72, 0.65],
+        "noCdChanceFactor": [1.25, 1.4, 1.55],
+        "echoRadius": [2, 2.4, 2.8],
+        "splashPct": [25, 32, 40],
+        "barrierPct": [5, 7, 9],
+        "barrierS": 4,
+        "soloCdS": 8
+      },
+      "visual": "四乐句的终止式",
+      "audio": "surge",
+      "audioByPhase": { "attackEnd": "surge", "supportEnd": "release" },
+      "accept": {
+        "positive": "进攻余响仅落邻靶，治疗乐句按实际受益者给临时盾，无四曲时8秒基础拍可独立奏响。",
+        "negative": "每次乐句只收尾一次，合唱强化过的实际值不再套一层增幅，休战不空奏。"
+      }
+    },
+    {
+      "id": "UNI-O03",
+      "name": "灵体巨像",
+      "origin": "原案",
+      "handler": "spiritColossus",
+      "events": [
+        "clock.tick",
+        "roster.change",
+        "area.hit"
+      ],
+      "params": {
+        "armyCap": 1,
+        "periodS": 2.5,
+        "powerSeconds": [0.65, 0.85, 1.05],
+        "baseWidth": 3,
+        "widthPerBody": 0.12,
+        "durationBaseS": 1,
+        "hpShieldPerSecond": 4000,
+        "extraDurationMaxS": 1,
+        "reach": 10,
+        "sampleS": 0.1,
+        "beamRadius": 0.25,
+        "telegraphS": 0.25
+      },
+      "visual": "双肩交叉扫射的灵体巨像",
+      "audio": "thermal",
+      "accept": {
+        "positive": "八名真身宽3.96格，Ⅱ档合法DPS合计1000时完整单靶伤害850，双臂交叉不双倍。",
+        "negative": "巨像无碰撞、不可选靶、无生命、不托底战败；临时影和截击机不会按人数重复放大。"
+      }
+    }
+  ]
+}

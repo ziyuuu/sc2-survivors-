@@ -1,10 +1,17 @@
 import type * as THREE from 'three';
 
 export type UnitShader=Parameters<THREE.Material['onBeforeCompile']>[0];
-export interface UnitPoseUniforms {simple?:boolean;atlas:THREE.DataTexture;bind:THREE.Matrix4;asset:THREE.Matrix4;pivot:THREE.Vector3;accent:THREE.Vector2}
+export interface UnitPoseUniforms {simple?:boolean;wholeBodyBlend?:boolean;atlas:THREE.DataTexture;bind:THREE.Matrix4;asset:THREE.Matrix4;pivot:THREE.Vector3;accent:THREE.Vector2}
 /** One original-pose program for colour, directional shadows and contact depth. */
 export function compileUnitPose(shader:UnitShader,pose:UnitPoseUniforms){
  shader.uniforms.turretPivot={value:pose.pivot};shader.uniforms.unitBoneAtlas={value:pose.atlas};shader.uniforms.unitBind={value:pose.bind};shader.uniforms.unitAsset={value:pose.asset};shader.uniforms.unitAccentRange={value:pose.accent};
+ // Negative blend weights are reserved for a whole-body clip transition on the colossus.
+ const wholeBodyBlend=pose.wholeBodyBlend?`
+   if(unitBlend.w < -0.001){
+    mat4 outgoing=unitFrame(unitBlend.x);
+    if(unitBlend.z>0.001)outgoing=outgoing*(1.0-unitBlend.z)+unitFrame(unitBlend.y)*unitBlend.z;
+    a=a*(1.0+unitBlend.w)-outgoing*unitBlend.w;
+   }`:'';
  shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
   attribute vec4 unitAimTier; attribute vec2 unitTurret; uniform vec3 turretPivot;
   vec3 aimTurret(vec3 p){float s=unitAimTier.x,c=unitAimTier.y-4.0*floor((unitAimTier.y+2.0)/4.0);return vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);}
@@ -19,6 +26,7 @@ export function compileUnitPose(shader:UnitShader,pose:UnitPoseUniforms){
    if(skinWeight.w>0.0)a+=unitBone(skinIndex.w,frame)*skinWeight.w;return a;}
   mat4 unitSkin(){mat4 a=unitFrame(unitPose.x);
    if(unitPose.z>0.001)a=a*(1.0-unitPose.z)+unitFrame(unitPose.y)*unitPose.z;
+   ${wholeBodyBlend}
    if(unitBlend.w>0.001&&mod(unitUpper.x,2.)>0.001){mat4 b=unitFrame(unitBlend.x);if(unitBlend.z>0.001)b=b*(1.0-unitBlend.z)+unitFrame(unitBlend.y)*unitBlend.z;float w=unitBlend.w*mod(unitUpper.x,2.);a=a*(1.0-w)+b*w;}
    return unitAsset*a*unitBind;}`)
   .replace(/void main\(\)\s*\{/, 'void main() {\nmat4 unitTransform=unitSkin();')

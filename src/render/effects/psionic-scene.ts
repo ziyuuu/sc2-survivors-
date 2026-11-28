@@ -1,3 +1,7 @@
+import {drawUnity} from './unity-card-art';
+import type {UnityShort} from '../../data/protoss-unity';
+import type {V} from './psionic-ribbons';
+
 import {PsiInk} from './psionic-ribbons';
 import {drawCardBattle,type ShotMount} from './psionic-card-art';
 import type {PsionicShort} from '../../data/protoss-psionic';
@@ -18,6 +22,7 @@ export class PsionicScene {
  private geometry=new THREE.PlaneGeometry();
  private loading?:Promise<void>;
  private ink:PsiInk;
+ readonly unityCards=new Set<UnityShort>();
  readonly visibleCards=new Set<PsionicShort>();
  private state?:World['expedition']['psionic'];private blend=0;private last=0;
  quantumProtection(w:World){
@@ -41,8 +46,8 @@ export class PsionicScene {
    const tex=await new ManagedTextureLoader().loadAsync(url);tex.colorSpace=THREE.SRGBColorSpace;return tex;
   }));
  }
- render(w:World,ground:(p:Point)=>number,camera:THREE.Camera,low:boolean,visible:(p:Point)=>boolean,mount:ShotMount){
-  this.visibleCards.clear();this.ink.begin(camera);drawCardBattle(this.ink,w,ground,low,visible,this.visibleCards,mount);this.ink.finish();
+ render(w:World,ground:(p:Point)=>number,camera:THREE.Camera,low:boolean,visible:(p:Point)=>boolean,mount:ShotMount,shoulders?:V[],beamTime=w.time){
+  this.visibleCards.clear();this.ink.begin(camera);drawCardBattle(this.ink,w,ground,low,visible,this.visibleCards,mount);drawUnity(this.ink,w,ground,low,visible,this.unityCards,shoulders,beamTime);this.ink.finish();
   let used=0;
   const draw=(p:Point,y:number,size:number,angle:number,opacity:number,color:number,layer:number)=>{
    if(!this.textures.length)return;

@@ -1,3 +1,6 @@
+import {beamEnds} from '../../simulation/combat/unity-beam';
+import {AIR_HEIGHT} from '../../data/terrain';
+import type {V} from './psionic-ribbons';
 import {doomsdayFlameWidth} from '../../simulation/combat/doomsday-passives';
 import {doomsdayShotStyle,customDoomsdayShot,doomsdayOwnsFlight} from '../../simulation/combat/doomsday-presentation';
 import type {EvolutionViews} from './evolution-views';
@@ -69,7 +72,7 @@ export class SourceCombatEffects {
  private event(w:World,u:Entity,time=w.time,kind:VisualEvent['kind']='attack',end:Point&{flying?:boolean}=u):VisualEvent{
   const a=point(w,u),b=point(w,end);return {doomsdayStyle:doomsdayShotStyle(w,u),doomsdayBlueFlame:u.doomsday?.special==='M-G06',doomsdayArmor:!!u.doomsday?.heroArmor,serial:0,time,kind,x:u.x,z:u.z,y:a.y,endY:b.y,end:{x:end.x,z:end.z},entityId:u.id,unitType:u.unitType,modelKey:u.modelKey,heroId:u.heroId,eliteId:u.eliteId,rank:u.rank,race:u.race,nativeMode:u.nativeMode,activeWeapon:u.activeWeapon,sourceTeam:u.team,enemyTier:u.enemyTier,summonKind:u.summonKind,rewardSourceKind:u.rewardSourceKind,visualScale:(u.visualScale??1)*(u.doomsday?.visualScale??1),shotSequence:u.shotSequence,attackId:`${u.id}:${u.shotSequence}`,projectileSpeed:weaponFlightSpeed(u),flying:u.flying,facing:u.attackFacing??u.facing,siege:u.mode==='siege',targetFlying:end.flying};
  }
- render(w:World,muzzle:Mount,bodyPose:BodyPose,shieldBounds?:ShieldBounds,equipmentMount?:(event:import('../../simulation/starship/presentation').EquipmentPresentationReceipt)=>P|undefined,funMatrix?:(u:Entity)=>number[]|undefined,overhead?:(u:Entity)=>P|undefined){
+ render(w:World,muzzle:Mount,bodyPose:BodyPose,shieldBounds?:ShieldBounds,equipmentMount?:(event:import('../../simulation/starship/presentation').EquipmentPresentationReceipt)=>P|undefined,funMatrix?:(u:Entity)=>number[]|undefined,overhead?:(u:Entity)=>P|undefined,unityShoulders?:readonly V[],beamTime=w.time){
   // Menus prepare source models incrementally; retained combat bodies are not
   // a visible battlefield and cannot request a not-yet-prepared live ribbon.
   if(w.phase==='menu'){if(!this.menuSuspended)this.reset();this.menuSuspended=true;return;}this.menuSuspended=false;
@@ -162,6 +165,16 @@ export class SourceCombatEffects {
    const e=this.event(w,u,u.lastShotAt,'attack',target),from=muzzle(e),end=point(w,target),strength=u.eliteId==='void_ray.1'?1+Math.min(1,Math.max(0,(u.protossEliteCombat?.lastFire??0)-(u.protossEliteCombat?.lockAt??0))/2):1;
    this.routes.add(p.key);
    for(const model of [...p.models.beam??[],...(p.key==='void-ray'?p.models.impact??[]:[])])this.request(model,'channel:'+u.id+':'+u.shotSequence+':'+model,age,{...from,facing:e.facing,end,scale:strength},ground,{loop:true,hostedBeam:true});
+  }
+  const beam=w.expedition.unity?.beam;
+  if(beam&&unityShoulders&&beamTime>=beam.start){
+   const age=beamTime-beam.start,ends=beamEnds(beam,beamTime);
+   for(const [i,from] of unityShoulders.entries()){
+    const point=ends[i],end={...point,y:beam.flying?AIR_HEIGHT+.35:ground(point)+.12},key='unity-thermal:'+beam.id+':'+i;
+    const facing=Math.atan2(end.x-from[0],end.z-from[2]),stopTime=beam.start+beam.duration;
+    this.request('ColossusAttackBeam',key,age,{x:from[0],y:from[1],z:from[2],end,facing,scale:.72},ground,{loop:true,hostedBeam:true,stopTime,colorize:[.06,.35,.58],particleOpacity:.18});
+    this.request('ColossusAttackBeamImpact',key+':impact',age,{...end,facing,scale:.55},ground,{loop:true,stopTime,colorize:[.17,.52,.74],particleOpacity:.30});
+   }
   }
   this.weaponChannels.render(w,(model,key,age,placement,options)=>this.request(model,key,age,placement,ground,options),(u,time,end)=>this.event(w,u,time,'attack',end),muzzle);
   for(const [serial,e]of this.nukes){const age=w.time-e.time,model='GhostNukeExplode',definition=SOURCE_EFFECTS[model];if(age>sourceLife(definition)/rate){this.nukes.delete(serial);continue;}this.routes.add('strategic-nuke');this.request(model,'nuke:'+serial,age,{x:e.x,y:ground(e),z:e.z,facing:0,scale:.32,heightScale:.5},ground,{particleOpacity:.32,clip:'Death',meshUntil:Math.min(2.4,definition.materialProfile.clips.find(c=>c.name==='Death')!.duration)});}
