@@ -1,6 +1,6 @@
 # 星际幸存者MVP收尾与性能看板
 
-更新：2026-11-24 · 修订 580 · 基线 main be9e2982944314194c6dcc9dcc535bc321749eb4
+更新：2026-11-28 · 修订 588 · 基线 main be9e2982944314194c6dcc9dcc535bc321749eb4
 
 覆盖既定八个MVP交付包的剩余整合、卡牌与装备加成、经济难度、全内容检测、收尾存档、性能、自然游玩、真实输入及正式交付。已完成批次和历史失败保留，不重复开发已接入功能或扩增玩法大系统。趣味分支完成后形成统一候选，存档仍后置到收尾；后台／微信及构建链额外性能工作D06继续另批，与既定生产B4验收V05区分。I01已于2026-10-22按用户授权开始；其他后续项尚未实施。 2026-10-22按用户第四轮反馈先做U05交互/说明与I03返修，再做G03已批准频次子项；完整G03经济/英雄平衡仍按G01/G02依赖。 用户随后将第四轮第8项英雄来源／前期强度及第12关Boss开放候选提前并入G01；G03承接整局平衡复核，避免重复挂账。 2026-10-22修订119：G01卡牌加成及最终12／9／6／6英雄门槛完成，第四轮第8项关闭；G02收益审查和持续伤害缺陷修复完成，四项新平衡方案待讨论，尚未改价格／新成长／新时序。 2026-10-22修订121：G02按用户批准完成四项平衡和核弹基础6000增强，2234唯一回归及最终本机／离线验证通过；下一项G03。 2026-10-22修订122：G03补入用户要求的简单／普通／困难与地狱趣味内容递增开放、独立虫群困难起、简单资源／弹幕关、全部道具，以及入口限制、事件与经济联动验证；仅计划，G03待办。 2026-10-23修订124：G03第1、2步内容分档及入口／道具联动已实现、测试并集成本地主线，G03整体仍进行中；2264回归通过，整局经济与最终难度平衡继续开放。 2026-10-23修订140：用户允许复杂种族精细平衡随1.1专属卡牌/特性迭代，并明确不再盲目追加自动游玩证明平衡；无效卡和确定机制故障仍需处理，G03与最终试玩不因此自动完成。 2026-10-23修订142：卡池有效性与折扣商品购买缺陷核验完成，G03按用户最终范围关闭；种族精细平衡留到1.1，停止追加自动游玩。U05进入具体范围讨论，尚未实施新引导。 2026-10-23修订144：U05按用户限定仅完成骰子/恢复卡文案，其他引导只读检查；语言面向玩家，简略/详细分层。进入D05收尾，再完成V01与V02/V03；T01动态及静态/UI独立HTML后置于优化完成、V04之前。
 
@@ -14,9 +14,9 @@
 
 | 待办 | 进行中 | 待验证 | 待讨论 | 已完成 | 暂缓 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 0 | 9 | 1 | 79 | 1 |
+| 1 | 1 | 9 | 1 | 80 | 1 |
 
-共 91 项，其中 6 项为既有主线基础。任务数量不代表等权完成百分比。
+共 93 项，其中 6 项为既有主线基础。任务数量不代表等权完成百分比。
 
 ## 看板
 
@@ -26,8 +26,7 @@
 
 ### 进行中
 
-当前无任务。
-
+- [ ] [PROTOSS-ARCHAEOLOGY 神族第三分支「辉煌神灵」开发与验收](#protoss-archaeology) · 用户要求 · 整合
 
 ### 待验证
 
@@ -126,6 +125,7 @@
 - [x] [LATEST-MERGE-20261120 近期游戏更新双分支核验与本地提交](#latest-merge-20261120) · P1 · 整合
 - [x] [PERF-GLOBAL-20261120 跨系统战斗帧成本与生命周期优化](#perf-global-20261120) · 用户要求 · 计算
 - [x] [ZERG-SWARM-1.5 1.5 虫族首分支 · 虫群增殖](#zerg-swarm-1.5) · 用户要求 · 整合
+- [x] [PROTOSS-UNITY 神族第二分支「意念合一」开发与实战验收](#protoss-unity) · 用户要求 · 验收
 
 ### 暂缓
 
@@ -199,12 +199,14 @@
 | [ATTACK-FX-1.4 末日兵器分支：攻击与高级精英表现](#attack-fx-1.4) | 待验证 | 整合／用户指定 | DOOMSDAY-1.4 | 跨场景或文档 |
 | [LATEST-MERGE-20261120 近期游戏更新双分支核验与本地提交](#latest-merge-20261120) | 已完成 | 整合／P1 | ROSTER-TERRAN-1.4、ZERG-SIX-PLAYER-1.5 | 跨场景或文档 |
 | [ZERG-SWARM-1.5 1.5 虫族首分支 · 虫群增殖](#zerg-swarm-1.5) | 已完成 | 整合／用户要求 | ZERG-SIX-PLAYER-1.5 | 跨场景或文档 |
+| [PROTOSS-ARCHAEOLOGY 神族第三分支「辉煌神灵」开发与验收](#protoss-archaeology) | 进行中 | 整合／用户要求 | 无 | 跨场景或文档 |
 | [V01 逐批执行正确性及性能回归](#v01) | 已完成 | 验收／优先 | B01、G01、G02、I02、I03、G03、U05、D05 | SC01、SC02、SC03、SC04、SC05、SC06、SC07、SC08、SC09、SC10、SC11、SC12、SC13、SC14、SC17 |
 | [V02 完成当前内容自然战役与无尽验证](#v02) | 已完成 | 验收／随后 | B02、B03、V01 | SC01、SC04、SC06、SC08、SC12、SC14、SC15 |
 | [V03 完成恢复输入与用户体验验收](#v03) | 已完成 | 验收／随后 | V01 | SC07、SC09、SC10、SC11、SC13、SC16 |
 | [T01 综合HTML：按单位查看动作与独立UI原型](#t01) | 已完成 | 验收／优先 | G02、I02、I03、G03、U05、D05、V01、V02、V03 | SC03、SC04、SC05、SC06、SC07、SC10、SC11、SC13、SC16 |
 | [FB-20261105-01 无尽分段轮次时长与敌军递增](#fb-20261105-01) | 已完成 | 验收／用户指定，已本地验证 | 无 | 跨场景或文档 |
 | [ZERG-EVOLUTION-1.5 1.5 虫族第二构筑分支 · 基因进化](#zerg-evolution-1.5) | 待验证 | 验收／用户要求 | BUILD-1.3 | 跨场景或文档 |
+| [PROTOSS-UNITY 神族第二分支「意念合一」开发与实战验收](#protoss-unity) | 已完成 | 验收／用户要求 | 无 | 跨场景或文档 |
 | [V04 交付同版Web、离线HTML与既定应用包](#v04) | 已完成 | 交付／随后 | V02、V03、D05、T01 | SC09、SC10、SC13、SC17、SC18 |
 | [V05 完成既定正式环境与后台B4验收](#v05) | 待验证 | 交付／随后 | V04 | SC09、SC18 |
 | [V06 MVP 1.0 缺陷复核与最终记录](#v06) | 已完成 | 交付／收尾 | V05 | SC18 |
@@ -3474,6 +3476,71 @@ main与体积优化版有未提交的近期人族、虫族、表现与资源更�
 - [ZERG_EVOLUTION_BATTLE_ART_20261124.md](ZERG_EVOLUTION_BATTLE_ART_20261124.md)
 - [zerg-evolution-main-20261124.md](../../reports/qa/zerg-evolution-main-20261124.md)
 
+<a id="protoss-archaeology"></a>
+### PROTOSS-ARCHAEOLOGY 神族第三分支「辉煌神灵」开发与验收
+
+状态：进行中；优先级：用户要求；阶段：整合；更新：2026-11-28。
+负责人：Codex · 1.4 落地。。前置：无。场景：跨场景或文档。
+
+补齐最后一支神族构筑，明确哪些现役整队换装、红蓝紫球各用什么材料，以及精简编制如何影响古代单位。
+
+工作步骤：
+
+- 依据同版开发参数接入构筑、购买和 31→32 存档
+- 七族逐一接入换装、战损和补员，验证红紫融合与地面文字阵
+- 验证 45 张未购及三档、七种原版模型、坡地边界、两画质正式续战
+
+完成标准：
+
+- 45个唯一牌位按9／9／9／6／9／3分布，保留19张原案和七种整队换装
+- 红紫球高减防、周期真伤，区分进阵与武器命中，旧精神控制牌位已替换
+- 全队尚未出手也能在空地布阵，能根据固定字形判断敌我进出后的结果
+
+当前结果：45 张牌 135 档、90 个正反例、七种整队换装、11 套地面神族文字和 16 组事件已定稿。两份工作区逐条核对 30 份源码中的 103 个声明，已交给 1.4 在独立分支实现。
+
+证据与代码入口：
+
+- [PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md](PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md)
+- [PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md](PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md)
+- [PROTOSS_ARCHON_FUSION_20261125.md](PROTOSS_ARCHON_FUSION_20261125.md)
+- [PROTOSS_ARCHAEOLOGY_IMPLEMENTATION_SPEC_20261128.md](PROTOSS_ARCHAEOLOGY_IMPLEMENTATION_SPEC_20261128.md)
+- [protoss-archaeology-contract-20261128.json](protoss-archaeology-contract-20261128.json)
+- [qa-protoss-archaeology-handoff.mjs](../../tools/qa-protoss-archaeology-handoff.mjs)
+
+<a id="protoss-unity"></a>
+### PROTOSS-UNITY 神族第二分支「意念合一」开发与实战验收
+
+状态：已完成；优先级：用户要求；阶段：验收；更新：2026-11-28。
+负责人：Codex · 1.4 落地。。前置：无。场景：跨场景或文档。
+
+将 45 张意念合一卡接入正式购买、战斗与续战，让各类幻影、分伤和乐曲在战场上可辨认。
+
+工作步骤：
+
+- 用已交付的45张分镜与首测参数接入商品和存档
+- 实现伤害分配、幻影、乐曲和灵体巨像并接上原版资产
+- 运行逐卡三档、正反例、节点组合及两画质续战
+
+完成标准：
+
+- 正常玩家路径买牌、锁主、领节点、下一战生效
+- 45张逐卡三档和90个正反例在真实World与画面可复核
+- 旧档与中途继续、两种画质和全套回归有实测结果
+
+当前结果：45 张意念合一卡已接入本地 main 与体积优化版。两版已复核完整回归、三族 30→31 旧档、正式购卡与再次导入后进入第 3 战。逐帧音效和巨像等待期已优化。
+
+证据与代码入口：
+
+- [PROTOSS_UNITY_IMPLEMENTATION_SPEC_20261127.md](PROTOSS_UNITY_IMPLEMENTATION_SPEC_20261127.md)
+- [PROTOSS_UNITY_BATTLE_VFX_20261127.md](PROTOSS_UNITY_BATTLE_VFX_20261127.md)
+- [protoss-unity-contract-20261127.json](protoss-unity-contract-20261127.json)
+- [qa-protoss-unity-handoff.mjs](../../tools/qa-protoss-unity-handoff.mjs)
+- [PROTOSS_UNITY_45_DRAFT_20261127.md](PROTOSS_UNITY_45_DRAFT_20261127.md)
+- [protoss-unity-world-20261127.md](../../reports/qa/protoss-unity-world-20261127.md)
+- [protoss-unity-art-20261128.md](../../reports/qa/protoss-unity-art-20261128.md)
+- [qa-protoss-colossus-motion.mts](../../tools/qa-protoss-colossus-motion.mts)
+- [protoss-unity-dual-20261128.md](../../reports/qa/protoss-unity-dual-20261128.md)
+
 ## 旧审计完整索引
 
 导入用户提供 ZIP 的 169 条索引。源报告 included_in_final_combined 表示其隔离实验组合，不表示当前 main 合并。关联编号用于防漏；具体当前状态由任务证据与 A01 复核结论决定。R04、LOAD-001 旧候选已被源实验排除；B07 曾有回退，不能按组合补丁整体采纳。 2026-10-20 A01完成169条当前审计，保留65条补齐/104条既有证据的归属。旧审计ID与看板任务ID为两个命名空间（例如旧R01不等于任务R01）。A02/A03仅跟踪原审计剩余范围，不代表新增玩法。
@@ -3652,6 +3719,32 @@ main与体积优化版有未提交的近期人族、虫族、表现与资源更�
 
 ## 更新记录
 
+- **2026-11-28 · PROTOSS-ARCHAEOLOGY、PROTOSS-UNITY**：辉煌神灵规格交接 1.4 开发。意念合一完成双分支接入、性能修复、旧档迁移与正式浏览器购卡续战。
+  - [PROTOSS_ARCHAEOLOGY_IMPLEMENTATION_SPEC_20261128.md](PROTOSS_ARCHAEOLOGY_IMPLEMENTATION_SPEC_20261128.md)
+  - [protoss-archaeology-contract-20261128.json](protoss-archaeology-contract-20261128.json)
+  - [protoss-unity-dual-20261128.md](../../reports/qa/protoss-unity-dual-20261128.md)
+- **2026-11-28 · PROTOSS-ARCHAEOLOGY**：第三稿按玩家意见把红紫球定位为高减防与真伤。普通紫改为蚀甲长铭，并把地上神族文字阵的落点、空场预刻、进出效果、同类重叠和撤离回盾写进45张讨论稿。
+  - [PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md](PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md)
+  - [PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md](PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md)
+- **2026-11-28 · PROTOSS-ARCHAEOLOGY**：按玩家意见将考古整队替换牌从3张增至7张，牌池维持45张。新增哨兵转激励者、凤凰转侦察机、死徒转升格者、巨像转天罚行者，并补齐七种队长冠器和激励者的压编规则。
+  - [PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md](PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md)
+  - [PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md](PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md)
+- **2026-11-28 · PROTOSS-ARCHAEOLOGY**：辉煌神灵已有19张原案和26张补牌。整队替换、隐刀合红球已确认，其余选兵和单兵收益仍在讨论。
+  - [PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md](PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md)
+- **2026-11-28 · PROTOSS-UNITY**：反馈已实装。巨像每 2.5 秒起扫并保留单轮威力，光柱、朝向、乐章音符和三档幻影已通过实战复测。
+  - [protoss-unity-art-20261128.md](../../reports/qa/protoss-unity-art-20261128.md)
+  - [qa-protoss-unity-art.mts](../../tools/qa-protoss-unity-art.mts)
+- **2026-11-27 · PROTOSS-UNITY**：45 张「意念合一」已进入正式商店、战斗与检查点。逐卡实战含基础对照与三档，详细实测、两版构建和复现方式见验收记录。
+  - [protoss-unity-world-20261127.md](../../reports/qa/protoss-unity-world-20261127.md)
+  - [qa-protoss-unity-world.mts](../../tools/qa-protoss-unity-world.mts)
+  - [qa-protoss-unity-browser.mts](../../tools/qa-protoss-unity-browser.mts)
+- **2026-11-27 · PROTOSS-UNITY**：完成45张特效与参数定稿，核对两版44份文件、130个现有声明及26个接入事件，转入1.4落地开发。实战与平衡在开发阶段验收。
+  - [PROTOSS_UNITY_IMPLEMENTATION_SPEC_20261127.md](PROTOSS_UNITY_IMPLEMENTATION_SPEC_20261127.md)
+  - [PROTOSS_UNITY_BATTLE_VFX_20261127.md](PROTOSS_UNITY_BATTLE_VFX_20261127.md)
+  - [protoss-unity-contract-20261127.json](protoss-unity-contract-20261127.json)
+  - [qa-protoss-unity-handoff.mjs](../../tools/qa-protoss-unity-handoff.mjs)
+- **2026-11-27 · PROTOSS-UNITY**：神族第二支收录 27 张玩家原案与 18 张候选，按四项已定规则补充分伤、人数和递减补影算例。整组数值与画面进入讨论。
+  - [PROTOSS_UNITY_45_DRAFT_20261127.md](PROTOSS_UNITY_45_DRAFT_20261127.md)
 - **2026-11-24 · ZERG-EVOLUTION-1.5**：基因进化已正式接入本地 main 和体积优化版，677 份受控游戏源码一致，应用构建 97ac489ddd55。45 张牌共 180 场对照和 25 个选项通过，两版完整回归、正式购卡导档续战、三尺寸与压缩资源均已复核。同帧复活的共享生命池与四张正式卡面已修复。
   - [zerg-evolution-main-20261124.md](../../reports/qa/zerg-evolution-main-20261124.md)
 - **2026-11-24 · ZERG-EVOLUTION-1.5**：将基因进化试玩正式接入本地 main 和体积优化版，复核商店、战斗、存档和密集战场开销。

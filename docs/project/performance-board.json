@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "title": "星际幸存者MVP收尾与性能看板",
-  "updated": "2026-11-24",
-  "revision": 580,
+  "updated": "2026-11-28",
+  "revision": 588,
   "baseline": {
     "branch": "main",
     "commit": "be9e2982944314194c6dcc9dcc535bc321749eb4",
@@ -5631,6 +5631,77 @@
       ],
       "result": "本地试玩开放。45 张卡与 135 档已接入正式流程，180 组分档战场完成存取档。 11 月 24 日视效复核。六张普通紫卡及九张紫节点的专属身体与触发反馈、幼虫死爆与异形金属甲壳已开放试玩。双版同构建 9faf253310c2；3,514 项完整回归及 180 个分档场景、24 个额外选项通过。 基因进化战场美术第二轮已开放。去除附着圆囊，血纹贴合原版身体，黏液沿路留迹、地面回血收拢血膜，巢虫母体保留原甲纹与暗色翼缘，空中回血贴合身体，血色幼虫由出生至死爆可辨。新增0／30／60层同族对照。其余卡的美术细化已逐卡设计。 原画质／体积优化版同构建 145608af452e。 进化分支逐卡核验，移除固定位置的几何爪、甲片、血囊及螺旋。爪尖、刃缘、口器、甲壳在原模型着色，派生攻击和治疗使用现有原版资源。 双版本地构建 8a9adf3e73e9。 十二节点共用原肢脱落和再生，已进入独立实战及合法三节点叠加试玩。96 场模拟，12 节点浏览器战场和 3533 项回归通过。两版本地构建 668a928eedac。 异形普攻接原版骨针，对空、同层溅射、幼体单体、派生攻击及在途存档完成核验。3537 项回归通过，双版本地构建 3ea8d5397074。 基因进化已正式接入本地 main 和体积优化版，677 份受控游戏源码一致，应用构建 97ac489ddd55。45 张牌共 180 场对照和 25 个选项通过，两版完整回归、正式购卡导档续战、三尺寸与压缩资源均已复核。同帧复活的共享生命池与四张正式卡面已修复。",
       "next": "工程接入和自动验收已完成，剩余人工试玩、操作反馈与自然长局平衡体验。"
+    },
+    {
+      "id": "PROTOSS-ARCHAEOLOGY",
+      "title": "神族第三分支「辉煌神灵」开发与验收",
+      "status": "进行中",
+      "phase": "整合",
+      "priority": "用户要求",
+      "depends": [],
+      "scenes": [],
+      "owner": "Codex · 1.4 落地。",
+      "historical": false,
+      "updated": "2026-11-28",
+      "auditIds": [],
+      "problem": "补齐最后一支神族构筑，明确哪些现役整队换装、红蓝紫球各用什么材料，以及精简编制如何影响古代单位。",
+      "steps": [
+        "依据同版开发参数接入构筑、购买和 31→32 存档",
+        "七族逐一接入换装、战损和补员，验证红紫融合与地面文字阵",
+        "验证 45 张未购及三档、七种原版模型、坡地边界、两画质正式续战"
+      ],
+      "acceptance": [
+        "45个唯一牌位按9／9／9／6／9／3分布，保留19张原案和七种整队换装",
+        "红紫球高减防、周期真伤，区分进阵与武器命中，旧精神控制牌位已替换",
+        "全队尚未出手也能在空地布阵，能根据固定字形判断敌我进出后的结果"
+      ],
+      "evidence": [
+        "PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md",
+        "PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md",
+        "PROTOSS_ARCHON_FUSION_20261125.md",
+        "PROTOSS_ARCHAEOLOGY_IMPLEMENTATION_SPEC_20261128.md",
+        "protoss-archaeology-contract-20261128.json",
+        "../../tools/qa-protoss-archaeology-handoff.mjs"
+      ],
+      "result": "45 张牌 135 档、90 个正反例、七种整队换装、11 套地面神族文字和 16 组事件已定稿。两份工作区逐条核对 30 份源码中的 103 个声明，已交给 1.4 在独立分支实现。",
+      "next": "由 1.4 落地开发、测试七族换装与战场字阵。"
+    },
+    {
+      "id": "PROTOSS-UNITY",
+      "title": "神族第二分支「意念合一」开发与实战验收",
+      "status": "已完成",
+      "phase": "验收",
+      "priority": "用户要求",
+      "depends": [],
+      "scenes": [],
+      "owner": "Codex · 1.4 落地。",
+      "historical": false,
+      "updated": "2026-11-28",
+      "auditIds": [],
+      "problem": "将 45 张意念合一卡接入正式购买、战斗与续战，让各类幻影、分伤和乐曲在战场上可辨认。",
+      "steps": [
+        "用已交付的45张分镜与首测参数接入商品和存档",
+        "实现伤害分配、幻影、乐曲和灵体巨像并接上原版资产",
+        "运行逐卡三档、正反例、节点组合及两画质续战"
+      ],
+      "acceptance": [
+        "正常玩家路径买牌、锁主、领节点、下一战生效",
+        "45张逐卡三档和90个正反例在真实World与画面可复核",
+        "旧档与中途继续、两种画质和全套回归有实测结果"
+      ],
+      "evidence": [
+        "PROTOSS_UNITY_IMPLEMENTATION_SPEC_20261127.md",
+        "PROTOSS_UNITY_BATTLE_VFX_20261127.md",
+        "protoss-unity-contract-20261127.json",
+        "../../tools/qa-protoss-unity-handoff.mjs",
+        "PROTOSS_UNITY_45_DRAFT_20261127.md",
+        "../../reports/qa/protoss-unity-world-20261127.md",
+        "../../reports/qa/protoss-unity-art-20261128.md",
+        "../../tools/qa-protoss-colossus-motion.mts",
+        "../../reports/qa/protoss-unity-dual-20261128.md"
+      ],
+      "result": "45 张意念合一卡已接入本地 main 与体积优化版。两版已复核完整回归、三族 30→31 旧档、正式购卡与再次导入后进入第 3 战。逐帧音效和巨像等待期已优化。",
+      "next": "玩家可在原画质正式入口和压缩版体验幻影、乐曲及巨像的战斗手感。"
     }
   ],
   "auditRows": [
@@ -15085,6 +15156,97 @@
       "change": "基因进化已正式接入本地 main 和体积优化版，677 份受控游戏源码一致，应用构建 97ac489ddd55。45 张牌共 180 场对照和 25 个选项通过，两版完整回归、正式购卡导档续战、三尺寸与压缩资源均已复核。同帧复活的共享生命池与四张正式卡面已修复。",
       "evidence": [
         "../../reports/qa/zerg-evolution-main-20261124.md"
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "tasks": [
+        "PROTOSS-UNITY"
+      ],
+      "change": "神族第二支收录 27 张玩家原案与 18 张候选，按四项已定规则补充分伤、人数和递减补影算例。整组数值与画面进入讨论。",
+      "evidence": [
+        "PROTOSS_UNITY_45_DRAFT_20261127.md"
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "tasks": [
+        "PROTOSS-UNITY"
+      ],
+      "change": "完成45张特效与参数定稿，核对两版44份文件、130个现有声明及26个接入事件，转入1.4落地开发。实战与平衡在开发阶段验收。",
+      "evidence": [
+        "PROTOSS_UNITY_IMPLEMENTATION_SPEC_20261127.md",
+        "PROTOSS_UNITY_BATTLE_VFX_20261127.md",
+        "protoss-unity-contract-20261127.json",
+        "../../tools/qa-protoss-unity-handoff.mjs"
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "tasks": [
+        "PROTOSS-UNITY"
+      ],
+      "change": "45 张「意念合一」已进入正式商店、战斗与检查点。逐卡实战含基础对照与三档，详细实测、两版构建和复现方式见验收记录。",
+      "evidence": [
+        "../../reports/qa/protoss-unity-world-20261127.md",
+        "../../tools/qa-protoss-unity-world.mts",
+        "../../tools/qa-protoss-unity-browser.mts"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "tasks": [
+        "PROTOSS-UNITY"
+      ],
+      "change": "反馈已实装。巨像每 2.5 秒起扫并保留单轮威力，光柱、朝向、乐章音符和三档幻影已通过实战复测。",
+      "evidence": [
+        "../../reports/qa/protoss-unity-art-20261128.md",
+        "../../tools/qa-protoss-unity-art.mts"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "tasks": [
+        "PROTOSS-ARCHAEOLOGY"
+      ],
+      "change": "辉煌神灵已有19张原案和26张补牌。整队替换、隐刀合红球已确认，其余选兵和单兵收益仍在讨论。",
+      "evidence": [
+        "PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "tasks": [
+        "PROTOSS-ARCHAEOLOGY"
+      ],
+      "change": "按玩家意见将考古整队替换牌从3张增至7张，牌池维持45张。新增哨兵转激励者、凤凰转侦察机、死徒转升格者、巨像转天罚行者，并补齐七种队长冠器和激励者的压编规则。",
+      "evidence": [
+        "PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md",
+        "PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "tasks": [
+        "PROTOSS-ARCHAEOLOGY"
+      ],
+      "change": "第三稿按玩家意见把红紫球定位为高减防与真伤。普通紫改为蚀甲长铭，并把地上神族文字阵的落点、空场预刻、进出效果、同类重叠和撤离回盾写进45张讨论稿。",
+      "evidence": [
+        "PROTOSS_ARCHAEOLOGY_45_DRAFT_20261128.md",
+        "PROTOSS_ARCHAEOLOGY_CANDIDATES_20261125.md"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "tasks": [
+        "PROTOSS-ARCHAEOLOGY",
+        "PROTOSS-UNITY"
+      ],
+      "change": "辉煌神灵规格交接 1.4 开发。意念合一完成双分支接入、性能修复、旧档迁移与正式浏览器购卡续战。",
+      "evidence": [
+        "PROTOSS_ARCHAEOLOGY_IMPLEMENTATION_SPEC_20261128.md",
+        "protoss-archaeology-contract-20261128.json",
+        "../../reports/qa/protoss-unity-dual-20261128.md"
       ]
     }
   ],
