@@ -1,3 +1,4 @@
+import {ARC_BY_ID} from '../../data/protoss-archaeology';
 import {UNITY_BY_ID} from '../../data/protoss-unity';
 import {PSIONIC_BY_ID} from '../../data/protoss-psionic';
 import {PLAGUE_BY_ID,PLAGUE_CARDS} from '../../data/zerg-plague';
@@ -71,6 +72,7 @@ export function offerView(w:World,r:Reward):CardView{
  }
  if(e?.kind==='zergSwarm'){const c=ZERG_SWARM_BY_ID[e.cardId],copy=swarmCardCopy(c.short);Object.assign(base,{zergSwarmId:c.id,name:c.name,kicker:'虫群增殖',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='psionic'){const c=PSIONIC_BY_ID[e.cardId];Object.assign(base,{psionicId:c.id,ordinaryBranch:c.branch,name:c.name,kicker:'灵能掌控',stat:c.brief,detail:c.detail,art:'support',rank:e.expectedRank+1});}
+ if(e?.kind==='archaeology'){const c=ARC_BY_ID[e.cardId];Object.assign(base,{archaeologyId:c.id,ordinaryBranch:c.branch,name:c.name,kicker:'辉煌神灵',stat:c.brief,detail:c.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='unity'){const c=UNITY_BY_ID[e.cardId];Object.assign(base,{unityId:c.id,ordinaryBranch:c.branch,name:c.name,kicker:'意念合一',stat:c.brief,detail:c.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='plague'){const c=PLAGUE_BY_ID[e.cardId],copy=c;Object.assign(base,{plagueId:c.id,name:c.name,kicker:'瘟疫侵蚀',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='evolution'){const c=EVOLUTION_BY_ID[e.cardId],copy=c;Object.assign(base,{evolutionId:c.id,name:c.name,kicker:'基因进化',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}

@@ -12,6 +12,7 @@ import {DOOMSDAY_STYLE} from '../../simulation/combat/doomsday-presentation';
 type Identity=Partial<Entity>&{siege?:boolean;sourceTeam?:Entity['team'];targetFlying?:boolean};
 export type AudioChannel={key:string;bank:string;start?:string;end?:string;priority:number;volume:number;rate?:number};
 export function weaponSoundKey(u:Identity):string{
+ if((u.arcForm==='stone-guardian'||u.modelKey==='arc.stone-guardian')&&u.activeWeapon!=='ArcFist')return 'colossus';
  if(u.summonKind==='interceptor')return 'interceptor';
  if(u.unitType==='liberator')return u.nativeMode==='liberator_ag'?'liberator-ag':'liberator';
  if(u.unitType==='widow_mine')return u.targetFlying?'widow_mine-air':'widow_mine';
@@ -21,7 +22,8 @@ export function weaponSoundKey(u:Identity):string{
  if(u.heroId){const air=u.targetFlying&&['yamato_battlecruiser','hots_leviathan'].includes(u.heroId);return 'hero:'+u.heroId+(air?'-air':'');}
  if(u.unitType==='hydralisk')return u.activeWeapon==='HydraliskMelee'?'hydralisk-melee':u.targetFlying?'hydralisk-air':'hydralisk';
  if(u.unitType==='roach'&&u.activeWeapon==='RoachMelee')return 'roach-melee';
- return combatFxProfile(u)?.key??u.unitType??'';
+ const route=combatFxProfile(u);
+ return route?.key.startsWith('arc.')?combatFxProfile({...u,arcForm:undefined,modelKey:undefined})?.key??u.unitType??'':route?.key??u.unitType??'';
 }
 export function deathSoundKey(u:Identity):string{if(u.unitType==='battlecruiser')return 'battlecruiser';const key=u.modelKey?.replace(/\.timeout$/,'');if(key&&['fun-nydus','fun-infested-marine','fun-cocoon','overlord'].includes(key))return key;return u.summonKind==='interceptor'?'interceptor':u.heroId?'hero:'+u.heroId:u.unitType??'';}
 const fortWeapon=(kind:string)=>kind==='bunker'?'building:bunker':kind==='turret_protoss'?'building:photon-cannon':kind==='turret_zerg'?'building:spine-crawler':'building:auto-turret';

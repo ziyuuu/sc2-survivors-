@@ -18,7 +18,7 @@ import {adaptM3Scene} from './m3-scene.mjs';
 import {DOMParser} from '@xmldom/xmldom';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {QuaternionKeyframeTrack,AnimationClip,Group,Mesh,PlaneGeometry,MeshStandardMaterial} from 'three';
-import {M3_TOOL_REVISION,M3_MODELS,M3_EFFECTS,EXPANSION_MODELS,TERRAN_SIX_MODELS,ZERG_SIX_MODELS,PROTOSS_SIX_MODELS} from './m3-catalog.mjs';
+import {M3_TOOL_REVISION,M3_MODELS,M3_EFFECTS,EXPANSION_MODELS,TERRAN_SIX_MODELS,ZERG_SIX_MODELS,PROTOSS_SIX_MODELS,ARC_MODELS} from './m3-catalog.mjs';
 import {inspectGlb} from './glb-inspect.mjs';
 
 const provider='https://dist.sc2arcade.com/star-assets/';
@@ -57,11 +57,11 @@ const modelDefinitions=new Map();
 await fs.mkdir('.cache/sc2-data',{recursive:true});
 for(const layer of ['liberty','swarm','void'])await get('https://raw.githubusercontent.com/Joshua-Leibold/SC2Data/fbbd6429b1eb6978c78a092dc68ba09029d03171/mods/'+layer+'.sc2mod/base.sc2data/gamedata/modeldata.xml','.cache/sc2-data/'+layer+'-modeldata.xml',b=>{if(!b.toString().includes('<Catalog'))throw Error('Invalid ModelData XML');});
 for(const layer of ['liberty','swarm','void']){try{const doc=new DOMParser().parseFromString(await fs.readFile('.cache/sc2-data/'+layer+'-modeldata.xml','utf8'),'text/xml');for(const n of Array.from(doc.getElementsByTagName('CModel'))){const id=n.getAttribute('id');if(!id)continue;const prev=modelDefinitions.get(id)??{};const scale=Array.from(n.childNodes).find(n=>n.nodeName==='ScaleMin')?.getAttribute('value');modelDefinitions.set(id,{parent:n.getAttribute('parent')||prev.parent,scale:scale?Number(scale.split(',')[0]):prev.scale});}}catch{}}
-function sourceScale(id){const expansion=[...EXPANSION_MODELS,...ZERG_SIX_MODELS,...PROTOSS_SIX_MODELS].find(a=>a.id===id);if(expansion?.sourceScale)return Number(expansion.sourceScale.split(',')[0]);const names={marine:'Marine',marauder:'Marauder',hydralisk:'Hydralisk',hellion:'Hellion',tank:'SiegeTank',medivac:'Medivac',zergling:'Zergling',roach:'Roach',baneling:'Baneling',ravager:'Ravager',scv:'SCV',drone:'Drone',probe:'Probe',barracks:'Barracks',hatchery:'Hatchery',pylon:'Pylon'};let name=names[id.replace('model.','').split('.')[0]];for(let n=0;name&&n<12;n++){const d=modelDefinitions.get(name);if(!d)break;if(d.scale>0)return d.scale;name=d.parent;}return name?1:undefined;}
+function sourceScale(id){const expansion=[...EXPANSION_MODELS,...ZERG_SIX_MODELS,...PROTOSS_SIX_MODELS,...ARC_MODELS].find(a=>a.id===id);if(expansion?.sourceScale)return Number(expansion.sourceScale.split(',')[0]);const names={marine:'Marine',marauder:'Marauder',hydralisk:'Hydralisk',hellion:'Hellion',tank:'SiegeTank',medivac:'Medivac',zergling:'Zergling',roach:'Roach',baneling:'Baneling',ravager:'Ravager',scv:'SCV',drone:'Drone',probe:'Probe',barracks:'Barracks',hatchery:'Hatchery',pylon:'Pylon'};let name=names[id.replace('model.','').split('.')[0]];for(let n=0;name&&n<12;n++){const d=modelDefinitions.get(name);if(!d)break;if(d.scale>0)return d.scale;name=d.parent;}return name?1:undefined;}
 async function layerPixels(id,layer,normal=false){const name=layer.filename.toLowerCase(),requested='assets/private/dds/'+name,file=sixModelIds.has(id)?sixSourceFiles.get(requested)??requested:requested;const bytes=await get(provider+'textures/'+encodeURIComponent(name),file,b=>{if(b.length<128||b.subarray(0,4).toString()!=='DDS ')throw Error('Invalid DDS '+name);});return convertMaterialPixels(decodeDds(bytes),{normal,channel:normal?0:layer.channel});}
 async function extraAnimations(id,base){
  const legacy={'model.marine':'marine_swarmanims','model.hellion':'hellion_swarmanims','model.tank':'tank_swarmanims','model.baneling':'baneling_voidanims'};
- const definition=[...EXPANSION_MODELS,...ZERG_SIX_MODELS,...PROTOSS_SIX_MODELS].find(a=>a.id===id);
+ const definition=[...EXPANSION_MODELS,...ZERG_SIX_MODELS,...PROTOSS_SIX_MODELS,...ARC_MODELS].find(a=>a.id===id);
  const paths=definition?.requiredAnimations?.length?definition.requiredAnimations:legacy[id]?[legacy[id]+'.m3a']:[];
  const clips=[],reports=[];
  for(const originalPath of paths){const name=path.basename(originalPath.replaceAll('\\','/')),source=provider+'models/'+name.toLowerCase(),file=privateDir+'/'+name.toLowerCase();
@@ -101,7 +101,9 @@ for(const [id,name] of M3_MODELS.filter(([id])=>matches(id))){try{
  const imageIds=new Map();j.images=[];j.textures=[];j.samplers=[{magFilter:9729,minFilter:9987,wrapS:10497,wrapT:10497}];
  const layerReport=[];
  const embedBytes=(key,img)=>{let index=imageIds.get(key);if(index!==undefined)return index;const padding=Buffer.alloc((4-length%4)%4);chunks.push(padding);length+=padding.length;const bv=j.bufferViews.length;j.bufferViews.push({buffer:0,byteOffset:length,byteLength:img.length});chunks.push(img);length+=img.length;index=j.images.length;j.images.push({bufferView:bv,mimeType:'image/png'});j.textures.push({sampler:0,source:index});imageIds.set(key,index);return index;};
- const embed=async(layer,normal=false,team=false)=>{const key=layer.filename.toLowerCase()+'|'+(normal?'normal':layer.channel)+(team?'|team:'+id.split('.')[1]:'');if(imageIds.has(key))return imageIds.get(key);let pixels=await layerPixels(id,layer,normal);if(team)pixels=applyTeamColor(pixels,(sixModelIds.has(id)||['marine','marauder','hellion','tank','medivac','scv','barracks','elite','hero'].includes(id.split('.')[1]))?[35,92,194]:[137,55,51]);return embedBytes(key,rgbaToPng(pixels));};
+ const dragoon=id==='model.arc.dragoon'||id==='model.arc.dragoon.death';
+ const teamRgb=dragoon?[116,181,209]:(sixModelIds.has(id)||['marine','marauder','hellion','tank','medivac','scv','barracks','elite','hero'].includes(id.split('.')[1]))?[35,92,194]:[137,55,51];
+ const embed=async(layer,normal=false,team=false)=>{const key=layer.filename.toLowerCase()+'|'+(normal?'normal':layer.channel)+(team?'|team:'+id.split('.')[1]:'');if(imageIds.has(key))return imageIds.get(key);let pixels=await layerPixels(id,layer,normal);if(team)pixels=applyTeamColor(pixels,teamRgb);return embedBytes(key,rgbaToPng(pixels));};
  const extension=name=>{j.extensionsUsed??=[];if(!j.extensionsUsed.includes(name))j.extensionsUsed.push(name);};
  for(const mat of j.materials??[]){const spec=specs.get(mat.name);if(!spec)continue;const report={name:mat.name,index:spec.index,role:spec.role,type:1,blend:spec.blend,layers:[],unsupported:[]};
   mat.extras={sc2:{role:spec.role,blend:spec.blend,flags:spec.flags,layers:[],teamColor:spec.blend===0&&spec.layers.diffuse?.channel===1}};
@@ -115,7 +117,12 @@ for(const [id,name] of M3_MODELS.filter(([id])=>matches(id))){try{
    else if(role==='normal')mat.normalTexture={...info,scale:1};
    else if(role==='specular'){extension('KHR_materials_specular');mat.extensions??={};mat.extensions.KHR_materials_specular={specularFactor:1,specularColorFactor:[1,1,1],specularColorTexture:info};mat.pbrMetallicRoughness.roughnessFactor=Math.max(.25,Math.min(.9,Math.pow(2/(Math.max(0,spec.specularity)+2),.25)));}
    else if(role==='emissive'){extension('KHR_materials_emissive_strength');mat.extensions??={};mat.extensions.KHR_materials_emissive_strength={emissiveStrength:Math.max(0,spec.emissiveStrength*layer.multiplier)};mat.emissiveFactor=[1,1,1];mat.emissiveTexture=info;}
-   else mat.extras.sc2.layers.push({role,index,uv:layer.uv,multiplier:layer.multiplier,add:layer.add,invert:!!(layer.flags&16)});
+   else {
+    const extra={role,index,uv:layer.uv,multiplier:layer.multiplier,add:layer.add,invert:!!(layer.flags&16)};
+    // B97563 Dragoon2 uses blend_mode_emis2=4 with the inverted DDS alpha.
+    if(dragoon&&spec.name==='Dragoon2'&&role==='emissive2')extra.teamEmission=teamRgb.map(v=>((v/255+.055)/1.055)**2.4*spec.emissiveStrength);
+    mat.extras.sc2.layers.push(extra);
+   }
   }
   layerReport.push(report);
  }

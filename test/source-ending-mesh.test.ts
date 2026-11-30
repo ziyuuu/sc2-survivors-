@@ -23,6 +23,17 @@ function fixture(model:string){
  return {player,request,definition,camera,frame};
 }
 
+test('two Dragoon shots retire their heads and wakes independently on the first missing frame',()=>{
+ const {player,request,frame}=fixture('DragoonWeapon');player.reset();
+ const shot=(id:number)=>player.add({...request,key:'arc-flight:'+id,phaseOrbDiameter:1.1},()=>0);
+ player.begin(1);shot(1);shot(2);player.end();
+ assert.equal(player.report().modelDraws[0].requests,2);
+ for(const time of [1.016,1.016,1.032]){
+  player.begin(time);shot(2);player.end();
+  assert.deepEqual(player.report().activeRequests,['arc-flight:2']);
+ }
+ for(const time of [1.05,1.05,1.5])assert.deepEqual(frame(time).report.modelDraws,[]);
+});
 test('nuclear one-shot releases its 13 second mesh and refraction while source particles may finish',()=>{
  const {player,request,definition,frame}=fixture('GhostNukeExplode');player.reset();
  const sample=(age:number)=>{player.begin(age);player.add({...request,key:'nuke',age,loop:false,clip:'Death',meshUntil:13},()=>0);player.end();return player.report();};

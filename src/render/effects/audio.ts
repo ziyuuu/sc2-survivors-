@@ -1,3 +1,4 @@
+import {ArchaeologyAudio} from './archaeology-audio';
 import {UnityAudio} from './unity-audio';
 
 import {fetchAsset,waitForAsset,ASSET_REQUEST_TIMEOUT} from '../../assets/preparation-wait';
@@ -15,6 +16,7 @@ import {BackgroundMusic} from './background-music';
 import {PsionicAudio} from './psionic-audio';
 export class AudioEffects {
  private unityAudio=new UnityAudio();
+ private archaeologyAudio=new ArchaeologyAudio();
  private psionicAudio=new PsionicAudio();
  /** Advisor speech or original gland vibration; cancellable, independent of game progression. */
  tutorialCue(id:string,duration:number,volume=.6){
@@ -63,12 +65,16 @@ export class AudioEffects {
   record.users++;try{await waitForAsset(record.job,'音效准备',ASSET_REQUEST_TIMEOUT*2,signal);}
   finally{if(--record.users===0)record.controller.abort();}
  }
- async prepareBanks(plan:{combat:string[];dialogue:string[]},progress:(done:number,total:number,label:string)=>void=()=>{},cancelled:()=>boolean=()=>false,signal?:AbortSignal){
+ async prepareBanks(plan:{combat:string[];dialogue:string[];retirePrevious?:boolean},progress:(done:number,total:number,label:string)=>void=()=>{},cancelled:()=>boolean=()=>false,signal?:AbortSignal){
   const control=new AbortController(),abort=()=>control.abort();let timer:ReturnType<typeof setTimeout>|undefined;
   const poll=()=>{if(cancelled())abort();else if(!signal)timer=setTimeout(poll,50);};
   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();poll();
   try{
    const ids=new Set(['alert','sc2.scv.ready',...plan.combat.flatMap(k=>this.native.previewAssets(k,false).slice(0,1)),...plan.dialogue.flatMap(k=>this.native.previewAssets(k,true))]);
+   if(plan.retirePrevious){
+    const keep=new Set([...ids,...plan.combat.flatMap(k=>SOUND_DATA.banks[k]?.samples.map(s=>s.asset)??[])]);
+    for(const id of this.buffers.keys())if(!keep.has(id)){this.buffers.delete(id);this.preparedSamples.delete(id);this.touched.delete(id);}
+   }
    this.trimAudio();await waitForAsset(prepareEmbeddedAssetIds([...new Set([...ids,...plan.combat.flatMap(k=>SOUND_DATA.banks[k]?.samples.map(s=>s.asset)??[])])].map(id=>'audio.'+id)),'音效资源',ASSET_REQUEST_TIMEOUT,control.signal);
    let done=0;for(const id of ids){if(cancelled()||control.signal.aborted)throw Error('音效准备已取消');if(!this.preparedSamples.has(id))await this.ensureDecoded(id,control.signal);progress(++done,ids.size,id);}
    this.trimAudio();
@@ -96,10 +102,10 @@ export class AudioEffects {
   const id='local.equipment.'+cue.kind+(cue.kind==='drop'?'.'+cue.quality:'');this.played.set(id,(this.played.get(id)??0)+1);
   if(cue.polluted)this.played.set('local.equipment.pollution',(this.played.get('local.equipment.pollution')??0)+1);
  }
- resumeAt(w:World){this.reset();this.psionicAudio.resume(w);this.unityAudio.resume(w);this.router.resumeAt(w);this.resumeChannels=true;this.lastSerial=w.visualEvents.at(-1)?.serial??0;this.lastRescue=w.stats.rescued;this.lastFailure=w.stats.failed;}
+ resumeAt(w:World){this.reset();this.psionicAudio.resume(w);this.unityAudio.resume(w);this.archaeologyAudio.resume(w);this.router.resumeAt(w);this.resumeChannels=true;this.lastSerial=w.visualEvents.at(-1)?.serial??0;this.lastRescue=w.stats.rescued;this.lastFailure=w.stats.failed;}
  playBank(cue:SoundCue,loop=false){return this.native.play(cue,loop);}
  update(w:World){
-  this.music.setPhase(w.phase);this.psionicAudio.update(w,c=>this.playBank(c));this.unityAudio.update(w,c=>this.playBank(c));
+  this.music.setPhase(w.phase);this.psionicAudio.update(w,c=>this.playBank(c));this.unityAudio.update(w,c=>this.playBank(c));this.archaeologyAudio.update(w,c=>this.playBank(c));
   const equipmentCue=this.equipmentAudio.update(w);if(equipmentCue)this.equipmentCue(equipmentCue);
   const frame=this.router.update(w),live=new Set(frame.channels.map(c=>c.key));
   if(frame.silentStop){this.native.reset();for(const s of [...this.activeSources])s.stop();this.channels.clear();this.resumeChannels=true;}

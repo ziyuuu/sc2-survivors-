@@ -14,8 +14,10 @@ export const ARMED_SUPPORT_PROPS=JSON.parse(fs.readFileSync(new URL('./armed-sup
 export const F05_RESCUE_MODELS=JSON.parse(fs.readFileSync(new URL('./f05-rescue-models.json',import.meta.url),'utf8').replace(/^\uFEFF/,''));
 export const TERRAN_SIX_MODELS=JSON.parse(fs.readFileSync(new URL('./terran-six-models.json',import.meta.url),'utf8'));
 export const ZERG_SIX_MODELS=JSON.parse(fs.readFileSync(new URL('./zerg-six-models.json',import.meta.url),'utf8'));
+export const ARC_MODELS=JSON.parse(fs.readFileSync(new URL('./protoss-archaeology-models.json',import.meta.url),'utf8'));
 export const PROTOSS_SIX_MODELS=JSON.parse(fs.readFileSync(new URL('./protoss-six-models.json',import.meta.url),'utf8'));
 export const M3_MODELS=[
+ ...ARC_MODELS.filter(a=>a.id.startsWith('model.')).map(a=>[a.id,a.name]),
  ...PROTOSS_SIX_MODELS.filter(a=>a.id.startsWith('model.')).map(a=>[a.id,a.name]),
  ...TERRAN_SIX_MODELS.filter(a=>a.id.startsWith('model.')).map(a=>[a.id,a.name]),
  ...ZERG_SIX_MODELS.filter(a=>a.id.startsWith('model.')).map(a=>[a.id,a.name]),

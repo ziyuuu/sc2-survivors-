@@ -45,7 +45,7 @@ if(process.argv.includes('--register')){
  await fs.writeFile(registry,JSON.stringify(records,null,2)+'\n');
 }
 export async function loadProtossSixAssets(restore=false){
- const rows=JSON.parse(await fs.readFile(registry,'utf8'));
+ const rows=[...JSON.parse(await fs.readFile(registry,'utf8')),...JSON.parse(await fs.readFile('deploy/runtime/protoss-archaeology-assets.json','utf8'))];
  for(const r of rows){
   const url=r.kind==='model'?'assets/animated/'+r.id+'.glb':r.kind==='effect-texture'?'assets/effects/'+r.id+'.png':r.kind==='icon'?'assets/icons/'+r.id+'.png':'assets/combat-audio/'+r.packedSha256+'.wav';
   if(r.url!==url||r.gitPath!=='deploy/runtime/assets/'+r.packedSha256+url.slice(url.lastIndexOf('.')))throw Error(r.id);

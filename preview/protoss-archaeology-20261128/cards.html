@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>辉煌神灵 · 卡牌展示</title></head>
+<body>
+ <div id="game-root"><main id="interface" class="game-frame"><section id="overlay"></section></main></div>
+ <dialog id="card-details" aria-labelledby="detail-title">
+  <header><h2 id="detail-title"></h2><form method="dialog"><button type="submit" autofocus>关闭</button></form></header>
+  <section class="psionic-story" aria-labelledby="effect-title">
+   <h3 id="effect-title">战场特效设计 · <span data-vfx="motif"></span></h3>
+   <p data-vfx="motion"></p>
+   <details><summary>触发、档位和观察方法</summary>
+    <dl>
+     <dt>何时触发</dt><dd data-vfx="trigger"></dd>
+     <dt>三档差别</dt><dd data-vfx="tiers"></dd>
+     <dt>试玩时观察</dt><dd data-vfx="acceptance"></dd>
+    </dl>
+   </details>
+  </section>
+  <ol></ol>
+  <p class="swarm-notes" hidden></p>
+  <nav aria-label="额外场景"></nav>
+ </dialog>
+ <script type="module" src="./cards.ts"></script>
+</body>
+</html>

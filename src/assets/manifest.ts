@@ -1,3 +1,4 @@
+import ancientAssets from '../../deploy/runtime/protoss-archaeology-assets.json';
 import {TUTORIAL_ASSETS} from './tutorial';
 import {TUTORIAL_VOICE_ASSETS} from './tutorial-voice';
 import {COMBAT_AUDIO_ASSETS} from './combat-audio';
@@ -19,7 +20,7 @@ import {COMBAT_EFFECT_ASSETS} from './combat-effects';
 import {UI_ART_ASSETS} from './ui-art.generated';
 import {STARSHIP_ART_ASSETS} from './starship-art.generated';
 import {isRetiredAsset} from './retired';
-export const ASSETS=new Map([...TUTORIAL_VOICE_ASSETS,...TUTORIAL_ASSETS,...RUNTIME_ASSETS,...TERRAN_SIX_ASSETS,...ZERG_SIX_ASSETS,...protossSixAssets,...BIO_ASSETS,...ARMED_SUPPORT_ASSETS,...FUN_PROP_ASSETS,...MISSION_ASSETS,...UI_ART_ASSETS,...INTERMISSION_ART_ASSETS,...NATIVE_HUD_ASSETS,...MATERIAL_TEXTURE_ASSETS,...ENVIRONMENT_TEXTURE_ASSETS,...ENVIRONMENT_SCENERY_ASSETS,...COMBAT_EFFECT_ASSETS,...COMBAT_AUDIO_ASSETS,...STARSHIP_ART_ASSETS,...MUSIC_ASSETS].filter(a=>!isRetiredAsset(a.id)).map(a=>[a.id,a]));
+export const ASSETS=new Map([...TUTORIAL_VOICE_ASSETS,...TUTORIAL_ASSETS,...RUNTIME_ASSETS,...TERRAN_SIX_ASSETS,...ZERG_SIX_ASSETS,...protossSixAssets,...ancientAssets,...BIO_ASSETS,...ARMED_SUPPORT_ASSETS,...FUN_PROP_ASSETS,...MISSION_ASSETS,...UI_ART_ASSETS,...INTERMISSION_ART_ASSETS,...NATIVE_HUD_ASSETS,...MATERIAL_TEXTURE_ASSETS,...ENVIRONMENT_TEXTURE_ASSETS,...ENVIRONMENT_SCENERY_ASSETS,...COMBAT_EFFECT_ASSETS,...COMBAT_AUDIO_ASSETS,...STARSHIP_ART_ASSETS,...MUSIC_ASSETS].filter(a=>!isRetiredAsset(a.id)).map(a=>[a.id,a]));
 declare global {interface Window {__SC2_EMBEDDED__?:Record<string,string>;__SC2_PACK_ACTIVE__?:boolean;__SC2_REPORT__?:unknown}}
 let platformAssetUrl:((id:string)=>string|null)|null=null;
 /** The mini-game host only exposes verified, locally prepared asset paths. */

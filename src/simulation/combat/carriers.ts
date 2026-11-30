@@ -41,6 +41,11 @@ export function interceptorUnitData():UnitData {
 /** Rebuild from immutable base + mother rank + scoped output once; never compound previous stats. */
 export function refreshInterceptorStats(w:World,u:Entity,fill=false){if(refreshEquipmentProjection(w,u,fill))return true;
  if(!isInterceptor(u))return false;const oldRatio={hp:u.maxHp?u.hp/u.maxHp:0,shield:u.maxShield?(u.shield??0)/u.maxShield:0};detachEquipmentStats(w,u);const carrier=u.summonOwnerId===undefined?undefined:w.entities.get(u.summonOwnerId);if(!carrier||!isCarrier(carrier))return false;
+ if(carrier.arcIndependent==='carrier'){
+  u.flying=true;u.unitRadius=BASE.unitRadius*TUNING.unitScale;u.maxHp=60;u.hp=60*(fill?1:oldRatio.hp);u.maxShield=40;u.shield=40*(fill?1:oldRatio.shield);
+  u.armor=0;u.shieldArmor=0;u.moveSpeed=BASE.movementSpeed;u.weaponDamage=6;u.attackPeriod=.8;u.attackRange=BASE.weapon.attackRange;
+  u.maxEnergy=u.energy=0;u.shieldRegen=BASE.shieldRegenPerSecond;u.shieldDelay=BASE.shieldRegenDelay;return true;
+ }
  const oldPools={hp:u.hp,maxHp:u.maxHp,shield:u.shield??0,maxShield:u.maxShield??0,factor:u.teamAuraFactors},za=compositeEliteBuff(w,carrier),modern=revisedProtossElite(carrier);const ea=eliteFriendlyAura(w,carrier),lostHp=Math.max(0,u.maxHp-u.hp)/(u.eliteHpAuraFactor??1),lostShield=Math.max(0,(u.maxShield??0)-(u.shield??0));
  const friendly=carrier.team==='player',hero=carrier.heroId==='purifier_flagship',state=w.expedition,tech=friendly&&!hero?state?.tech??{}:{},growth=w.growth({...carrier,rank:equipmentNativeRank(w,carrier)}),talents=friendly&&state&&w.runConfig?aggregateMvpTalentEffects(w.runConfig.frozenTalents.levels,w.runConfig.race,hero?{team:'player',race:carrier.race,kind:'hero',attributes:carrier.attributes}:{team:'player',race:carrier.race,kind:'summon',ownerFamilyId:'carrier',summonType:'interceptor'}):{},team=friendly?teamCardEffects(state):{damage:0,speed:0,health:0,armor:0},aura=groundHeroBuff(w,carrier),card=team.damage+uniqueActiveStats(w,u).damage+aura.damage;
  u.race='protoss';u.team=carrier.owner==='terran'?'player':'enemy';u.owner=carrier.owner;u.rank=1;u.attributes=[...BASE.attributes];if(!u.flying)w.hash.invalidatePlanes();u.flying=true;u.unitRadius=BASE.unitRadius*TUNING.unitScale;u.maxHp=BASE.maxHp*(1+team.health+aura.health)*(friendly?PLAYER_COMBAT_FACTOR:1)*Math.max(ea.hp,1+za.maxHp)*(modern&&carrier.eliteId==='carrier.3'?2.5:1);u.hp=fill?u.maxHp:Math.max(0,u.maxHp-lostHp*ea.hp);u.eliteHpAuraFactor=ea.hp;u.armor=(BASE.armor+(tech['research.stargate.defense']??0)+team.armor)*(friendly?PLAYER_COMBAT_FACTOR:1);
@@ -53,7 +58,7 @@ export function refreshInterceptorStats(w:World,u:Entity,fill=false){if(refreshE
 }
 function spawnInterceptor(w:World,carrier:Entity){const hangar=carrier.carrierHangar!,serial=hangar.serial++,angle=serial*2.399963,p={x:carrier.x+Math.sin(angle)*.7,z:carrier.z+Math.cos(angle)*.7};
  // Reuse the entity DTO, not the carrier's gameplay data. The explicit summon tag routes its logic.
- const u:Entity={...carrier,arenaHero:undefined,arenaElite:undefined,arenaParent:carrier.arenaHero?carrier.id:undefined,id:w.nextId++,...p,prev:{...p},temporaryKind:undefined,unityShot:undefined,unityStats:undefined,unitySpacing:undefined,unitType:'carrier',summonKind:'interceptor',summonOwnerId:carrier.id,carrierHangar:undefined,temporary:true,temporaryUntil:undefined,protossEliteCombat:undefined,eliteCombat:undefined,zergEliteCombat:undefined,teamAuraFactors:undefined,carrierEliteCycles:0,protossCombat:undefined,heroCombat:undefined,zergCombat:undefined,heroId:undefined,eliteId:undefined,enemyTier:undefined,enemyLevel:undefined,enemyName:undefined,lordTrait:undefined,modelKey:'interceptor',visualScale:1,
+ const u:Entity={...carrier,arcIndependent:undefined,arcShot:undefined,arcForm:undefined,arcSphere:undefined,arenaHero:undefined,arenaElite:undefined,arenaParent:carrier.arenaHero?carrier.id:undefined,id:w.nextId++,...p,prev:{...p},temporaryKind:undefined,unityShot:undefined,unityStats:undefined,unitySpacing:undefined,unitType:'carrier',summonKind:'interceptor',summonOwnerId:carrier.id,carrierHangar:undefined,temporary:true,temporaryUntil:undefined,protossEliteCombat:undefined,eliteCombat:undefined,zergEliteCombat:undefined,teamAuraFactors:undefined,carrierEliteCycles:0,protossCombat:undefined,heroCombat:undefined,zergCombat:undefined,heroId:undefined,eliteId:undefined,enemyTier:undefined,enemyLevel:undefined,enemyName:undefined,lordTrait:undefined,modelKey:'interceptor',visualScale:1,
   rank:1,slot:2000+serial,attackTarget:null,pendingTarget:null,action:'spawn',facing:angle,attackFacing:angle,velocity:{x:0,z:0},windup:0,attackLock:0,weaponCooldown:0,nextShotAt:w.time,lastShotAt:-100,shotSequence:0,aimStartedAt:null,repositionUntil:0,mode:'tank',desiredMode:'tank',modeTimer:0,nativeMode:undefined,desiredNativeMode:undefined,nativeModeUntil:undefined,
   guardianPod:null,guardOrigin:false,freeConscript:false,stimUntil:0,deadAt:null,bornAt:w.time,thinkAt:0,distanceWalked:0,lastDamagedAt:undefined,healTarget:null,healTargets:[],abilityReady:undefined,specialReady:Infinity,cloaked:false,barrier:undefined,barrierReady:undefined,stoppedUntil:undefined,slowUntil:undefined,slowFactor:undefined,attackSlowUntil:undefined,attackSlowFactor:undefined,moveSlowUntil:undefined,moveSlowFactor:undefined,tacticalTier:undefined,tacticalDirection:undefined,lastStandUntil:undefined,lastStandStage:undefined};
  inheritMissionSource(w,u,carrier);w.entities.set(u.id,u);refreshInterceptorStats(w,u,true);return u;
@@ -73,7 +78,7 @@ function initializeRoster(w:World,roster:ReturnType<typeof carrierRoster>){
  for(const carrier of roster.carriers){
   carrier.carrierHangar??={initialized:false,serial:0,job:null};const hangar=carrier.carrierHangar;if(hangar.initialized)continue;
   // Existing owned entities win during migration; rehydration must never duplicate them.
-  const children=roster.children.get(carrier.id)!,existing=new Set(children.map(u=>u.id));hangar.initialized=true;for(let i=children.length;i<(carrier.heroId==='purifier_flagship'?P.purifier_flagship.children:revisedProtossElite(carrier)&&carrier.eliteId==='carrier.1'?8:HANGAR.initialCount);i++)children.push(spawnInterceptor(w,carrier));for(const child of children)refreshInterceptorStats(w,child,!existing.has(child.id));
+  const children=roster.children.get(carrier.id)!,existing=new Set(children.map(u=>u.id));hangar.initialized=true;for(let i=children.length;i<(carrier.arcIndependent==='carrier'?4:carrier.heroId==='purifier_flagship'?P.purifier_flagship.children:revisedProtossElite(carrier)&&carrier.eliteId==='carrier.1'?8:HANGAR.initialCount);i++)children.push(spawnInterceptor(w,carrier));for(const child of children)refreshInterceptorStats(w,child,!existing.has(child.id));
  }
 }
 /** One paid construction slot per mother; intermission, pause and receipt decisions freeze it. */
@@ -83,8 +88,12 @@ export function tickCarrierSubsystem(w:World,dt:number){
  for(const carrier of roster.carriers){
   let seconds=dt;const hangar=carrier.carrierHangar!,children=roster.children.get(carrier.id)!;
   // The campaign has no enemy economy. Enemy carriers get only their included initial complement.
-  if(carrier.owner==='terran'&&!carrier.mission?.holdout&&!w.missions.fleet.ceasefire&&!projectionFor(w,carrier))while(children.length<(carrier.heroId==='purifier_flagship'?P.purifier_flagship.children:revisedProtossElite(carrier)&&carrier.eliteId==='carrier.2'?4:HANGAR.maxCount)){
-   if(!hangar.job){if(w.wallet.minerals<HANGAR.mineralCost)break;w.wallet.minerals-=HANGAR.mineralCost;w.economyTotals.production.minerals+=HANGAR.mineralCost;hangar.job={remaining:HANGAR.replacementSeconds,paid:HANGAR.mineralCost};}
+  if(carrier.owner==='terran'&&!carrier.mission?.holdout&&!w.missions.fleet.ceasefire&&!projectionFor(w,carrier))while(children.length<(carrier.arcIndependent==='carrier'?4:carrier.heroId==='purifier_flagship'?P.purifier_flagship.children:revisedProtossElite(carrier)&&carrier.eliteId==='carrier.2'?4:HANGAR.maxCount)){
+   if(!hangar.job){
+    const ancient=carrier.arcIndependent==='carrier',cost=ancient?0:HANGAR.mineralCost;
+    if(w.wallet.minerals<cost)break;w.wallet.minerals-=cost;w.economyTotals.production.minerals+=cost;
+    hangar.job={remaining:ancient?4:HANGAR.replacementSeconds,paid:cost};
+   }
    if(seconds+1e-8<hangar.job.remaining){hangar.job.remaining-=seconds;break;}
    seconds=Math.max(0,seconds-hangar.job.remaining);hangar.job=null;children.push(spawnInterceptor(w,carrier));
   }

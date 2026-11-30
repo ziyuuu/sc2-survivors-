@@ -48,6 +48,27 @@ export class SourceEffectPlayer {decorationFraction=1;displacementEnabled=true;
    for(const [key,batch]of pending)this.batches.set(key,batch);if(instance)this.meshPools.set(definition.id,[instance]);if(displacement)this.meshPools.set(definition.id+':displacement',[displacement]);this.resources.set(definition.id,resource);
   }this.ready=this.resources.size>0;})();this.loading=task;try{await task;}finally{if(this.loading===task)this.loading=undefined;}
  }
+ /** Only called after a trial reset, with no live channels. Shared source textures
+  * are owned by the material texture cache and can also belong to retained actors. */
+ retainTrialSources(ids:readonly string[]){
+  const keep=new Set(ids),removed:string[]=[];
+  for(const [id,resource] of this.resources){
+   if(keep.has(id))continue;
+   for(const key of [id,id+':displacement']){
+    for(const mesh of this.meshPools.get(key)??[])this.releaseMesh(mesh);
+    this.meshPools.delete(key);this.meshCursors.delete(key);
+   }
+   this.rigid.get(id)?.dispose();this.rigid.delete(id);
+   for(const [key,batch] of this.batches)if(key.startsWith(id+':')){batch.dispose();this.batches.delete(key);}
+   for(const template of [resource.gltf,resource.displacementGltf])template?.scene.traverse(node=>{
+    if(node instanceof THREE.Mesh){node.geometry.dispose();if(template===resource.displacementGltf)for(const mat of Array.isArray(node.material)?node.material:[node.material])mat.dispose();}
+    if(node instanceof THREE.SkinnedMesh)node.skeleton.dispose();
+   });
+   for(const material of resource.materials)material.base.dispose();
+   this.drawRoutes.delete(resource.definition);this.resources.delete(id);removed.push(id);
+  }
+  this.ready=this.resources.size>0;return removed;
+ }
  private materialsFor(def:SourceEffectDefinition,index:number):number[]{
   let cache=this.materialReferences.get(def);if(!cache){cache=new Map();this.materialReferences.set(def,cache);}const found=cache.get(index);if(found)return found;
   const ref=def.materialReferences[index];if(!ref)throw Error('Missing original effect material reference '+def.id+':'+index);
@@ -93,7 +114,10 @@ export class SourceEffectPlayer {decorationFraction=1;displacementEnabled=true;
  }
  begin(time:number){this.meshCursors.clear();for(const rigid of this.rigid.values())rigid.begin();this.particleCache.begin(time);this.stationaryImpacts.begin(time);this.clock=time;this.requests.clear();this.modelCounts.clear();this.counts={effects:0,meshes:0,particles:0,ribbonQuads:0,projectionQuads:0,displacementMeshes:0,displacementQuads:0,unrenderedDisplacementQuads:0,missing:0};for(const b of this.batches.values())b.begin();for(const pool of this.meshPools.values())for(const m of pool){m.used=false;m.root.visible=false;}}
  add(request:SourceEffectRequest,ground:(p:{x:number;z:number})=>number){
-  this.play(request,ground);if(request.loop)this.loops.set(request.key,{request,ground,seenAt:this.clock});
+  this.play(request,ground);
+  // The orb and its wake are one live projectile. Its separate impact actor
+  // takes over on contact; replaying Death here would pin the wake in midair.
+  if(request.loop&&request.phaseOrbDiameter===undefined)this.loops.set(request.key,{request,ground,seenAt:this.clock});
  }
  private play(request:SourceEffectRequest,ground:(p:{x:number;z:number})=>number,particlesOnly=false,meshEndAge=Infinity){
   if(!this.ready)throw Error('Original combat effects are not ready');if(this.requests.has(request.key))throw Error('Duplicate core combat layer '+request.key);this.requests.add(request.key);

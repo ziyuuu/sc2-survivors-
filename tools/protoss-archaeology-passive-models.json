@@ -1,0 +1,90 @@
+[
+  {
+    "id": "model.combat-fx.StoneZealotEyeBeam",
+    "name": "colossusbeam",
+    "assetPath": "Assets/Effects/Protoss/ColossusBeam/ColossusBeam.m3",
+    "modelDataId": "StoneZealotEyeBeam",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "model.combat-fx.StoneZealotEyeBeamImpact",
+    "name": "colossusbeamburn",
+    "assetPath": "Assets/Effects/Protoss/ColossusBeamBurn/ColossusBeamBurn.m3",
+    "modelDataId": "StoneZealotEyeBeamImpact",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "model.combat-fx.VoidHighTemplarPsiOrbBeam",
+    "name": "hightemplartaldarim_psionicorb_beam",
+    "assetPath": "Assets/Effects/Protoss/HighTemplarTaldarim_PsionicOrb_Beam/HighTemplarTaldarim_PsionicOrb_Beam.m3",
+    "modelDataId": "VoidHighTemplarPsiOrbBeam",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "model.combat-fx.VoidHighTemplarPsiOrbFinalImpactModel",
+    "name": "hightemplartaldarim_psionicorb_impact",
+    "assetPath": "Assets/Effects/Protoss/HighTemplarTaldarim_PsionicOrb_Impact/HighTemplarTaldarim_PsionicOrb_Impact.m3",
+    "modelDataId": "VoidHighTemplarPsiOrbFinalImpactModel",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "model.combat-fx.VoidHighTemplarPsiOrbMissile",
+    "name": "hightemplartaldarim_psionicorb_missile",
+    "assetPath": "Assets/Effects/Protoss/HighTemplarTaldarim_PsionicOrb_Missile/HighTemplarTaldarim_PsionicOrb_Missile.m3",
+    "modelDataId": "VoidHighTemplarPsiOrbMissile",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "model.combat-fx.VoidHighTemplarMindBlastExplosion",
+    "name": "hightemplartaldarim_mindblast",
+    "assetPath": "Assets/Effects/Protoss/HighTemplarTaldarim_MindBlast/HighTemplarTaldarim_MindBlast.m3",
+    "modelDataId": "VoidHighTemplarMindBlastExplosion",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "model.combat-fx.SentryChronoBeamBeam",
+    "name": "sentry_purifier_chronobeam",
+    "assetPath": "Assets/Effects/Protoss/Sentry_Purifier_ChronoBeam/Sentry_Purifier_ChronoBeam.m3",
+    "modelDataId": "SentryChronoBeamBeam",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "model.combat-fx.SentryChronoBeamImpact",
+    "name": "sentry_purifier_chronobeam_impact",
+    "assetPath": "Assets/Effects/Protoss/Sentry_Purifier_ChronoBeam_Impact/Sentry_Purifier_ChronoBeam_Impact.m3",
+    "modelDataId": "SentryChronoBeamImpact",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  }
+]

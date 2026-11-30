@@ -16,8 +16,12 @@ test('opening keeps complete own/enemy weapon routes, shared gear and encounter 
   const plan=combatPreloadPlan({race,stage:1,difficulty:'normal'});
   assert.deepEqual(plan.heroes,[]);
   for(const profile of COMBAT_FX_PROFILES.values())if([...FAMILIES_BY_RACE[race],...FAMILIES_BY_RACE.zerg,...common].includes(profile.family)){
+   // Corrupted enemy Stalkers and escort Sentries carry their base weapons.
+   // Only a Protoss player can equip the alternative archaeology body.
+   if(profile.key.startsWith('arc.')&&race!=='protoss')continue;
    for(const id of Object.values(profile.models).flat())assert(plan.sources.includes(id),race+':'+id);
   }
+  assert.equal(plan.sources.includes('DragoonWeapon'),race==='protoss');
   // Independent channels can reuse a native weapon resource. Catch that closure
   // even when its ordinary unit family is absent from the starting army.
   for(const file of ['equipment-effects.ts','enemy-special-source.ts','fun-source-effects.ts']){

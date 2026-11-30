@@ -11,7 +11,7 @@ import {UnitMaterialSurface} from '../../materials/unit-material-batch';
 import type {SourceEffectDefinition} from './types';
 import type {DisplacementResource} from './displacement';
 
-export interface SourceMaterialResource {base:THREE.Material;prepared:PreparedUnitMaterial}
+export interface SourceMaterialResource {phaseLayer?:'core'|'ring';base:THREE.Material;prepared:PreparedUnitMaterial}
 export interface SourceEffectResource {definition:SourceEffectDefinition;materials:SourceMaterialResource[];displacement:DisplacementResource[];gltf?:GLTF;displacementGltf?:GLTF}
 export function sourceDependencies(def:SourceEffectDefinition){return [...new Set([...(def.glbId?[def.glbId]:[]),...(def.displacementGlb?[def.displacementGlb.id]:[]),...def.materialProfile.materials.flatMap(m=>Object.values(m.layers).flatMap(l=>l.texture?[l.texture]:l.cubeTextures??[])),...(def.displacementMaterials??[]).flatMap(m=>Object.values(m.layers).flatMap(l=>l?.texture?[l.texture]:l?.cubeTextures??[]))])];}
 export async function loadSourceEffect(definition:SourceEffectDefinition):Promise<SourceEffectResource>{
@@ -30,7 +30,7 @@ export async function loadSourceEffect(definition:SourceEffectDefinition):Promis
   if(source.blend===4)base.blending=THREE.MultiplyBlending;
   if(source.blend===5){base.blending=THREE.CustomBlending;base.blendSrc=THREE.DstColorFactor;base.blendDst=THREE.SrcColorFactor;}
   if(base instanceof THREE.MeshStandardMaterial&&textures.normal){base.normalMap=textures.normal;base.normalScale.set(1,1);}
-  const prepared={profile:definition.materialProfile,source,textures};bindUnitMaterial(base,prepared);materials.push({base,prepared});
+  const prepared={profile:definition.materialProfile,source,textures};bindUnitMaterial(base,prepared);materials.push({base,prepared,phaseLayer:definition.id==='DragoonWeapon'?(materials.length===0?'core':'ring'):undefined});
  }
  let gltf:GLTF|undefined;
  if(definition.glbId){const url=assetUrl(definition.glbId);if(!url)throw Error('Missing original combat mesh: '+definition.glbId);const response=await fetch(url);if(!response.ok)throw Error('Could not load original combat mesh: '+definition.glbId);const bytes=await response.arrayBuffer(),sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');if(sha!==definition.materialProfile.glbSha256)throw Error('Combat mesh/source mismatch: '+definition.id);
@@ -53,6 +53,8 @@ export function sourceSurface(resource:SourceMaterialResource,geometry:THREE.Buf
  const prepared={...resource.prepared,source:{...original,layers,...(particles?{geometryVisible:true}:{})}};
  const surface=new UnitMaterialSurface(prepared,resource.base,capacity),mat=surface.material;
  if(particles){mat.side=THREE.DoubleSide;mat.transparent=true;mat.depthWrite=false;}
+ const phaseLayer=particles?resource.phaseLayer:undefined;
+ if(phaseLayer){mat.blending=THREE.NormalBlending;mat.premultipliedAlpha=false;mat.toneMapped=false;}
  mat.onBeforeCompile=(shader)=>{
   if(particles||instances)shader.vertexShader=shader.vertexShader.replace('void main() {','void main() {\nmat4 unitTransform=mat4(1.0);');
   surface.compile(shader,geometry,particles||instances);
@@ -69,7 +71,19 @@ export function sourceSurface(resource:SourceMaterialResource,geometry:THREE.Buf
   }else{
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','float coat=umData(10).y; if(coat>.5)outgoingLight=venomPigment(outgoingLight,fxParticleUV,coat,0.);\n#include <opaque_fragment>');
   }
+  if(phaseLayer){
+   // Preserve the blue edge on bright terrain. The core carries its own alpha;
+   // the ring is a greyscale intensity mask with an opaque black background.
+   shader.uniforms.phaseMap={value:resource.prepared.textures[phaseLayer==='core'?'emissive':'diffuse']};
+   shader.fragmentShader=[
+    'uniform sampler2D phaseMap; varying vec2 fxParticleUV; varying vec4 fxColor;',
+    'void main(){ vec4 layer=texture2D(phaseMap,fxParticleUV);',
+    phaseLayer==='core'?'gl_FragColor=vec4(layer.rgb*vec3(.52,1.,1.),min(1.,layer.a*1.7)*fxColor.a);':
+     'gl_FragColor=vec4(.035,.12,.50,smoothstep(.0008,.012,layer.r)*fxColor.a);',
+    '#include <colorspace_fragment>','}'
+   ].join('\n');
+  }
  };
- mat.customProgramCacheKey=()=>surface.programKey(geometry,particles||instances)+':tint-v2:palette-rigid:'+Number(instances)+':combat:'+Number(particles)+':'+MATERIAL_ROLES.map(role=>original.layers[role]?.uv??0).join(',');
+ mat.customProgramCacheKey=()=>surface.programKey(geometry,particles||instances)+':tint-v2:palette-rigid:'+Number(instances)+':combat:'+Number(particles)+':'+(phaseLayer??'native')+':'+MATERIAL_ROLES.map(role=>original.layers[role]?.uv??0).join(',');
  return surface;
 }

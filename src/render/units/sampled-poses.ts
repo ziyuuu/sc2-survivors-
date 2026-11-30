@@ -77,6 +77,9 @@ function* samples(gltf:GLTF,height:number,normalization?:THREE.Matrix4,unitScale
    if(shoulder)anatomy.push({key:'shoulder',attachment:shoulder,offset:bioSkinSocket(nodes,shoulder,side,false)});
    if(head)anatomy.push({key:'head',attachment:head,offset:bioSkinSocket(nodes,head,side,true)});
   }
+  if(profile==='arc.stone-guardian')mountSides.push('EyeLeft','EyeRight');
+  if(profile==='arc.wrathwalker')mountSides.push('Head');
+  if(profile==='carrier')mountSides.push('BayLeft','BayRight');
   for(const clip of selected){
    const layout=clips.get(clip.name)!,mounts:{key:string;attachment:THREE.Object3D;points:THREE.Vector3[];offset?:THREE.Vector3}[]=[];
    for(const side of mountSides){const attachment=weaponAttachmentNames(clip.name,profile,side).map(name=>gltf.scene.getObjectByName(name)).find(Boolean);if(attachment)mounts.push({key:clip.name+(side?':'+side:''),attachment,points:[]});}

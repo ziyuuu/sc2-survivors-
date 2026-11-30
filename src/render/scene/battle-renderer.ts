@@ -1,3 +1,4 @@
+import {ARC_FORMS,type ArcId} from '../../data/protoss-archaeology';
 import {UNITY_LANCE_WIDTH} from '../effects/unity-card-art';
 import {ColossusAnimation,followColossus,type ColossusPose,type ShellSample} from './unity-colossus';
 import {projectionLook,projectionRank} from '../effects/unity-projection-look';
@@ -73,6 +74,7 @@ import {EquipmentDrops} from '../units/equipment-drops';
 import {commitInstances,uploadActive,resetUploadStats,requestedUploadBytes} from '../units/instance-updates';
 import {RARITIES} from '../../data/rewards';
 import * as THREE from 'three';
+import {redInscription} from '../effects/archaeology-glyphs';
 import {NonHeroEffects} from '../effects/nonhero-effects';
 import {SourceCombatEffects} from '../effects/source-combat-effects';
 import {sourceHologramDeath,COMBAT_FX_PROFILES} from '../effects/combat-fx-profile';
@@ -104,7 +106,7 @@ import {selectEquipmentEffects} from '../../simulation/starship/selection';
 import {equippedItems} from '../../simulation/starship/inventory';
 import {EQUIPMENT_FORTS,type EquipmentFortKind} from '../../simulation/starship/fortifications';
 import type {Entity,Body,Point,Fortification,VisualEvent} from '../../simulation/types';
-import {mapAnimations,attackAction,selectAttackPresentation,type AttackPlaybackState} from '../loaders/animations';
+import {mapAnimations,attackAction,selectAttackPresentation,STONE_FIST_CONTACT,type AttackPlaybackState} from '../loaders/animations';
 import {sc2BodyBounds,restoreSc2Materials} from '../loaders/sc2-materials';
 import {loadSemanticGltf} from '../loaders/semantic-gltf';
 import {updateFortRibbons} from './fort-ribbons';
@@ -162,7 +164,7 @@ export class BattleRenderer {
  private viewportObserver:ResizeObserver;private readonly resizeFromBrowser=()=>this.resize();
  renderer:THREE.WebGLRenderer;scene=new THREE.Scene();private psionicScene=new PsionicScene(this.scene);readonly effectScene=new THREE.Scene();private lowSince:number|null=null;readonly lowDanger:LowDangerEffects;camera=new THREE.PerspectiveCamera();private lighting:SceneLighting;private sceneShadows:SceneShadows;private contact:SceneContact;
  batches=new Map<UnitType,UnitBatch>();gpu=new Map<string,AnimatedBatch>();
- private animationStates=new Map<number,{action:string;since:number;modeDuration:number;playback:AttackPlaybackState;poseClock:PoseClockState;sampled?:{at:number;action:keyof ReturnType<typeof mapAnimations>;seconds:number;once:boolean;attackSeconds:number;attackKey:keyof ReturnType<typeof mapAnimations>}}>();
+ private animationStates=new Map<number,{action:string;since:number;modeDuration:number;playback:AttackPlaybackState;poseClock:PoseClockState;previousPose?:{action:keyof ReturnType<typeof mapAnimations>;seconds:number;at:number};sampled?:{at:number;action:keyof ReturnType<typeof mapAnimations>;seconds:number;once:boolean;attackSeconds:number;attackKey:keyof ReturnType<typeof mapAnimations>}}>();
  private friendlyLabels:FriendlyLabels;
  private enemyLabels=new Map<number,HTMLElement>();
  private corpses=new Map<number,{scale:number;type:string;x:number;z:number;y:number;facing:number;at:number;revealed:boolean;evolutionFinish?:number;evolutionVessels?:number;evolutionDye?:number;metalShell?:boolean;refit?:readonly [number,number,number,number];apparition?:ReturnType<typeof equipmentApparition>;teamColor?:readonly [number,number,number]}>();
@@ -207,7 +209,7 @@ export class BattleRenderer {
   this.renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{const error='Shader: '+gl.getProgramInfoLog(program)+' / '+gl.getShaderInfoLog(vertex)+' / '+gl.getShaderInfoLog(fragment);this.modelErrors.push(error);console.error(error);};
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1;
   this.renderer.setClearColor(0x171d20);this.scene.fog=new THREE.FogExp2(0x202326,.009);
-  this.effectScene.name='combat-effects';this.scene.add(this.effectScene);  this.fx=new BattleEffects(this.effectScene);this.sourceCombatEffects=new SourceCombatEffects(this.effectScene,this.camera,this.fx);this.nonHeroEffects=new NonHeroEffects(this.effectScene,this.fx,this.camera);this.protossEliteEffects=new ProtossEliteEffects(this.effectScene,this.fx,this.camera);this.zergEliteEffects=new ZergEliteEffects(this.effectScene,this.fx,this.camera);this.eliteSupportEffects=new EliteSupportEffects(this.effectScene,this.fx);this.terranEliteEffects=new TerranEliteEffects(this.effectScene,this.fx,this.camera);this.confirmedHeroes=new ConfirmedHeroEffects(this,world);this.zergHeroes=new ZergHeroEffects(this,world);this.protossHeroes=new ProtossHeroEffects(this,world);this.lowDanger=new LowDangerEffects(this.scene,this.fx);this.heroComposer=new EffectComposer(this.renderer);for(const buffer of [this.heroComposer.readBuffer,this.heroComposer.writeBuffer])buffer.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);this.heroComposer.addPass(new RenderPass(this.scene,this.camera));this.refraction=new ScreenRefraction(this.scene,this.camera);this.heroComposer.addPass(this.refraction);this.heroComposer.addPass(new UnrealBloomPass(new THREE.Vector2(1,1),.32,.5,.8));this.heroComposer.addPass(new OutputPass());
+  this.effectScene.name='combat-effects';this.scene.add(this.effectScene);  this.fx=new BattleEffects(this.effectScene);this.sourceCombatEffects=new SourceCombatEffects(this.effectScene,this.camera,this.fx,this.scene);this.nonHeroEffects=new NonHeroEffects(this.effectScene,this.fx,this.camera);this.protossEliteEffects=new ProtossEliteEffects(this.effectScene,this.fx,this.camera);this.zergEliteEffects=new ZergEliteEffects(this.effectScene,this.fx,this.camera);this.eliteSupportEffects=new EliteSupportEffects(this.effectScene,this.fx);this.terranEliteEffects=new TerranEliteEffects(this.effectScene,this.fx,this.camera);this.confirmedHeroes=new ConfirmedHeroEffects(this,world);this.zergHeroes=new ZergHeroEffects(this,world);this.protossHeroes=new ProtossHeroEffects(this,world);this.lowDanger=new LowDangerEffects(this.scene,this.fx);this.heroComposer=new EffectComposer(this.renderer);for(const buffer of [this.heroComposer.readBuffer,this.heroComposer.writeBuffer])buffer.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);this.heroComposer.addPass(new RenderPass(this.scene,this.camera));this.refraction=new ScreenRefraction(this.scene,this.camera);this.heroComposer.addPass(this.refraction);this.heroComposer.addPass(new UnrealBloomPass(new THREE.Vector2(1,1),.32,.5,.8));this.heroComposer.addPass(new OutputPass());
   // Fresh installations start on high on every pointer type. Explicit saved
   // settings still win, including custom quality and animation combinations.
   let fresh=true;try{fresh=!hasCombatPreferences(localStorage);}catch{}
@@ -235,6 +237,11 @@ export class BattleRenderer {
   canvas.addEventListener('webglcontextrestored',()=>{restoreMaterialUploads();this.adaptiveTimer?.restore();this.adaptive.reset();this.resize();this.sceneShadows.restore();this.contact.restore();world.announce('画面连接已恢复，请准备画面后继续');});
  }
  /** Retain GPU programs, original map and decoded models when starting a fresh run. */
+ sampledHandPose(u:Entity){
+  const model=this.gpu.get(this.modelKey(u)),pose=this.animationStates.get(u.id)?.sampled;
+  if(!model||!pose)return;
+  return {clip:model.actions[pose.action]?.name,seconds:pose.seconds,hand:model.weaponAt(pose.action,pose.seconds,'Left').toArray()};
+ }
  unityVisualReport(){return {sweep:this.colossusFrame,colossus:this.colossusPose?{...this.colossusPose}:undefined,cards:[...this.psionicScene.unityCards],detail:this.combatDetail,vertices:this.psionicScene.strokes,clipped:this.psionicScene.clipped};}
  psionicVisualReport(){return {cards:[...this.psionicScene.visibleCards],detail:this.combatDetail,vertices:this.psionicScene.strokes,clipped:this.psionicScene.clipped};}
  resetRun(){this.colossusPose=this.colossusFrame=undefined;this.colossusAnimation.reset();this.plagueViews?.reset(this.world.expedition.plague);this.evolutionViews?.reset();this.lowSince=this.combatDetail==='low'?this.world.time:null;this.lowDanger.reset();this.stillPresentation=null;this.adaptiveTimer?.clear();this.adaptive.reset();this.resize();this.sourceCombatEffects.reset();this.distress.reset();this.distressLayer.hidden=true;this.nonHeroEffects.reset();this.protossEliteEffects.reset();this.zergEliteEffects.reset();this.eliteSupportEffects.reset();this.terranEliteEffects.reset();
@@ -273,7 +280,7 @@ export class BattleRenderer {
  get combatPreset():CombatPreset{const q=this.combatDetail==='full'?'full':'low';return this.quality==='native'&&this.animationMode==='complete'&&this.fx.heroQuality===q&&this.nonHeroEffects.quality===q?this.combatDetail:'custom';}
  setCombatPreset(value:CombatPreset){if(value==='custom')return;if(this.combatDetail==='low'&&value!=='low')this.resumeCombatEffects();if(value==='low'&&this.combatDetail!=='low')this.lowSince=this.world.time;this.combatDetail=value;saveCombatDetail(value);this.setQuality('native');this.setAnimationMode('complete');this.nonHeroEffects.setQuality(value==='full'?'full':'low');this.fx.setHeroQuality(value==='full'?'full':'low');this.applyCombatDetail();}
  setCombatDetail(value:'full'|'medium'|'low'){if(this.combatDetail==='low'&&value!=='low')this.resumeCombatEffects();if(value==='low'&&this.combatDetail!=='low')this.lowSince=this.world.time;this.combatDetail=value;saveCombatDetail(value);this.markGraphicsCustom();this.applyCombatDetail();}
- private applyCombatDetail(){const low=this.combatDetail==='low',medium=this.combatDetail!=='full';this.effectScene.visible=!low;this.lowDanger.setEnabled(low);this.sourceCombatEffects.player.decorationFraction=medium?.3:1;this.sourceCombatEffects.player.displacementEnabled=!medium;this.refraction.setEnabled(!medium);this.contact.samples=12;this.contact.setEnabled(!medium);this.sceneShadows.setEnabled(!medium);this.sceneShadows.setResolution(1024);this.terranEliteEffects.quality=medium?'low':'full';const bloom=this.heroComposer.passes.find(p=>p instanceof UnrealBloomPass);if(bloom instanceof UnrealBloomPass){bloom.enabled=!low;bloom.strength=medium?.18:.32;bloom.radius=medium?.25:.5;if(low)for(const target of [bloom.renderTargetBright,...bloom.renderTargetsHorizontal,...bloom.renderTargetsVertical])target.dispose();}this.bloomDetailSize='';}
+ private applyCombatDetail(){const low=this.combatDetail==='low',medium=this.combatDetail!=='full';this.effectScene.visible=!low;this.sourceCombatEffects.sourceScene.visible=!low;if(low)this.sourceCombatEffects.player.reset();this.lowDanger.setEnabled(low);this.sourceCombatEffects.player.decorationFraction=medium?.3:1;this.sourceCombatEffects.player.displacementEnabled=!medium;this.refraction.setEnabled(!medium);this.contact.samples=12;this.contact.setEnabled(!medium);this.sceneShadows.setEnabled(!medium);this.sceneShadows.setResolution(1024);this.terranEliteEffects.quality=medium?'low':'full';const bloom=this.heroComposer.passes.find(p=>p instanceof UnrealBloomPass);if(bloom instanceof UnrealBloomPass){bloom.enabled=!low;bloom.strength=medium?.18:.32;bloom.radius=medium?.25:.5;if(low)for(const target of [bloom.renderTargetBright,...bloom.renderTargetsHorizontal,...bloom.renderTargetsVertical])target.dispose();}this.bloomDetailSize='';}
  private resumeCombatEffects(){
   const w=this.world,advanced=this.lowSince===null||w.time!==this.lowSince;
   // Keep frozen presentation intact for a paused round trip. Once time advanced,
@@ -544,8 +551,8 @@ export class BattleRenderer {
     await wait();const url=assetUrl('model.'+assetKey+suffix);if(!url)throw Error('模型未就绪：'+key+suffix);
     const gltf=await loadUnitMaterialGltf(new ManagedGLTFLoader(),url,assetKey+suffix,true);prepareFloatSkinIndices(gltf.scene);if(key.startsWith('fun-'))await prepareFortMaterials(gltf);if(!suffix&&!gltf.animations.length)throw Error('原版动作缺失：'+key);
     await wait();const base=prepared.get(key),reference=key.startsWith('elite.')?this.gpu.get(key.endsWith('.assault')?'viking.assault':type)?.bodyHeight:undefined;
-    const batch=await AnimatedBatch.create(gltf,root,key==='interceptor'?.55:heights[type],base?.normalization,suffix?1:TUNING.unitScale,suffix?((key.startsWith('fun-')||key==='overlord')?key+suffix:undefined):key,suffix?undefined:reference,{cancelled,yield:wait,sliceMs:2});
-    if(this.world.starship.enabled||this.world.expedition.unity)batch.enableApparitions(root);prepared.set(key+suffix,batch);
+    const batch=await AnimatedBatch.create(gltf,root,key==='interceptor'?.55:key==='arc.fort'?3.1:key==='arc.archon'?2.7:heights[type],base?.normalization,suffix?1:TUNING.unitScale,suffix?((key.startsWith('fun-')||key==='overlord')?key+suffix:undefined):key,suffix?undefined:reference,{cancelled,yield:wait,sliceMs:2});
+    if(this.world.starship.enabled||this.world.expedition.unity||this.world.expedition.archaeology?.spirit)batch.enableApparitions(root);prepared.set(key+suffix,batch);
     if(!suffix&&key===type){const box=new THREE.Box3().setFromObject(gltf.scene),size=box.getSize(new THREE.Vector3());ordinary={gltf:{animations:gltf.animations},meshes:[],data:[],scale:heights[type]*TUNING.unitScale/Math.max(.001,size.y),center:box.getCenter(new THREE.Vector3()),minY:box.min.y,clips:mapAnimations(gltf.animations)};gltf.scene.traverse(n=>{if(n instanceof THREE.Mesh)for(const m of Array.isArray(n.material)?n.material:[n.material])if(m.map)ordinaryTextures++;});}
     if(!suffix&&(key==='hero.raynor'||key==='hero.nova'))batch.actions.skill=batch.actions.attack;
    }
@@ -719,8 +726,11 @@ export class BattleRenderer {
  }
  private async warmCommonMeshes(){
   const epoch=this.contextEpoch;
-  this.filterTextures(this.effectScene);
-  const pending:THREE.InstancedMesh[]=[];this.effectScene.traverse(n=>{if(n instanceof THREE.InstancedMesh&&!this.commonWarmed.has(n)&&n.count===0)pending.push(n);});
+  const pending:THREE.InstancedMesh[]=[];
+  for(const layer of [this.effectScene,this.sourceCombatEffects.sourceScene]){
+   this.filterTextures(layer);
+   layer.traverse(n=>{if(n instanceof THREE.InstancedMesh&&!this.commonWarmed.has(n)&&n.count===0)pending.push(n);});
+  }
   for(let i=0;i<pending.length;i+=8){const group=pending.slice(i,i+8);await this.prewarmBatches(group);if(epoch!==this.contextEpoch)throw Error('画面资源已失效，请重试');for(const mesh of group)this.commonWarmed.add(mesh);await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));}
  }
  /** Optional models are capped across selection changes. Formal entrance owns the
@@ -791,7 +801,7 @@ export class BattleRenderer {
   this.initialAssetsLoaded=true;
  }
  preparationControl?:PosePreparationControl;
- private createAnimatedBatch(gltf:GLTF,scene:THREE.Scene,height:number,normalization?:THREE.Matrix4,unitScale=1,profile?:string,referenceBodyHeight?:number){const epoch=this.contextEpoch,control=this.preparationControl;return AnimatedBatch.create(gltf,scene,height,normalization,unitScale,profile,referenceBodyHeight,{...control,cancelled:()=>this.contextEpoch!==epoch||!!control?.cancelled?.()}).then(batch=>{if(this.world.starship.enabled||this.world.expedition.unity)batch.enableApparitions(scene);return batch;});}
+ private createAnimatedBatch(gltf:GLTF,scene:THREE.Scene,height:number,normalization?:THREE.Matrix4,unitScale=1,profile?:string,referenceBodyHeight?:number){const epoch=this.contextEpoch,control=this.preparationControl;return AnimatedBatch.create(gltf,scene,height,normalization,unitScale,profile,referenceBodyHeight,{...control,cancelled:()=>this.contextEpoch!==epoch||!!control?.cancelled?.()}).then(batch=>{if(this.world.starship.enabled||this.world.expedition.unity||this.world.expedition.archaeology?.spirit)batch.enableApparitions(scene);return batch;});}
  private variantLoads=new Map<string,Promise<boolean>>();private variantQueue=Promise.resolve();assetsPending=0;
  async waitForPendingAssets(){await this.variantQueue;while(this.mapSwitching)await this.mapJob;if(this.assetsPending>0)throw Error('仍有资源未完成准备');}
  ensureUnitVariant(key:string,type:UnitType,optional=false):Promise<boolean>{if(key==='thor')type='thor';const silent=optional||this.entryPreparation;key=displayLoadModelKey(key,type);this.touchUnit(key);if(key.startsWith('elite.')){if(!this.gpu.has(type))void this.ensureUnitVariant(type,type,optional);if(key.endsWith('.assault')&&!this.gpu.has('viking.assault'))void this.ensureUnitVariant('viking.assault','viking',optional);}const existing=this.variantLoads.get(key);if(existing){const stream=this.streamingLoads?.get(key);if(stream&&!optional&&!stream.promoted){stream.promoted=true;this.assetsPending++;}return existing;}if(this.gpu.has(key))return Promise.resolve(true);this.modelErrors=this.modelErrors.filter(error=>!error.startsWith(key+':'));
@@ -802,7 +812,7 @@ export class BattleRenderer {
    const suffixes=['.death',...(type==='tank'&&!key.startsWith('hero.')?['.siege','.morph']:[])];
    const assetKey=displayAssetModelKey(key);
    await prepareEmbeddedAssetIds([`model.${assetKey}`,...suffixes.map(suffix=>`model.${assetKey}${suffix}`).filter(id=>ASSETS.has(id))]);
-   const loader=new ManagedGLTFLoader(),url=assetUrl('model.'+assetKey);if(!url)throw Error('missing original model');const gltf=await loadUnitMaterialGltf(loader,url,assetKey,true);if(key.startsWith('fun-'))await prepareFortMaterials(gltf);if(!gltf.animations.length)throw Error('missing original animation');if(key===type){await this.prepareUnit(type,gltf);this.loadedModels++;}else this.gpu.set(key,await this.createAnimatedBatch(gltf,this.scene,key==='interceptor'?.55:heights[type],undefined,TUNING.unitScale,key,key.startsWith('elite.')?this.gpu.get(key.endsWith('.assault')?'viking.assault':type)?.bodyHeight:undefined));const base=this.gpu.get(key)!;
+   const loader=new ManagedGLTFLoader(),url=assetUrl('model.'+assetKey);if(!url)throw Error('missing original model');const gltf=await loadUnitMaterialGltf(loader,url,assetKey,true);if(key.startsWith('fun-'))await prepareFortMaterials(gltf);if(!gltf.animations.length)throw Error('missing original animation');if(key===type){await this.prepareUnit(type,gltf);this.loadedModels++;}else this.gpu.set(key,await this.createAnimatedBatch(gltf,this.scene,key==='interceptor'?.55:key==='arc.fort'?3.1:key==='arc.archon'?2.7:heights[type],undefined,TUNING.unitScale,key,key.startsWith('elite.')?this.gpu.get(key.endsWith('.assault')?'viking.assault':type)?.bodyHeight:undefined));const base=this.gpu.get(key)!;
    // The approved showcase casts both rifle skills from their original firing pose.
    if(key==='hero.raynor'||key==='hero.nova')base.actions.skill=base.actions.attack;
    for(const suffix of ['.death',...(type==='tank'&&!key.startsWith('hero.')?['.siege','.morph']:[])]){const path=assetUrl('model.'+assetKey+suffix);if(!path){if(suffix!=='.death')throw Error('missing original tank form '+suffix);continue;}const form=await loadUnitMaterialGltf(loader,path,assetKey+suffix,true);if(key.startsWith('fun-'))await prepareFortMaterials(form);this.gpu.set(key+suffix,await this.createAnimatedBatch(form,this.scene,heights[type],base.normalization,1,(key.startsWith('fun-')||key==='overlord')?key+suffix:undefined));}for(const [id,b] of this.gpu)if(id===key||id.startsWith(key+'.'))for(const mesh of b.allMeshes)this.filterTextures(mesh);const hidden:THREE.Object3D[]=[],inactive:THREE.InstancedMesh[]=[];for(const [id,b] of this.gpu)if(id===key||id.startsWith(key+'.'))for(const m of b.allMeshes){if(!m.visible){hidden.push(m);m.visible=true;}if(m.count===0)inactive.push(m);}try{if(!silent){await this.prewarmBatches(inactive);await this.finishProgramWarmup();}}finally{for(const m of hidden)m.visible=false;}ok=true;
@@ -843,13 +853,16 @@ export class BattleRenderer {
   for(const id of ids){if(!this.staticTemplateReady(id))await this.streamEndlessTemplate(id,async cancelled=>{if(cancelled()||control?.cancelled?.())throw Error('战场准备已取消');await new Promise<void>(resolve=>setTimeout(resolve,0));});progress(++done,ids.length,id);}
  }
 
+ private trialRoster=false;
  private requiredFamilies():UnitType[]{
   const w=this.world;if(!w.expedition)return [];
-  const families=new Set<UnitType>(w.expedition.familySlots);
-  for(const u of w.entities.values())if(!isAirHeroType(u.unitType))families.add(u.unitType);
-  for(const family of selectedProductionFamilies(w.expedition))families.add(family);
+  const families=new Set<UnitType>(this.trialRoster?[]:w.expedition.familySlots);
+  for(const u of w.entities.values())if(!isAirHeroType(u.unitType)&&(!this.trialRoster||displayModelKey(u)===u.unitType))families.add(u.unitType);
+  if(this.trialRoster&&w.expedition.building?.groups.some(g=>g.enabled))for(const family of w.expedition.familySlots)families.add(family);
+  if(!this.trialRoster)for(const family of selectedProductionFamilies(w.expedition))families.add(family);
   for(const job of w.expedition.ledger)if(job.state!=='settled')families.add(job.family);
   for(const pod of w.pods)if(['falling','active','opening'].includes(pod.status)){families.add(pod.unitType);for(const guard of pod.guardTypes)families.add(guard);}
+  if(this.trialRoster)return [...families];
   const stage=w.endless?18:Math.min(18,w.stage+(w.phase==='reward'?1:0));
   for(const [family,share] of Object.entries(CAMPAIGN18_STAGES[stage-1].mix))if(share>0)families.add(family as UnitType);
   for(const type of w.endless?ENDLESS.bossTypes:BOSSES[stage]?[BOSSES[stage].type]:[])families.add(type);
@@ -1000,6 +1013,7 @@ export class BattleRenderer {
   for(const hero of this.world.heroes.values()){const data=HEROES[hero.id];required.set(displayLoadModelKey(data.model,data.baseFamily),data.baseFamily);}
   for(const unit of this.world.entities.values())if(unit.hp>0){
    required.set(displayModelKey(unit),unit.unitType);required.set(displayActiveModelKey(unit),unit.unitType);
+   if(unit.unitType==='carrier'&&!unit.summonKind||unit.heroId==='purifier_flagship')required.set('interceptor','carrier');
    if(unit.unitType==='swarm_host')required.set('zerg_locust','zerg_locust');
    if(unit.unitType==='brood_lord')required.set('zerg_broodling','zerg_broodling');
   }
@@ -1041,13 +1055,16 @@ export class BattleRenderer {
   if(keys.has('fort.turret_terran'))await this.prepareEquipmentFortAssets(s.race,true);
   if(keys.has('fort.bunker'))for(const id of ['model.fort.bunker','model.fort.bunker.death'])if(!this.staticTemplateReady(id))await this.streamEndlessTemplate(id,async cancelled=>{if(cancelled())throw Error('工事准备已取消');});
  }
- async prepareCurrentAssets(progress:(done:number,total:number,label:string)=>void=()=>{},leavingShelf=false,round=this.world.endless?this.world.endless.round+Number(this.world.phase==='reward'):undefined){
+ async prepareCurrentAssets(progress:(done:number,total:number,label:string)=>void=()=>{},leavingShelf=false,round=this.world.endless?this.world.endless.round+Number(this.world.phase==='reward'):undefined,replacedTrial=false){
+  this.trialRoster=replacedTrial;
   await this.syncMap(true);
   const supportKeys=armedSceneKeys(this.world.expedition,this.world.fortifications.values());
   await this.prepareArmedFortAssets(this.world.expedition,supportKeys);
   const stage=Math.min(18,this.world.stage+(this.world.phase==='reward'?1:0));
   const content=this.world.runConfig?.contentPlan?this.stageContent(stage,round):undefined;
-  if(this.world.starship.enabled)await this.prepareEquipmentFortAssets();await this.prepareRescueAssets(this.world.expedition.race);await this.prepareMissionAssets({race:this.world.expedition.race,difficulty:this.world.difficulty,stage,content,endless:round!==undefined,bodyModels:[...this.world.missions.bodies.values(),...corruptSiteBodies(this.world)].map(b=>b.model),hasHive:!!this.world.hive||this.world.expansionHives.size>0});
+  if(this.world.starship.enabled&&!replacedTrial)await this.prepareEquipmentFortAssets();
+  if(!replacedTrial||this.world.pods.length)await this.prepareRescueAssets(this.world.expedition.race);
+  if(!replacedTrial||this.world.missions.enabled)await this.prepareMissionAssets({race:this.world.expedition.race,difficulty:this.world.difficulty,stage,content,endless:round!==undefined,bodyModels:[...this.world.missions.bodies.values(),...corruptSiteBodies(this.world)].map(b=>b.model),hasHive:!!this.world.hive||this.world.expansionHives.size>0});
   const planned=plannedStage(this.world.runConfig?.contentPlan,stage,round);
   const required=this.currentModels(leavingShelf&&!!content,planned);
   if(leavingShelf&&planned&&BOSSES[stage]&&round===undefined){
@@ -1057,18 +1074,39 @@ export class BattleRenderer {
    }
   }
   for(const entry of content?.models??[])required.set(...entry);
+  if(this.world.familyBodies('high_templar').some(v=>v.rank>=4))required.set('arc.archon','high_templar');
+  const ancient=this.world.expedition.archaeology;
+  if(ancient){
+   for(const f of ARC_FORMS)if(ancient.ranks[f.card as ArcId])required.set('arc.'+f.id,f.family as UnitType);
+   if(ancient.ranks['ARC-B01'])required.set('arc.archon','high_templar');
+   if(ancient.spirit)this.gpu.get(HEROES[ancient.spirit].model)?.enableApparitions(this.scene);
+  }
   const unity=this.world.expedition.unity;
   if(unity?.ranks['UNI-O03'])required.set('colossus','colossus');
   for(const p of unity?.spirits??[])required.set(p.model,p.type);
   if(unity?.ranks['UNI-N05'])for(const elite of Object.values(ELITES))if(this.world.expedition.familySlots.includes(elite.family))required.set(elite.model,elite.family);
   if(this.world.expedition.psionic?.ranks['PSI-G01'])required.set('psionic.crystal','sentry');
+  if(required.has('arc.archon'))await this.psionicScene.prepareArchon();
   if(required.has('mothership'))required.set('psionic.time-field','sentry');
   if(this.world.expedition.psionic||required.has('disruptor'))await this.psionicScene.prepare();
   if(content)completeSnapshotModelForms(required);
+  if(replacedTrial){
+   await this.waitForPendingAssets();
+   // The previous trial and its corpses have been reset. Keep shared families and their variants.
+   const next=new Set([...required.keys(),...supportKeys]);
+   let retired=false;
+   for(const key of this.retainedRequired)if(this.variantLoads.has(key)&&![...next].some(id=>id===key||id.startsWith(key+'.'))){this.retireOptional(key);retired=true;}
+   if(retired)this.cacheEpoch++;
+  }
   this.retainRequiredUnits([...required.keys(),...supportKeys]);
-  await this.prepareCommonAssets(combatPreloadPlan({race:this.world.expedition.race,stage:this.world.stage+(this.world.phase==='reward'?1:0),difficulty:this.world.difficulty,plannedHeroes:content?.heroes,models:required,identities:[this.world.heroes,this.world.heroCasts,this.world.expedition,this.world.heroAttacks,selectEquipmentEffects(equippedItems(this.world.starship.account,this.world.expedition.race))]}));
+  const plan=combatPreloadPlan({trialRoster:replacedTrial,race:this.world.expedition.race,stage:this.world.stage+(this.world.phase==='reward'?1:0),difficulty:this.world.difficulty,plannedHeroes:content?.heroes,models:required,identities:[this.world.heroes,this.world.heroCasts,this.world.expedition,this.world.heroAttacks,selectEquipmentEffects(equippedItems(this.world.starship.account,this.world.expedition.race))]});
+  if(replacedTrial){
+   for(const id of this.sourceCombatEffects.player.retainTrialSources(plan.sources))this.preparedCommon.delete(this.contextEpoch+':source-combat-effects:'+id);
+   for(const mesh of this.commonWarmed)if(!mesh.parent)this.commonWarmed.delete(mesh);
+  }
+  await this.prepareCommonAssets(plan);
   await prepareEmbeddedAssetIds(modelPreloadAssets([...required].filter(([key])=>!this.gpu.has(key)).map(([key,type])=>[displayAssetModelKey(key),type] as const)));
-  let done=0;for(const [key,type] of required){if(!this.gpu.has(key)&&!await this.ensureUnitVariant(key,type))throw Error('增援模型未就绪：'+key);progress(++done,required.size,key);}
+  let done=0;for(const [key,type] of required){if(!this.gpu.has(key)&&!await this.ensureUnitVariant(key,type))throw Error('增援模型未就绪：'+(this.modelErrors.find(e=>e.startsWith(key+':'))??key));progress(++done,required.size,key);}
  }
  async prepareSnapshotAssets(snapshot:RunSnapshot,progress:(done:number,total:number,label:string)=>void=()=>{}){
   const supportKeys=armedSceneKeys(snapshot.state.expedition,snapshot.state.fortifications?.values());
@@ -1085,11 +1123,18 @@ export class BattleRenderer {
   for(const entry of armedSupportModels(snapshot.state.expedition,planned))required.set(...entry);
   for(const entry of content?.models??[])required.set(...entry);
   for(const family of snapshot.state.expedition.familySlots)required.set(family,family);
+  const archaeology=snapshot.state.expedition.archaeology;
+  if(archaeology){
+   for(const f of ARC_FORMS)if(archaeology.ranks[f.card as ArcId])required.set('arc.'+f.id,f.family as UnitType);
+   if(archaeology.ranks['ARC-B01'])required.set('arc.archon','high_templar');
+  }
+  if([...snapshot.state.entities.values()].some(u=>u.team==='player'&&u.unitType==='high_templar'&&u.rank>=4))required.set('arc.archon','high_templar');
   const unity=snapshot.state.expedition.unity;
   if(unity?.ranks['UNI-O03'])required.set('colossus','colossus');
   for(const p of unity?.spirits??[])required.set(p.model,p.type);
   if(unity?.ranks['UNI-N05'])for(const elite of Object.values(ELITES))if(snapshot.state.expedition.familySlots.includes(elite.family))required.set(elite.model,elite.family);
   if(snapshot.state.expedition.psionic?.ranks['PSI-G01'])required.set('psionic.crystal','sentry');
+  if(required.has('arc.archon'))await this.psionicScene.prepareArchon();
   if(required.has('mothership'))required.set('psionic.time-field','sentry');
   if(snapshot.state.expedition.psionic||required.has('disruptor'))await this.psionicScene.prepare();
   for(const entry of snapshot.state.expedition.bossLootQueue){const effect=entry.reward.expeditionEffect;if(effect.kind==='elite')for(const elite of Object.values(ELITES).filter(e=>e.family===effect.family))required.set(elite.model,elite.family);else if(effect.kind==='hero'){const hero=HEROES[effect.heroId as HeroId];required.set(displayLoadModelKey(hero.model,hero.baseFamily),hero.baseFamily);}}
@@ -1220,10 +1265,13 @@ export class BattleRenderer {
   // Auxiliary range outlines are absent from both maps; native attacks are rendered by their effect adapters.
 
   const weaponMount=(event:VisualEvent,side?:string)=>{
-   const source=world.entities.get(event.entityId),key=event.unitType?displayActiveModelKey({...event,unitType:event.unitType,action:'idle',mode:event.siege?'siege':'tank',nativeMode:event.nativeMode??(event.unitType==='viking'?(event.flying?'viking':'viking_assault'):source?.nativeMode)}):undefined,model=key?this.gpu.get(key):null,skill=event.kind==='skill-launch'||event.kind==='skill-line',action=skill?'skill':event.unitType==='widow_mine'?'burrowAttack':attackAction(event.unitType,event.shotSequence);
-   const pose=event.weaponPoseSeconds??(skill||event.unitType==='widow_mine'?0:Math.min(model?.actions[action]?.duration??0,(event.unitType?SC2_UNITS[event.unitType].damagePoint:0)*1.4));
+   const source=world.entities.get(event.entityId),key=event.unitType?displayActiveModelKey({...event,unitType:event.unitType,action:'idle',mode:event.siege?'siege':'tank',nativeMode:event.nativeMode??(event.unitType==='viking'?(event.flying?'viking':'viking_assault'):source?.nativeMode)}):undefined,model=key?this.gpu.get(key):null,skill=event.kind==='skill-launch'||event.kind==='skill-line',action=side?.startsWith('Eye')?'eyeAttack':skill?'skill':event.unitType==='widow_mine'?'burrowAttack':attackAction(event.unitType,event.shotSequence);
+   const pose=event.weaponPoseSeconds??(key==='arc.stone-guardian'?STONE_FIST_CONTACT:key?.startsWith('arc.')||skill||event.unitType==='widow_mine'?0:Math.min(model?.actions[action]?.duration??0,(event.unitType?SC2_UNITS[event.unitType].damagePoint:0)*1.4));
    const mountSide=event.heroId==='hots_leviathan'&&!skill?String(2+((event.shotSequence??1)-1)%4).padStart(2,'0'):side;
-   const weapon=model?.weaponAt(action,pose,mountSide),unit=world.entities.get(event.entityId),scale=event.nativeMode===undefined&&unit?this.unitScale(unit):event.unitType?modelPresentationScale({modelKey:event.modelKey,heroId:event.heroId,eliteId:event.eliteId,unitType:event.unitType,flying:event.flying,visualScale:event.visualScale,missionFleet:event.missionFleet}):1;return weaponWorldPoint(event,weapon??{x:0,y:.6,z:.6},scale,this.ground(event));
+   const eyes=side?.startsWith('Eye')?this.animationStates.get(event.entityId):undefined,sample=eyes?.sampled;
+   const weapon=model?.weaponAt(sample?.action??action,sample?.seconds??pose,mountSide);
+   if(weapon&&model&&eyes?.previousPose){const prev=eyes.previousPose,weight=Math.max(0,1-(world.time-prev.at)/.11);if(weight)weapon.lerp(model.weaponAt(prev.action,prev.seconds,mountSide),Math.min(1,weight));}
+   const scale=event.nativeMode===undefined&&source&&this.modelKey(source)===key?this.unitScale(source):event.unitType?modelPresentationScale({modelKey:event.modelKey,heroId:event.heroId,eliteId:event.eliteId,unitType:event.unitType,flying:event.flying,visualScale:event.visualScale,missionFleet:event.missionFleet}):1;return weaponWorldPoint(event,weapon??{x:0,y:.6,z:.6},scale,this.ground(event));
   };
   this.encounterVisuals??=new EncounterVisuals(this.scene,this.labelLayer);
   this.encounterVisuals.update(world,this.camera,this.viewportWidth,this.viewportHeight,p=>this.ground(p),u=>(this.gpu.get(this.modelKey(u))?.bodyHeight??1)*this.unitScale(u),u=>this.bodyVisible(u)&&world.visibleTo(u,'terran'),!low);
@@ -1265,8 +1313,18 @@ export class BattleRenderer {
     const specialPose=nydusPose(world,u);if(specialPose){displayAction=specialPose.action;seconds=specialPose.seconds;once=specialPose.once;attackSeconds=-1;}
     if(u.modelKey==='fun-cocoon'){displayAction='idle';seconds=u.bio?.role==='cocoon'?world.time-u.bornAt:(world.encounters.expanded.queen?.clock??0)/60;once=false;attackSeconds=-1;}
     const sword=activeDoomsdaySword(world,u);if(sword){displayAction=sword.variant?'swordReturn':'swordHorizontal';seconds=Math.max(0,Math.min(1,(world.tick-sword.startTick)/(sword.endTick-sword.startTick)));once=true;attackSeconds=-1;}
+    const inscription=u.arcSphere?.kind==='red'?redInscription(world,u.id,u.bornAt):undefined;
+    if(inscription&&model.actions.skill){
+     displayAction='skill';seconds=(world.tick-inscription.writtenTick)/((inscription.activeTick-inscription.writtenTick)+24)*model.actions.skill.duration;
+     once=true;attackSeconds=-1;
+    }
     const eventKey=signature+':'+(sword?.id??'')+':'+displayAction+':'+u.shotSequence+':'+u.lastSkillAt+':'+(this.hitTimes.get(u.id)??'');
     const sampledAt=samplePoseClock(state.poseClock,this.animationMode,poseTime,eventKey);
+    if(u.arcForm==='stone-guardian'&&state.sampled&&state.sampled.action!==displayAction){
+     const prev=state.sampled,clip=model.actions[prev.action],duration=clip?.duration||1;
+     state.previousPose={action:prev.action,seconds:prev.once?Math.min(prev.seconds,duration):prev.seconds%duration,at:poseTime};
+    }
+    const prev=state.previousPose,blend=prev&&u.arcForm==='stone-guardian'?1-Math.max(0,poseTime-prev.at)/.11:0;
     if(!state.sampled||sampledAt!==state.sampled.at||state.sampled.action!==displayAction)state.sampled={at:sampledAt,action:displayAction,seconds,once,attackSeconds,attackKey:shotAction};
     const sampled=state.sampled;
     const redirect=this.doomsdayViews.redirectedFacing(u.id);
@@ -1283,7 +1341,7 @@ export class BattleRenderer {
     const wet=!held&&world.expedition.plague?this.plagueViews?.weapon.body(world,u,model,sampled.action,sampled.seconds,this.animationMode==='complete',{x,y,z},sword?.facing??fleetPose?.facing??redirect??u.facing,presentationScale*recoveryScale)??0:0;
     if(!held)this.evolutionViews?.body(u,x,y,z,redirect??u.facing,model.bodyHeight*presentationScale,model.bodyRadius*presentationScale);
     const echoKind=u.temporaryKind==='unity-echo'?world.expedition.unity?.echoes.find(e=>e.id===u.id)?.kind:undefined;
-    const mounts=model.add(x,y,z,sword?.facing??fleetPose?.facing??(u.unitType==='tank'?u.facing:redirect??u.facing),sampled.action,sampled.seconds,sampled.once,hit,presentationScale*recoveryScale,this.animationMode==='complete',sampled.attackSeconds,u.unitType==='tank'&&u.modeTimer<=0?(redirect??u.attackFacing)-u.facing:0,modelPresentationAccent(u)||(u.enemyTier==='boss'||u.enemyTier==='lord'?2:u.enemyTier==='elite'?1:0),sampled.attackKey,true,u.temporaryKind==='unity-echo'||u.psi?.quantum||u.plagueQueen||wet||evolution&&u.team==='player'&&u.race==='zerg'||u.unitType==='evolution_xenomorph'||skin!==undefined||model.materialSurfaces.length||world.starship.projections.has(u.id)?{bioSurface:skin,evolutionWound:evolutionWound(evolution,u,world.time),evolutionFinish:u.plagueQueen?12+(world.time%4)/4:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u)+256*wet,evolutionVessels:evolutionVessels(evolution,u,world.time),entityId:u.id,runId:world.runId??'',time:world.time,barrier:low?undefined:this.barrierMaterials.get(u.id),apparition:echoKind?projectionLook(echoKind,projectionRank(world,echoKind)):equipmentApparition(world,u.id),...unitMaterialIdentity(u,world.time),...doomsdayMaterial(world,u),...(u.psi?.quantum?{quantum:[(u.id*.137+world.time*.13)%6,Math.min(1,(world.time-u.bornAt)/.35),protection] as const}:{})}:undefined);
+    const mounts=model.add(x,y,z,sword?.facing??fleetPose?.facing??(u.unitType==='tank'?u.facing:redirect??u.facing),sampled.action,sampled.seconds,sampled.once,hit,presentationScale*recoveryScale,this.animationMode==='complete',sampled.attackSeconds,u.unitType==='tank'&&u.modeTimer<=0?(redirect??u.attackFacing)-u.facing:0,modelPresentationAccent(u)||(u.enemyTier==='boss'||u.enemyTier==='lord'?2:u.enemyTier==='elite'?1:0),sampled.attackKey,true,!!u.heroId&&u.heroId===world.expedition.archaeology?.spirit||u.arcSphere||u.temporaryKind==='unity-echo'||u.psi?.quantum||u.plagueQueen||wet||evolution&&u.team==='player'&&u.race==='zerg'||u.unitType==='evolution_xenomorph'||skin!==undefined||model.materialSurfaces.length||world.starship.projections.has(u.id)?{bioSurface:skin,evolutionWound:evolutionWound(evolution,u,world.time),evolutionFinish:u.plagueQueen?12+(world.time%4)/4:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u)+256*wet,evolutionVessels:evolutionVessels(evolution,u,world.time),entityId:u.id,runId:world.runId??'',time:world.time,barrier:low?undefined:this.barrierMaterials.get(u.id),apparition:u.heroId&&u.heroId===world.expedition.archaeology?.spirit?{tint:[1,.89,.64],opacity:.8}:u.arcSphere?{tint:u.arcSphere.kind==='red'?[1,.15,.23]:u.arcSphere.kind==='purple'?[.71,.31,1]:[.32,.67,1],opacity:1}:echoKind?projectionLook(echoKind,projectionRank(world,echoKind)):equipmentApparition(world,u.id),...unitMaterialIdentity(u,world.time),...doomsdayMaterial(world,u),...(u.psi?.quantum?{quantum:[(u.id*.137+world.time*.13)%6,Math.min(1,(world.time-u.bornAt)/.35),protection] as const}:{})}:undefined,prev&&blend>0?{action:prev.action,seconds:prev.seconds,weight:blend}:undefined);
     if(mounts)bioMounts?.set(u.id,mounts);
     const sever=u.evolutionInjury?.sever;
     if(sever&&u.hp>0&&!held){
@@ -1390,7 +1448,13 @@ export class BattleRenderer {
    if(!weaponEvents){weaponEvents=new Map();for(let i=world.visualEvents.length-1;i>=0;i--){const v=world.visualEvents[i];if(world.time-v.time>8)break;if(v.kind==='attack'&&v.attackId)weaponEvents.set(v.attackId,v);}}
    const shot=weaponEvents.get(e.root.replace(':weapon:',':'));if(!shot)return;
    const p=weaponMount(shot);return [p.x,p.y,p.z];
-  },unityShoulders,poseTime);
+  },unityShoulders,poseTime,(u,side)=>{
+   const model=this.gpu.get(this.modelKey(u)),pose=this.animationStates.get(u.id)?.sampled;
+   if(!model||!pose)return;
+   const clip=model.actions[pose.action],time=pose.once?pose.seconds:pose.seconds%(clip?.duration||1);
+   const v=model.weaponAt(pose.action,time,side),scale=this.unitScale(u),c=Math.cos(u.facing),s=Math.sin(u.facing);
+   return [u.x+(v.x*c+v.z*s)*scale,(u.flying?AIR_HEIGHT:this.ground(u))+v.y*scale,u.z+(v.z*c-v.x*s)*scale];
+  });
   for(const field of psi?.actions??[])if(field.kind==='field'&&field.at<=world.time){
    const mesh=this.gpu.get('psionic.time-field');
    if(mesh)mesh.add(field.x,this.ground(field)+.03,field.z,0,'idle',world.time-field.at,false,0,field.radius/Math.max(.1,mesh.bodyRadius));
@@ -1472,7 +1536,7 @@ export class BattleRenderer {
   },unityShoulders,poseTime);
   this.nonHeroEffects.render(world,p=>this.visible(p),weaponMount,bodyHeight,bioMounts);
   this.protossEliteEffects.quality=this.fx.heroQuality;this.protossEliteEffects.render(world,p=>this.visible(p),weaponMount);this.zergEliteEffects.quality=this.fx.heroQuality;this.zergEliteEffects.render(world,this.camera,p=>this.visible(p),weaponMount);this.terranEliteEffects.render(world,this.camera,p=>this.visible(p),weaponMount);this.eliteSupportEffects.render(world,this.camera,p=>this.visible(p));this.confirmedHeroes.render(weaponMount,p=>this.visible(p));this.zergHeroes.render(p=>this.visible(p));this.protossHeroes.render(p=>this.visible(p));this.fx.render(world,this.camera,p=>this.visible(p),weaponMount);
-  }else{world.heroAttackEvents=world.heroAttackEvents.filter(e=>!HEROES[e.packet.hero]);this.lowDanger.render(world,p=>this.visible(p));}
+  }else{this.sourceCombatEffects.renderAncientLow(world,weaponMount);world.heroAttackEvents=world.heroAttackEvents.filter(e=>!HEROES[e.packet.hero]);this.lowDanger.render(world,p=>this.visible(p));}
   this.plagueViews?.finish();
   this.mapView?.updateEnvironment?.({effectsEnabled:!low,time:world.time,paused:world.paused,quality:this.quality,reducedMotion:!motion,camera:this.camera,seed:world.runConfig?.seed??0});
   const distress=this.distress.update(world,motion&&!low,this.cameraShake&&!low);this.distressLayer.hidden=low||world.phase!=='battle'||world.paused||world.requiresPlayerDecision;this.distressLayer.style.opacity=String(distress.opacity);this.distressLayer.dataset.boss=String(distress.boss);this.distressLayer.dataset.casualty=String(distress.casualty);

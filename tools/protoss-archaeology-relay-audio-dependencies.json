@@ -1,0 +1,16 @@
+[
+  {
+    "sha256": "57d864c3e1436b213b5bb6993e8039e99028c7b9b486721ef64858d4b091106f",
+    "bytes": 37436,
+    "build": "B97563",
+    "sourcePath": "campaigns/void.sc2campaign/base.sc2assets/Assets/Sounds/SentryPurifier_ChronoBeam_01.wav",
+    "installFile": "assets/private/audio-source/campaigns/void.sc2campaign/base.sc2assets/Assets/Sounds/SentryPurifier_ChronoBeam_01.wav"
+  },
+  {
+    "sha256": "183847d79fdc3dc23f1c4b70225475102a0d8f4ac0a81b85719712d37569cce3",
+    "bytes": 17980,
+    "build": "B97563",
+    "sourcePath": "campaigns/void.sc2campaign/base.sc2assets/Assets/Sounds/SentryPurifier_ChronoBeam_End_01.wav",
+    "installFile": "assets/private/audio-source/campaigns/void.sc2campaign/base.sc2assets/Assets/Sounds/SentryPurifier_ChronoBeam_End_01.wav"
+  }
+]

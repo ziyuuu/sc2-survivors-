@@ -8,7 +8,8 @@ import {TERRAN_SIX_NATIVE,SOURCE_WEAPONS} from '../../data/expansion-units';
 import {mechanicalRank,formalDoomsdayMember} from './doomsday-roster';
 import {launchPendingMechanical,resolveMechanicalDerived} from './doomsday-weapons';
 import {funRelation} from '../encounters/relations';
-import {equipmentAreaRadius,equipmentAreaFactor,equipmentAreaBonuses,equipmentCluster} from '../starship/weapon-areas';
+import {equipmentAreaRadius,equipmentAreaFactor,equipmentAreaBonuses,equipmentAreaHit,equipmentCluster} from '../starship/weapon-areas';
+import {WRATHWALKER_SPLASH} from '../../data/protoss-archaeology';
 import {bonus as plagueBonus,statLoss as plagueLoss} from './plague-ledger';
 import {cloneCombatSource,equipmentPatternDamage} from '../starship/runtime';
 import {protossEliteFlightImpact} from './protoss-elite-runtime';
@@ -36,7 +37,8 @@ export interface WeaponFlight {
  shieldBonus:number;crit:number;enemyFactor:number;apm:boolean;hop:number;seen:number[];
  bounceDamage?:number[];bounceBonuses?:Bonus[][];bounceLimit?:number;bounceRadius?:number;
 }
-export function weaponFlightSpeed(u:Pick<Entity,'unitType'|'heroId'|'nativeMode'|'activeWeapon'|'summonKind'> & Partial<Pick<Entity,'eliteId'|'team'>>):number {
+export function weaponFlightSpeed(u:Pick<Entity,'arcForm'|'unitType'|'heroId'|'nativeMode'|'activeWeapon'|'summonKind'> & Partial<Pick<Entity,'eliteId'|'team'>>):number {
+ if(u.arcForm)return u.arcForm==='dragoon'?14:u.arcForm==='wrathwalker'?22:u.arcForm==='scout'&&u.activeWeapon==='ArcAir'?15:0;
  if(u.unitType==='reaver')return 8;if(u.unitType==='tempest')return 14;if(u.unitType==='supplicant')return 26.25;
  const zergSpeed=ZERG_SIX_PROJECTILE_SPEED[u.unitType as keyof typeof ZERG_SIX_PROJECTILE_SPEED];
  if(zergSpeed)return zergSpeed;
@@ -80,6 +82,18 @@ export function launchMothershipBeams(w:World,u:Entity,target:Body,crit:number){
  }
 }
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
+function wrathwalkerSplash(w:World,p:WeaponFlight,target:Body){
+ const u=p.source,[inner,outer]=WRATHWALKER_SPLASH;
+ const innerRadius=equipmentAreaRadius(w,u,inner.radius),outerRadius=equipmentAreaRadius(w,u,outer.radius);
+ w.hash.queryPlane(p.point,outerRadius,false,b=>{
+  if(b.id===target.id||b.owner===u.owner||!w.targetAllowed(u,b))return;
+  if(w.terrain&&!w.terrain.lineOfFire(p.point,b,false,false))return;
+  const share=distance(p.point,b)<=innerRadius?inner.fraction:outer.fraction;
+  equipmentAreaHit(w,u,b,p.damage*share,[],1,0,false,p.crit,{enemyFactor:p.enemyFactor,apm:false});
+ });
+ equipmentCluster(w,u,p.point,outer.radius,p.damage,[],1,p.crit,'ground',p.enemyFactor);
+ return outerRadius;
+}
 function resolve(w:World,p:WeaponFlight,target:Body){
  if(p.evolutionAmmo){w.hit(target,p.damage,p.bonuses,1,p.source.owner,.5,0,p.source.id,false,false,p.shieldBonus,false,false,false,{derived:true});w.visual('projectile-impact',{...p.source,unitType:p.evolutionAmmo,eliteId:undefined} as Entity,target,p.id);return;}
  if(resolveSixMissile(w,p,target)||resolveMechanicalDerived(w,p,target)||resolveZergSixFlight(w,p,target))return;
@@ -88,7 +102,8 @@ function resolve(w:World,p:WeaponFlight,target:Body){
  if(derivedAlien)w.starship.combat.derivedDepth++;
  try{w.attackHit(u,target,p.damage,p.bonuses,p.hits,p.shieldBonus,(p.primary??true)&&p.hop===0,p.hop===0?p.crit:1,{enemyFactor:p.enemyFactor,apm:p.apm,direct:true});}
  finally{if(derivedAlien)w.starship.combat.derivedDepth--;}
- w.visual('projectile-impact',u,target,p.id,undefined,{weaponHop:p.hop});
+ const splashRadius=u.arcForm==='wrathwalker'&&!target.flying?wrathwalkerSplash(w,p,target):undefined;
+ w.visual('projectile-impact',u,target,p.id,undefined,{weaponHop:p.hop,supportRadius:splashRadius});
  if(u.unitType==='widow_mine'||u.unitType==='liberator'&&u.nativeMode!=='liberator_ag'){
   const mine=u.unitType==='widow_mine',radius=mine?TERRAN_SIX_NATIVE.mine.splashRadius:SOURCE_WEAPONS.LiberatorMissileLaunchers.splash[0].radius;
   w.hash.query(target,radius+3,b=>{if(b.id===target.id||b.hp<=0||b.owner===u.owner||!mine&&!b.flying||distance(target,b)>radius+b.unitRadius)return;

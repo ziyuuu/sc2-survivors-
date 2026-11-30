@@ -1,0 +1,134 @@
+[
+  {
+    "id": "model.combat-fx.DragoonWeapon",
+    "name": "dragoonex2_missile",
+    "assetPath": "Assets/Effects/Protoss/DragoonEX2_Missile/DragoonEX2_Missile.m3",
+    "modelDataId": "DragoonWeapon",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.DragoonAttackImpact",
+    "name": "dragoonex2_missile_impact",
+    "assetPath": "Assets/Effects/Protoss/DragoonEX2_Missile_Impact/DragoonEX2_Missile_Impact.m3",
+    "modelDataId": "DragoonAttackImpact",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.ScoutAirWeaponLeft",
+    "name": "scoutairmissile",
+    "assetPath": "Assets/Effects/Protoss/ScoutAirMissile/ScoutAirMissile.m3",
+    "modelDataId": "ScoutAirWeaponLeft",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.ScoutGroundAttackLaunch",
+    "name": "scoutweaponlaunch",
+    "assetPath": "Assets/Effects/Protoss/ScoutWeaponLaunch/ScoutWeaponLaunch.m3",
+    "modelDataId": "ScoutGroundAttackLaunch",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.ScoutGroundAttackImpact",
+    "name": "scoutweaponimpact",
+    "assetPath": "Assets/Effects/Protoss/ScoutWeaponImpact/ScoutWeaponImpact.m3",
+    "modelDataId": "ScoutGroundAttackImpact",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.AscendantWeapon",
+    "name": "hightemplartaldarim_agonizingblast",
+    "assetPath": "Assets/Effects/Protoss/HighTemplarTaldarim_AgonizingBlast/HighTemplarTaldarim_AgonizingBlast.m3",
+    "modelDataId": "AscendantWeapon",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.AscendantAttackImpact",
+    "name": "hightemplartaldarim_agonizingblast_impact",
+    "assetPath": "Assets/Effects/Protoss/HighTemplarTaldarim_AgonizingBlast_Impact/HighTemplarTaldarim_AgonizingBlast_Impact.m3",
+    "modelDataId": "AscendantAttackImpact",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.ColossusTaldarimWeapon",
+    "name": "colossustaldarim_missile",
+    "assetPath": "Assets/Effects/Protoss/ColossusTaldarim_Missile/ColossusTaldarim_Missile.m3",
+    "modelDataId": "ColossusTaldarimWeapon",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.ColossusTaldarimAttackBeamImpact",
+    "name": "colossustaldarim_beam_impact",
+    "assetPath": "Assets/Effects/Protoss/ColossusTaldarim_Beam_Impact/ColossusTaldarim_Beam_Impact.m3",
+    "modelDataId": "ColossusTaldarimAttackBeamImpact",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.LaserDrillTripodBiggerAttackBeam",
+    "name": "laserdrillbeam",
+    "assetPath": "Assets/Effects/Terran/LaserDrillBeam/LaserDrillBeam.m3",
+    "modelDataId": "LaserDrillTripodBiggerAttackBeam",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.ColossusTaldarimChargedBeamPowerUpModel",
+    "name": "colossustaldarim_powerup",
+    "assetPath": "Assets/Effects/Protoss/ColossusTaldarim_Powerup/ColossusTaldarim_Powerup.m3",
+    "modelDataId": "ColossusTaldarimChargedBeamPowerUpModel",
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "id": "model.combat-fx.ArchonAttackBeam",
+    "name": "archonbeam",
+    "assetPath": "Assets/Effects/Protoss/ArchonBeam/ArchonBeam.m3",
+    "modelDataId": "ArchonAttackBeam",
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  }
+]

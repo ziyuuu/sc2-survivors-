@@ -18,6 +18,7 @@ import {SOURCE_ABILITIES} from '../../data/expansion-units';
 import {weaponFlightSpeed,type WeaponFlight} from '../../simulation/combat/weapon-flight';
 import {COMBAT_FX_PROFILES,combatFxProfile,flightWeaponIdentity,sourceOwnsEvent,sourceHologramDeath,type CombatFxProfile} from './combat-fx-profile';
 import {SourceEffectPlayer,SOURCE_EFFECTS} from './source/player';
+import {drawAncientWeapons} from './ancient-weapons';
 import {sourceFieldScale,sourceLife,sourceSeed} from './source/timeline';
 import type {SourceEffectRequest,SourcePlacement} from './source/types';
 import type {BattleEffects} from './battle-effects';
@@ -55,7 +56,16 @@ export class SourceCombatEffects {
  private enemySpecials=new EnemySpecialSource();
  private stim=new StimPresentation();private stimCues=new Map<string,StimCue>();
  private menuSuspended=false;
- constructor(scene:THREE.Scene,camera:THREE.Camera,private fx:BattleEffects){this.player=new SourceEffectPlayer(scene,camera);this.equipment=new EquipmentEffects(scene);}
+ readonly sourceScene=new THREE.Scene();
+ constructor(scene:THREE.Scene,camera:THREE.Camera,private fx:BattleEffects,sourceParent=scene){sourceParent.add(this.sourceScene);this.player=new SourceEffectPlayer(this.sourceScene,camera);this.equipment=new EquipmentEffects(scene);}
+ private ancientWeapons(w:World,muzzle:Mount,ground:(p:Point)=>number){
+  drawAncientWeapons(w,muzzle,(model,key,age,placement,options)=>this.request(model,key,age,placement,ground,options));
+ }
+ renderAncientLow(w:World,muzzle:Mount){
+  this.sourceScene.visible=w.expedition.race==='protoss'&&w.phase==='battle';
+  if(!this.sourceScene.visible||!this.player.ready)return;
+  this.player.begin(w.time);this.ancientWeapons(w,muzzle,p=>w.terrain?.height(p)??0);this.player.end();
+ }
  load(models?:readonly string[]){return this.player.load(models);}
  resumeAt(w:World){this.serial=w.visualEvents.at(-1)?.serial??0;this.time=w.time;this.run=w.runId??'';this.enemySpecials.resumeAt(w);this.weaponChannels.resumeAt(w);this.stim.resumeAt(w);this.stimCues.clear();}
  reset(){this.serial=0;this.time=0;this.run='';this.echoes=[];this.mounts.clear();this.launched.clear();this.hologramDeaths.clear();this.lifecycle.clear();this.nukes.clear();this.armedLandings.clear();this.weaponChannels.reset();this.player.reset();this.equipment.reset();this.enemySpecials.reset();this.stim.reset();this.stimCues.clear();}
@@ -108,7 +118,7 @@ export class SourceCombatEffects {
     const target=w.body(e.entityId),source=e.hitSourceId===undefined?undefined:w.body(e.hitSourceId),bounds=shieldBounds?.(e)??{center:{x:e.x,y:e.y,z:e.z},radius:Math.max(.7,target?.unitRadius??.7)},profile=COMBAT_FX_PROFILES.get('shield-hit')!;
     this.echoes.push({event:structuredClone(e),profile,mounts:[],life:Math.max(...Object.values(profile.models).flat().map(id=>sourceLife(SOURCE_EFFECTS[id])/rate)),shield:{...bounds,facing:source?Math.atan2(source.x-e.x,source.z-e.z):e.facing,rippleRadius:.7+1.3*Math.max(0,Math.min(1,((e.shieldDamage??5)-5)/40)),directional:!!source}});
    }
-   const profile=e.kind==='skill-heal'&&e.unitType==='queen'?COMBAT_FX_PROFILES.get('queen-heal'):combatFxProfile(e);if(profile&&sourceOwnsEvent(e)){
+   const profile=e.kind==='skill-heal'&&e.unitType==='queen'?COMBAT_FX_PROFILES.get('queen-heal'):combatFxProfile(e);if(profile&&!profile.key.startsWith('arc.')&&sourceOwnsEvent(e)){
     const mount=combatMuzzleSides(profile,e.shotSequence).map(side=>({...muzzle(e,side)}));if(e.attackId)this.mounts.set(e.attackId,mount);
     const life=Math.max(.8,...Object.values(profile.models).flatMap(ids=>ids.map(id=>sourceLife(SOURCE_EFFECTS[id])/rate)));
     const deferredLaunch=e.kind==='attack'&&((e.projectileSpeed??0)>0||w.weaponFlights.some(f=>f.attackId===e.attackId));
@@ -131,7 +141,7 @@ export class SourceCombatEffects {
     }
     const missileReceipt=indexedEvents().missile(e);
     const channelImpact=p?.key==='colossus'||p?.key==='void-ray';
-    if(!duplicate&&p&&source&&!attack?.projectileSpeed&&!missileReceipt&&!channelImpact&&e.weaponHit&&w.time-e.time<1&&!indexedEvents().boreContact(e)){
+    if(!duplicate&&p&&!p.key.startsWith('arc.')&&source&&!attack?.projectileSpeed&&!missileReceipt&&!channelImpact&&e.weaponHit&&w.time-e.time<1&&!indexedEvents().boreContact(e)){
      const receipt={...(attack??this.event(w,source)),time:e.time,serial:e.serial,kind:'projectile-impact' as const,end:{x:e.x,z:e.z},endY:e.y,targetSurface:e.targetSurface,targetFlying:e.flying,targetId:e.entityId};
      this.addImpact(receipt,p);
     }
@@ -141,7 +151,7 @@ export class SourceCombatEffects {
   // has its own native launch time. Reconstruct its source pose without adding a
   // second muzzle at the cycle event or inventing another gameplay receipt.
   for(const flight of w.weaponFlights){
-   if(flight.sixSkill||flight.doomsdayDerived||customDoomsdayShot(doomsdayShotStyle(w,flight.source)))continue;
+   if(flight.source.arcForm||flight.sixSkill||flight.doomsdayDerived||customDoomsdayShot(doomsdayShotStyle(w,flight.source)))continue;
    const p=combatFxProfile(flight.source);if(!p||w.time<flight.start||this.launched.has(flight.id))continue;this.launched.add(flight.id);
    const target=w.body(flight.target),e=this.event(w,{...flight.source,...flight.from},flight.start,'attack',{...flight.lastSeen,flying:target?.flying});
    const sides=p.key==='reaper'&&flight.hits===1?[flight.id%2===0?'Left':'Right']:combatMuzzleSides(p,flight.source.shotSequence),mounts=sides.map(side=>({...muzzle(e,side)}));
@@ -161,7 +171,7 @@ export class SourceCombatEffects {
   // event history is deliberately absent after reload and cannot own a channel.
   for(const u of w.entities.values()){
    const p=combatFxProfile(u),age=w.time-u.lastShotAt,target=u.attackTarget===null?undefined:w.body(u.attackTarget);
-   if(u.hp<=0||p?.kind!=='beam'||p.key==='void-ray'||!target?.hp||(u.shotSequence??0)<=0||age<0||age>(p.key==='interceptor'?.24:Math.max(.24,u.shotInterval+1/60)))continue;
+   if(u.arcForm||u.hp<=0||p?.kind!=='beam'||p.key==='void-ray'||!target?.hp||(u.shotSequence??0)<=0||age<0||age>(p.key==='interceptor'?.24:Math.max(.24,u.shotInterval+1/60)))continue;
    const e=this.event(w,u,u.lastShotAt,'attack',target),from=muzzle(e),end=point(w,target),strength=u.eliteId==='void_ray.1'?1+Math.min(1,Math.max(0,(u.protossEliteCombat?.lastFire??0)-(u.protossEliteCombat?.lockAt??0))/2):1;
    this.routes.add(p.key);
    for(const model of [...p.models.beam??[],...(p.key==='void-ray'?p.models.impact??[]:[])])this.request(model,'channel:'+u.id+':'+u.shotSequence+':'+model,age,{...from,facing:e.facing,end,scale:strength},ground,{loop:true,hostedBeam:true});
@@ -181,7 +191,7 @@ export class SourceCombatEffects {
   for(const [serial,e]of this.armedLandings){const model='JumpLandDust',definition=SOURCE_EFFECTS[model],age=w.time-e.time;if(age>sourceLife(definition)/rate){this.armedLandings.delete(serial);continue;}this.routes.add('armed-landing');this.request(model,'armed-land:'+serial,age,{x:e.x,y:ground(e)+.03,z:e.z,facing:0},ground);}
   for(const e of w.visualEvents)if(e.kind==='support-impact'&&!e.doomsdayEffect&&e.supportVisual==='rear-blast'&&w.time-e.time<1)this.request('SiegeTankSiegedAttackImpact','rear-blast:'+e.serial,w.time-e.time,{x:e.end.x,y:ground(e.end),z:e.end.z,facing:0,scale:e.supportRadius===undefined?1:Math.min(1,e.supportRadius/1.25)},ground);
   for(const f of w.weaponFlights){
-   if(w.time<f.start)continue;
+   if(f.source.arcForm||w.time<f.start)continue;
    if(f.sixSkill){const model=f.sixSkill==='yamato'?'YamatoWeapon':f.sixSkill==='shredder'?'ShredderWeapon':null;
     if(model){
      const target={...f.lastSeen,flying:f.targetFlying},end=point(w,target);
@@ -233,7 +243,7 @@ export class SourceCombatEffects {
   this.enemySpecials.render(w,this.player,ground,this.fx.sourceEventIds);
   this.plague?.renderSources(ground,request=>this.player.add(request,ground));
   this.evolution?.renderSources(ground,request=>this.player.add(request,ground),muzzle);
-  this.player.end();
+  this.ancientWeapons(w,muzzle,ground);this.player.end();
  }
  private echo(w:World,echo:Echo,ground:(p:Point)=>number,muzzle:Mount,bodyPose:BodyPose,indexedEvents:()=>SourceEventIndex){
   const {event:e,profile:p}=echo,age=w.time-e.time,key=echo.key??'event:'+e.serial;this.routes.add(p.key);this.events++;
