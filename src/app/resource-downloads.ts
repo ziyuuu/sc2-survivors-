@@ -15,7 +15,7 @@ export function raceDownloadIds(race:Race,ids:string[]){
 export type DownloadScope='race'|'all';
 export type DownloadPhase='idle'|'running'|'stopping'|'stopped'|'complete'|'error'|'clearing';
 export type DownloadState={phase:DownloadPhase;done:number;total:number;message:string;scope:DownloadScope|null;race:Race|null;availableBytes:number|null};
-type Store=Pick<HttpAssetStore,'manifest'|'prefetch'|'cache'>;
+type Store=Pick<HttpAssetStore,'manifest'|'activeTier'|'gpuTexturesEnabled'|'prefetchRecords'|'prefetch'|'cache'>;
 
 /** Owned by the HUD, never by a settings tab's DOM. Only verified disk files persist. */
 export class ResourceDownloads{
@@ -31,8 +31,16 @@ export class ResourceDownloads{
  get canStart(){return this.allowed&&!this.busy&&this.available;}
  setAllowed(allowed:boolean){this.allowed=allowed;if(!allowed)this.stop();}
  size(scope:DownloadScope,race:Race){
-  const store=this.getStore();if(!store)return {files:0,bytes:0};const key=[store.manifest.release,scope,race].join(':');let result=this.totals.get(key);
-  if(!result){const ids=this.ids(store,scope,race),rows=new Map(ids.map(id=>[store.manifest.assets[id].sha256,store.manifest.assets[id]]));result={files:rows.size,bytes:[...rows.values()].reduce((n,a)=>n+a.bytes,0)};this.totals.set(key,result);}return result;
+  const store=this.getStore();
+  if(!store)return {files:0,bytes:0};
+  const key=[store.manifest.release,store.activeTier,store.gpuTexturesEnabled,scope,scope==='race'?race:''].join(':');
+  let result=this.totals.get(key);
+  if(!result){
+   const rows=store.prefetchRecords(this.ids(store,scope,race));
+   result={files:rows.length,bytes:rows.reduce((sum,row)=>sum+row.bytes,0)};
+   this.totals.set(key,result);
+  }
+  return result;
  }
  private ids(store:Store,scope:DownloadScope,race:Race){const ids=Object.keys(store.manifest.assets);return scope==='all'?ids:raceDownloadIds(race,ids);}
  stop(){if(this.state.phase!=='running')return;this.stopRequested=true;this.state.phase='stopping';this.state.message='完成正在下载的文件后停止';this.onChange();}
