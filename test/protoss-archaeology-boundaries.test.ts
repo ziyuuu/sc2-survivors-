@@ -14,6 +14,24 @@ function arena(){
  w.expedition.familySlots=['high_templar','dark_templar','stalker','zealot'];
  return w;
 }
+
+test('recruited and spirit heroes keep their hero identity after a squad refit',()=>{
+ const w=arena();
+ assert.ok(applyArc(w,'ARC-G02'));assert.ok(w.acquireHero('artanis'));assert.ok(applyArc(w,'ARC-O02'));
+ const spirit=w.expedition.archaeology!.spirit!;
+ for(const id of ['artanis',spirit] as const){
+  const u=w.heroEntity(id)!;assert.ok(u);assert.equal(u.arcForm,undefined,id);
+ }
+ w.restoreRun(w.captureRun());assert.ok(w.heroEntity(spirit));
+});
+
+test('schema 32 restores the old matching squad tag on a real hero without accepting a foreign refit',()=>{
+ const w=arena();assert.ok(applyArc(w,'ARC-G02'));assert.ok(w.acquireHero('artanis'));
+ const hero=w.heroEntity('artanis')!,saved=w.captureRun(),old=saved.state.entities.get(hero.id)!;
+ old.arcForm='stone-guardian';w.restoreRun(saved);
+ assert.equal(w.heroEntity('artanis')?.arcForm,undefined);assert.equal(w.heroEntity('artanis')?.modelKey,'hero.artanis');
+ old.arcForm='dragoon';assert.throws(()=>w.restoreRun(saved),/古兵家族与军籍不符/);
+});
 test('melee in the ten-enemy screen keeps landing swings with both original and refitted weapons',()=>{
  for(const rank of [0,1]){
   const w=scenario({id:'ARC-G02',rank,cargo:'solo'}).world;
