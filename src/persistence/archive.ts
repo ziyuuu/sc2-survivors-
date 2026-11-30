@@ -10,8 +10,10 @@ export interface SaveBundle {profile:string;run:RunSnapshot|null;equipment?:Equi
 export interface SaveArchive {format:'sc2-survivors-save';version:2;savedAt:number;data:Graph;checksum:string}
 export function writeArchive(bundle:SaveBundle,now=Date.now()){
  if(!PermanentProfile.parseJSON(bundle.profile))throw Error('永久档案无效');
- const payload={format:'sc2-survivors-save' as const,version:2 as const,savedAt:now,data:encodeGraph(bundle)};
- return JSON.stringify({...payload,checksum:checksum(JSON.stringify(payload))});
+ const payload=JSON.stringify({format:'sc2-survivors-save',version:2,savedAt:now,data:encodeGraph(bundle)});
+ // Version 2 checksums the JSON object before its final checksum field is added.
+ const sum=checksum(payload);
+ return payload.slice(0,-1)+',"checksum":"'+sum+'"}';
 }
 export function readArchive(raw:string):{bundle:SaveBundle;savedAt:number}{
  if(typeof raw!=='string'||raw.length>32*1024*1024)throw Error('存档文件过大或格式无效');

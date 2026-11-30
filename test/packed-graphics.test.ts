@@ -26,6 +26,33 @@ test('variant is chosen before download; failed upgrade leaves the active tier a
  await assert.rejects(store.urlForTier('world','high'),/校验/);assert.equal(store.activeTier,'low');assert.equal(store.urls.world,old);
  fail=false;await store.urlForTier('world','high');store.commitTier('high');assert.notEqual(store.urls.world,old);store.releaseOldVariants();URL.revokeObjectURL(store.urls.world);
 });
+test('immediate tier re-selection loads live bytes for every alias of a retired URL',async t=>{
+ const resource=(text:string)=>{
+  const sha256=createHash('sha256').update(text).digest('hex');
+  return {url:'assets/'+sha256+'.webp',sha256,bytes:text.length,mime:'image/webp'};
+ };
+ const low=resource('low'),high=resource('high');
+ const row={...high,variants:{low}};
+ const store=new HttpAssetStore({version:1,release:'switch',assets:{body:row,death:row,icon:high}},'https://example.test/',
+  async input=>new Response(String(input).endsWith(low.url)?'low':'high'));
+ store.activeTier='low';
+ await store.prepare(['body','death','icon']);
+ const old=store.urls.body,icon=store.urls.icon;
+ assert.equal(store.urls.death,old);
+ await Promise.all(['body','death','icon'].map(id=>store.urlForTier(id,'high')));
+ store.commitTier('high');
+ const revoke=URL.revokeObjectURL.bind(URL),retired:string[]=[];
+ t.mock.method(URL,'revokeObjectURL',(url:string)=>{retired.push(url);revoke(url);});
+ const during=store.urlForTier('body','low');
+ store.releaseOldVariants();
+ const [body,death]=await Promise.all([during,store.urlForTier('death','low')]);
+ try{
+  assert.equal(body,death);
+  assert.equal(await (await fetch(body)).text(),'low');
+  assert.equal(await (await fetch(icon)).text(),'high');
+  assert.deepEqual(retired,[old]);
+ }finally{for(const url of new Set([...Object.values(store.urls),...store.variantUrls.values()]))revoke(url);}
+});
 test('decode lane bounds concurrent work and continues after failure',async()=>{
  const lane=new PreparationLane(()=>2);let active=0,peak=0;
  const result=await Promise.allSettled(Array.from({length:8},(_,i)=>lane.run(async()=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,2));active--;if(i===2)throw Error('decode');return i;})));

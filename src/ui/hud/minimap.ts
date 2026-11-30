@@ -27,9 +27,13 @@ export function paintMinimapTerrain(d:MapDefinition,terrain:Pick<TerrainQuery,'h
   const gx=Math.floor((p.x+d.origin[0])/d.cellSize),gy=Math.floor((d.origin[1]-p.z)/d.cellSize),i=gy*d.walkWidth+gx,k=(y*side+x)*4;
   let r=6,g=14,b=20;
   if(gx>=0&&gy>=0&&gx<d.walkWidth&&gy<d.walkHeight){
-   const opened=d.reveal[i]>0&&d.reveal[i]<=stage,h=terrain.height(p),walk=d.walk[i]&&d.opening[i]>0;
-   if(!opened){r=12;g=22;b=29;}else if(walk){r=51+h*8;g=65+h*8;b=65+h*7;}else{r=26+h*4;g=32+h*4;b=35+h*4;}
-   if(opened&&walk&&(closed(i-1)||closed(i+1)||closed(i-d.walkWidth)||closed(i+d.walkWidth))){r=67;g=133;b=150;}
+   const opened=d.reveal[i]>0&&d.reveal[i]<=stage,walk=d.walk[i]&&d.opening[i]>0;
+   if(!opened){r=12;g=22;b=29;}
+   else if(walk&&(closed(i-1)||closed(i+1)||closed(i-d.walkWidth)||closed(i+d.walkWidth))){r=67;g=133;b=150;}
+   else {
+    const h=terrain.height(p);
+    if(walk){r=51+h*8;g=65+h*8;b=65+h*7;}else{r=26+h*4;g=32+h*4;b=35+h*4;}
+   }
   }
   pixels[k]=r;pixels[k+1]=g;pixels[k+2]=b;pixels[k+3]=255;
  }

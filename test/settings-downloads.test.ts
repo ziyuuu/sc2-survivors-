@@ -21,6 +21,46 @@ function downloadStore(){
  return {store,disk,pending,requested,release:()=>{pending.splice(0).forEach(release=>release());}};
 }
 
+test('download estimate and verified progress use the selected tier, shared aliases and GPU sidecars',async()=>{
+ const contents=new Map<string,string>();
+ function record(body:string,extension:string,mime:string){
+  const sha256=createHash('sha256').update(body).digest('hex'),url='assets/'+sha256+'.'+extension;
+  contents.set(url,body);
+  return {url,sha256,bytes:Buffer.byteLength(body),mime};
+ }
+ const high=record('HIGHHIGH','glb','model/gltf-binary'),low=record('low','glb','model/gltf-binary');
+ const icon=record('.','png','image/png'),gpu=record('gpu!!','ktx2','image/ktx2');
+ const source={hash:'one-image',family:'color',mime:'image/png'};
+ const model={...high,variants:{low:{...low,imageSources:[source,source]}}};
+ const requests:string[]=[];
+ const store=new HttpAssetStore({version:1,release:'settings-test',assets:{one:model,two:model,icon},gpuTextures:{[source.hash]:gpu}},'https://resource.invalid/',async input=>{
+  const path=new URL(String(input)).pathname.slice(1);
+  requests.push(path);
+  return new Response(contents.get(path));
+ });
+ const disk=new Map<string,ArrayBuffer>();
+ store.cache.get=async hash=>disk.get(hash)??null;
+ store.cache.put=async(hash,bytes)=>{disk.set(hash,bytes);return true;};
+ store.cache.persist=async()=>true;
+ const task=new ResourceDownloads(()=>store);
+ task.setAllowed(true);
+ store.commitTier('high');
+ assert.deepEqual(task.size('all','terran'),{files:2,bytes:9});
+ store.commitTier('low');
+ assert.deepEqual(task.size('all','terran'),{files:2,bytes:4});
+ store.gpuTexturesEnabled=true;
+ assert.deepEqual(task.size('all','terran'),{files:3,bytes:9});
+ const totals:number[]=[];
+ task.onChange=()=>totals.push(task.state.total);
+ await task.start('all','terran');
+ assert.equal(task.state.phase,'complete');
+ assert.equal(task.state.done,9);
+ assert.ok(totals.length>0&&totals.every(total=>total===9));
+ assert.deepEqual(requests.sort(),[low.url,icon.url,gpu.url].sort());
+ store.commitTier('high');
+ assert.deepEqual(task.size('all','terran'),{files:2,bytes:9});
+});
+
 test('download ownership survives tab changes; closing stops new requests, resumes missing files and clears only bytes',async()=>{
  const h=downloadStore(),task=new ResourceDownloads(()=>h.store);task.setAllowed(true);
  assert.equal(task.size('all','terran').files,7);let updates=0;task.onChange=()=>updates++;

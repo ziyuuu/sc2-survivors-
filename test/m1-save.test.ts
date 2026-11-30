@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {World} from '../src/simulation/world';
 import {PermanentProfile} from '../src/simulation/progression/permanent-profile';
 import {writeArchive,readArchive} from '../src/persistence/archive';
+import {checksum,encodeGraph} from '../src/persistence/graph-codec';
 import {SaveRepository,type SaveBackend} from '../src/persistence/save-repository';
 import {RunSession} from '../src/app/run-session';
 import type {Race} from '../src/data/races';
@@ -13,6 +14,25 @@ class MemoryBackend implements SaveBackend {
  async read(){return [...this.slots];}
  async commit(raw:string){if(this.fail)throw Error('disk full');this.slots=[raw,this.slots[0],this.slots[1]];}
 }
+test('checkpoint export serializes its graph once and preserves the version 2 archive bytes',t=>{
+ const world=new World({seed:529,terrain:false,waves:false,sandbox:true});
+ world.start();
+ const bundle={profile:world.permanentProfile.exportJSON(),run:world.captureRun()};
+ const savedAt=1730400000000;
+ const payload={format:'sc2-survivors-save',version:2,savedAt,data:encodeGraph(bundle)};
+ const expected=JSON.stringify({...payload,checksum:checksum(JSON.stringify(payload))});
+ const stringify=JSON.stringify;
+ let graphWrites=0;
+ const probe=t.mock.method(JSON,'stringify',function(...args:Parameters<typeof stringify>){
+  if(args[0]?.format==='sc2-survivors-save'&&args[0].data?.nodes)graphWrites++;
+  return stringify(...args);
+ });
+ const raw=writeArchive(bundle,savedAt);
+ probe.mock.restore();
+ assert.equal(raw,expected);
+ assert.equal(readArchive(raw).savedAt,savedAt);
+ assert.equal(graphWrites,1,'full checkpoint graph serializations');
+});
 test('M1 new archives have one permanent profile, frozen zero talents and preserve 3x4 difficulty',()=>{
  for(const race of ['terran','zerg','protoss'] as Race[])for(const difficulty of ['easy','normal','hard','hell'] as Difficulty[]){
   const w=new World({race,difficulty,terrain:false,waves:false,sandbox:true});w.start();
