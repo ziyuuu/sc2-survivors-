@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "title": "星际幸存者MVP收尾与性能看板",
-  "updated": "2026-11-28",
-  "revision": 588,
+  "updated": "2026-11-30",
+  "revision": 589,
   "baseline": {
     "branch": "main",
     "commit": "be9e2982944314194c6dcc9dcc535bc321749eb4",
@@ -5635,14 +5635,14 @@
     {
       "id": "PROTOSS-ARCHAEOLOGY",
       "title": "神族第三分支「辉煌神灵」开发与验收",
-      "status": "进行中",
+      "status": "已完成",
       "phase": "整合",
       "priority": "用户要求",
       "depends": [],
       "scenes": [],
       "owner": "Codex · 1.4 落地。",
       "historical": false,
-      "updated": "2026-11-28",
+      "updated": "2026-11-30",
       "auditIds": [],
       "problem": "补齐最后一支神族构筑，明确哪些现役整队换装、红蓝紫球各用什么材料，以及精简编制如何影响古代单位。",
       "steps": [
@@ -5661,10 +5661,13 @@
         "PROTOSS_ARCHON_FUSION_20261125.md",
         "PROTOSS_ARCHAEOLOGY_IMPLEMENTATION_SPEC_20261128.md",
         "protoss-archaeology-contract-20261128.json",
-        "../../tools/qa-protoss-archaeology-handoff.mjs"
+        "../../tools/qa-protoss-archaeology-handoff.mjs",
+        "PROTOSS_ARCHAEOLOGY_SEVEN_WEAPONS_REVIEW_20261130.md",
+        "../../reports/qa/protoss-archaeology-seven-review-20261130.md",
+        "../../reports/qa/v14-nine-branch-balance-20261130.md"
       ],
-      "result": "45 张牌 135 档、90 个正反例、七种整队换装、11 套地面神族文字和 16 组事件已定稿。两份工作区逐条核对 30 份源码中的 103 个声明，已交给 1.4 在独立分支实现。",
-      "next": "由 1.4 落地开发、测试七族换装与战场字阵。"
+      "result": "45 张考古卡、七种整队换装及武器、被动、冠器、地面文字阵已接入本地 main 和体积优化版。双版完整回归各 3,707 项通过。九流派同预算实测 153 个竞技场与 54 个战役场景，体积优化版独立复跑 9 组承压结果逐项一致。",
+      "next": "分支强度、自然开局锁支与终局胜场详见同日双版核验。"
     },
     {
       "id": "PROTOSS-UNITY",
@@ -15247,6 +15250,16 @@
         "PROTOSS_ARCHAEOLOGY_IMPLEMENTATION_SPEC_20261128.md",
         "protoss-archaeology-contract-20261128.json",
         "../../reports/qa/protoss-unity-dual-20261128.md"
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "tasks": [
+        "PROTOSS-ARCHAEOLOGY"
+      ],
+      "change": "1.4 考古接入两版，修复石像换装后新招英雄导致的旧档恢复失败。完成九流派单体、地群、空群、承压续航与战役结局数据核验。",
+      "evidence": [
+        "../../reports/qa/v14-nine-branch-balance-20261130.md"
       ]
     }
   ],
