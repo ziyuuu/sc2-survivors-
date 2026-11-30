@@ -1,3 +1,5 @@
+import {av} from '../combat/archaeology-state';
+import {trueMember} from '../combat/unity-roster';
 import type {World} from '../world';
 import type {Entity,Point,Body} from '../types';
 import {eliteMainFactor} from '../combat/terran-elite-runtime';
@@ -6,7 +8,7 @@ import {protossEliteMainFactor} from '../combat/protoss-elite-runtime';
 type Bonus={attribute:string;amount:number};
 function effect(w:World,u:Entity,key:string,index=0){const shot=w.starship.attacks.get(u);return shot?.effects.filter(e=>e.key===key).reduce((sum,e)=>sum+(e.values[index]??0),0)??0;}
 /** Only explicit native weapon areas call this; range, target search, skills and equipment blasts never do. */
-export function equipmentAreaRadius(w:World,u:Entity,radius:number){return radius*(1+effect(w,u,'weapon_area'));}
+export function equipmentAreaRadius(w:World,u:Entity,radius:number){return radius*(1+effect(w,u,'weapon_area'))*(w.expedition?.archaeology&&trueMember(w,u)?1+av(w,'W03','areaPct')/100:1);}
 export function equipmentAreaFactor(w:World,u:Entity){return 1+effect(w,u,'weapon_area',1);}
 export function equipmentAreaBonuses(w:World,u:Entity,bonuses:readonly Bonus[]){const f=equipmentAreaFactor(w,u);return bonuses.map(b=>({...b,amount:b.amount*f}));}
 export function equipmentAreaHit(w:World,u:Entity,target:Body,damage:number,bonuses:Bonus[],hits=1,shieldBonus=0,primary=true,crit=1,frozen?:Parameters<World['attackHit']>[8]){const factor=equipmentAreaFactor(w,u);w.attackHit(u,target,damage*factor,equipmentAreaBonuses(w,u,bonuses),hits,shieldBonus*factor,primary,crit,frozen);}

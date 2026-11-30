@@ -1,3 +1,4 @@
+import {validateArc,type ArcState} from './combat/archaeology-state';
 import {validateUnity,type UnityState} from './combat/unity-state';
 import {validatePsionic,type PsionicState} from './combat/psionic-state';
 import {validatePlague,type PlagueState} from './combat/plague-state';
@@ -37,6 +38,7 @@ export interface ExpeditionState {
  build?:BuildProgress;
  doomsday?:DoomsdayState;
  bio?:BioState;
+ archaeology?:ArcState;
  unity?:UnityState;
  psionic?:PsionicState;
  plague?:PlagueState;
@@ -93,7 +95,7 @@ export function validateExpedition(s:ExpeditionState,tick=-1){
  if(s.zergSixSeatCooldowns!==undefined&&(!s.zergSixSeatCooldowns||s.race!=='zerg'||Array.isArray(s.zergSixSeatCooldowns)||typeof s.zergSixSeatCooldowns!=='object'||Object.entries(s.zergSixSeatCooldowns).some(([family,seats])=>!isZergSixFamily(family)||!seats||typeof seats!=='object'||Array.isArray(seats)||Object.entries(seats).some(([slot,c])=>!/^\d+$/.test(slot)||!Number.isSafeInteger(Number(slot))||!c||![c.ability,c.shell,c.weapon].every(v=>Number.isFinite(v)&&v>=0)))))throw Error('虫群编制冷却无效');
  if(s.zergSixClouds&&(!Array.isArray(s.zergSixClouds)||s.zergSixClouds.some(c=>!c||!Number.isSafeInteger(c.source)
   ||![c.point?.x,c.point?.z,c.next,c.damage].every(Number.isFinite)||c.damage<0||!Number.isInteger(c.remaining)||c.remaining<1||c.remaining>5)))throw Error('飞蛇腐蚀云状态无效');
- validateArmedSupport(s.support?.armed,tick);validateDoomsdayState(s.doomsday);validateBioState(s.bio);validateZergSwarmState(s.zergSwarm,s.race);validateEvolution(s.evolution,s.race);validatePlague(s.plague,s.race);validateUnity(s.unity,s.race);validatePsionic(s.psionic,s.race);validateBuildProgress(s.build,s.support,s.doomsday,s.bio,s.zergSwarm,s.race,s.evolution,s.plague,s.psionic,s.unity);
+ validateArmedSupport(s.support?.armed,tick);validateDoomsdayState(s.doomsday);validateBioState(s.bio);validateZergSwarmState(s.zergSwarm,s.race);validateEvolution(s.evolution,s.race);validatePlague(s.plague,s.race);validateArc(s.archaeology,s.race);validateUnity(s.unity,s.race);validatePsionic(s.psionic,s.race);validateBuildProgress(s.build,s.support,s.doomsday,s.bio,s.zergSwarm,s.race,s.evolution,s.plague,s.psionic,s.unity,s.archaeology);
  if(s.heroRewardsUnlocked!==undefined&&typeof s.heroRewardsUnlocked!=='boolean')throw Error('英雄奖励开放状态无效');
  if(s.firstBossLoot!==undefined){const p=s.firstBossLoot,r=p?.reward,e=r?.expeditionEffect;
   if(!p||typeof p.consumed!=='boolean'||!r||r.sold||[r.minerals,r.gas,r.baseMinerals,r.baseGas].some(n=>n!==0)||!['purple','orange'].includes(r.rarity)||!e||!(e.kind==='hero'&&p.variant===null&&HEROES[e.heroId as HeroId]?.race===s.race||e.kind==='elite'&&p.variant!==null&&ELITES[p.variant]?.family===e.family&&(FAMILIES_BY_RACE[s.race] as readonly string[]).includes(e.family)||e.kind==='resource'&&p.variant===null&&e.minerals===250&&e.gas===100&&e.fallback))throw Error('首关首领奖励计划无效');

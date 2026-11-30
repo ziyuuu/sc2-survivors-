@@ -12,7 +12,7 @@ export function displayLoadModelKey(key:string,type:string){return type==='purif
 /** Bodies, weapon attachments, corpses and diagnostic inspection share this resolver. */
 export function displayModelKey(unit:{eliteId?:EliteId;heroId?:string;modelKey?:string;unitType:string;doomsdayArmor?:boolean;doomsday?:{heroArmor?:unknown}}){
  if(unit.heroId&&(unit.doomsday?.heroArmor||unit.doomsdayArmor))return 'thor';
- if(unit.modelKey==='interceptor')return unit.modelKey;
+ if(unit.modelKey==='interceptor'||unit.modelKey?.startsWith('arc.'))return unit.modelKey;
  // Equipment can deliver the native air-hero unit type without hero ownership.
  // Its art still belongs to the same original model; no gameplay identity is added.
  if(!unit.modelKey&&unit.unitType==='yamato_battlecruiser')return 'hero.yamato_battlecruiser';
@@ -22,8 +22,10 @@ export function displayModelKey(unit:{eliteId?:EliteId;heroId?:string;modelKey?:
  if(profile&&unit.modelKey?.startsWith(profile.model+'.'))return unit.modelKey;
  return profile?.model??unit.modelKey??unit.unitType;
 }
-type DisplayUnit=Pick<Entity,'eliteId'|'heroId'|'modelKey'|'unitType'|'nativeMode'|'mode'|'action'>&{doomsdayArmor?:boolean;doomsday?:Entity['doomsday']};
+type DisplayUnit=Pick<Entity,'arcSphere'|'arcForm'|'eliteId'|'heroId'|'modelKey'|'unitType'|'nativeMode'|'mode'|'action'>&{doomsdayArmor?:boolean;doomsday?:Entity['doomsday']};
 export function displayActiveModelKey(unit:DisplayUnit){
+ if(unit.arcSphere)return 'arc.archon';
+ if(unit.arcForm)return 'arc.'+unit.arcForm;
  const base=displayModelKey(unit);if(unit.heroId||unit.modelKey==='interceptor')return base;
  if(unit.unitType==='tank')return base+(unit.action==='sieging'||unit.action==='unsieging'?'.morph':unit.mode==='siege'?'.siege':'');
  const form=unit.nativeMode&&eliteVisualProfile(unit)?.forms[unit.nativeMode];if(form)return form;

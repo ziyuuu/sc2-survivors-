@@ -1,0 +1,131 @@
+[
+  {
+    "id": "model.arc.dragoon",
+    "name": "dragoon_void",
+    "sourceActor": "Dragoon",
+    "sourceModel": "Dragoon",
+    "assetPath": "Assets/Units/Protoss/Dragoon_Void/Dragoon_Void.m3"
+  },
+  {
+    "id": "model.arc.stone-guardian",
+    "name": "stonezealot",
+    "sourceActor": "StoneZealot",
+    "sourceModel": "StoneZealot",
+    "assetPath": "Assets/Units/Protoss/StoneZealot/StoneZealot.m3"
+  },
+  {
+    "id": "model.arc.energizer",
+    "name": "sentry_purifier",
+    "sourceActor": "SentryPurifier",
+    "sourceModel": "SentryPurifier",
+    "assetPath": "Assets/Units/Protoss/Sentry_Purifier/Sentry_Purifier.m3"
+  },
+  {
+    "id": "model.arc.scout",
+    "name": "scout",
+    "sourceActor": "Scout",
+    "sourceModel": "Scout",
+    "assetPath": "Assets/Units/Protoss/Scout/Scout.m3"
+  },
+  {
+    "id": "model.arc.megalith",
+    "name": "purifier_disruptor",
+    "sourceActor": "MegalithCutter",
+    "sourceModel": "MegalithCutter",
+    "assetPath": "Assets/Buildings/Protoss/Purifier_Disruptor/Purifier_Disruptor.m3"
+  },
+  {
+    "id": "model.arc.ascendant",
+    "name": "hightemplar_taldarimex3",
+    "sourceActor": "HighTemplarTaldarim",
+    "sourceModel": "HighTemplarTaldarim",
+    "assetPath": "Assets/Units/Protoss/HighTemplar_TaldarimEx3/HighTemplar_TaldarimEx3.m3"
+  },
+  {
+    "id": "model.arc.wrathwalker",
+    "name": "colossus_taldarimex3",
+    "sourceActor": "ColossusTaldarim",
+    "sourceModel": "ColossusTaldarim",
+    "assetPath": "Assets/Units/Protoss/Colossus_TaldarimEx3/Colossus_TaldarimEx3.m3"
+  },
+  {
+    "id": "model.arc.archon",
+    "name": "archon",
+    "sourceActor": "Archon",
+    "sourceModel": "Archon",
+    "assetPath": "Assets/Units/Protoss/Archon/Archon.m3",
+    "requiredAnimations": [
+      "Assets/Units/Protoss/Archon_SwarmAnims/Archon_SwarmAnims.m3a"
+    ]
+  },
+  {
+    "id": "model.arc.fort",
+    "name": "darkprotossturret_shakuras",
+    "sourceActor": "KhaydarinMonolith",
+    "sourceModel": "KhaydarinMonolith",
+    "assetPath": "Assets/Buildings/Protoss/DarkProtossTurretEx2_Shakuras/DarkProtossTurretEx2_Shakuras.m3"
+  },
+  {
+    "id": "model.arc.dragoon.death",
+    "name": "dragoon_void_death",
+    "sourceActor": "DragoonDeath",
+    "sourceModel": "DragoonDeath",
+    "assetPath": "Assets/Units/Protoss/Dragoon_Void_Death/Dragoon_Void_Death.m3"
+  },
+  {
+    "id": "model.arc.stone-guardian.death",
+    "name": "stonezealotdeath",
+    "sourceActor": "SentinelDeath",
+    "sourceModel": "SentinelDeath",
+    "assetPath": "Assets/Units/Protoss/StoneZealotDeath/StoneZealotDeath.m3"
+  },
+  {
+    "id": "model.arc.energizer.death",
+    "name": "sentry_purifier_death",
+    "sourceActor": "SentryPurifierDeath",
+    "sourceModel": "SentryPurifierDeath",
+    "assetPath": "Assets/Units/Protoss/Sentry_Purifier_Death/Sentry_Purifier_Death.m3"
+  },
+  {
+    "id": "model.arc.scout.death",
+    "name": "scoutdeath",
+    "sourceActor": "ScoutDeath",
+    "sourceModel": "ScoutDeath",
+    "assetPath": "Assets/Units/Protoss/ScoutDeath/ScoutDeath.m3"
+  },
+  {
+    "id": "model.arc.megalith.death",
+    "name": "purifier_disruptor_death",
+    "sourceActor": "MegalithCutterDeath",
+    "sourceModel": "MegalithCutterDeath",
+    "assetPath": "Assets/Units/Protoss/Purifier_Disruptor_Death/Purifier_Disruptor_Death.m3"
+  },
+  {
+    "id": "model.arc.ascendant.death",
+    "name": "hightemplar_taldarim_death",
+    "sourceActor": "HighTemplarTaldarimDeath",
+    "sourceModel": "HighTemplarTaldarimDeath",
+    "assetPath": "Assets/Units/Protoss/HighTemplar_Taldarim_Death/HighTemplar_Taldarim_Death.m3"
+  },
+  {
+    "id": "model.arc.wrathwalker.death",
+    "name": "colossus_taldarim_death",
+    "sourceActor": "ColossusTaldarimDeath",
+    "sourceModel": "ColossusTaldarimDeath",
+    "assetPath": "Assets/Units/Protoss/Colossus_Taldarim_Death/Colossus_Taldarim_Death.m3"
+  },
+  {
+    "id": "model.arc.archon.death",
+    "name": "archondeath",
+    "sourceActor": "ArchonDeath",
+    "sourceModel": "ArchonDeath",
+    "assetPath": "Assets/Units/Protoss/ArchonDeath/ArchonDeath.m3"
+  },
+  {
+    "id": "model.arc.fort.death",
+    "name": "darkprotossturretex2_shakuras_death",
+    "sourceActor": "KhaydarinMonolithDeath",
+    "sourceModel": "KhaydarinMonolithDeath",
+    "assetPath": "Assets/Buildings/Protoss/DarkProtossTurretEx2_Shakuras_Death/DarkProtossTurretEx2_Shakuras_Death.m3"
+  }
+]

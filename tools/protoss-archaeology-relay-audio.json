@@ -1,0 +1,12 @@
+[
+  {
+    "id": "sc2.arc.SentryPurifier_ChronoBeam_01",
+    "path": "Assets/Sounds/SentryPurifier_ChronoBeam_01.wav",
+    "module": "campaigns/void.sc2campaign"
+  },
+  {
+    "id": "sc2.arc.SentryPurifier_ChronoBeam_End_01",
+    "path": "Assets/Sounds/SentryPurifier_ChronoBeam_End_01.wav",
+    "module": "campaigns/void.sc2campaign"
+  }
+]

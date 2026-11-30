@@ -7,6 +7,9 @@ export interface AnimationProfile {
 }
 const basic=(note?:string):AnimationProfile=>({idle:['Stand'],move:['Walk','Run'],attack:['Attack'],skill:['Spell'],note});
 export const ANIMATION_PROFILES:Record<string,AnimationProfile>={
+ // StoneZealot's Attack 05 barely moves its forearms. Its original Spell
+ // sequence raises the shoulders and drives both fists across the front.
+ 'arc.stone-guardian':{...basic(),attack:['Spell']},
  reaper:basic(),zealot:basic(),adept:basic('Long source Attack is sampled at natural speed, never compressed to fit the weapon period; exact actor segment remains a visual acceptance item.'),
  stalker:{...basic(),ready:['Stand Ready']},sentry:basic(),immortal:basic(),phoenix:basic('Source Attack has only one animated channel; weapon effects carry most of the firing readout.'),
  high_templar:{...basic('Spell A projectile / Spell storm presentation adaptation; original actor mapping requires visual verification.'),attack:['Attack','Spell A'],skill:['Spell']},

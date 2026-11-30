@@ -1,3 +1,4 @@
+import {av} from './archaeology-state';
 import {protossProfiles,protossSix,PURIFICATION_NOVA as NOVA,REAVER_MAGAZINE} from '../../data/protoss-six';
 import type {World} from '../world';
 import type {Body,Entity,Point} from '../types';
@@ -119,7 +120,7 @@ export function novaAim(w:World,caster:Entity,targets:Entity[]){
  return best;
 }
 export function sixTick(w:World,u:Entity){
- if(u.team!=='player'||!protossSix(u.unitType))return;
+ if(u.arcSphere||u.arcForm||u.team!=='player'||!protossSix(u.unitType))return;
  if(u.unitType==='dark_templar'){u.cloaked=true;return;}
  if(u.unitType==='reaver'){
   const m=member(u);
@@ -171,7 +172,7 @@ export function sixFire(w:World,u:Entity,t:Body,crit:number){
 }
 function scarabImpact(w:World,p:WeaponFlight,t:Body|undefined){
  if(t&&!t.flying)w.attackHit(p.source,t,p.damage,p.bonuses,1,0,true,p.crit);
- const scale=1+param(w,'N04','remoteAreaPct')/100;
+ const scale=(1+param(w,'N04','remoteAreaPct')/100)*(1+av(w,'W03','areaPct')/100);
  if(scale>1)cue(w,'N04','center',site(p.source),site(p.point),p.damage,p.attackId,2.2*scale);
  for(const e of nearby(w,p.point,2.2*scale).filter(e=>e.id!==t?.id&&!e.flying)){
   const band=protossProfiles.reaver.weapons[0];if(!('splash' in band))continue;

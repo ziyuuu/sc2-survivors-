@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {AnimationMixer,Box3,Matrix4,Quaternion,Vector3} from 'three';
+import {emissionSurface} from './m3-emission-surface.mjs';
 import {adaptM3Scene} from './m3-scene.mjs';
 import {normalizeBoneBindings} from './m3-animation-bindings.mjs';
 import {decodeMaterialDds} from './material-dds.mjs';
@@ -15,7 +16,9 @@ import {convertMaterialPixels} from './m3-materials.mjs';
 const argument=(name,fallback)=>process.argv.find(a=>a.startsWith(name+'='))?.slice(name.length+1)??fallback;
 const sha=b=>createHash('sha256').update(b).digest('hex'),out=argument('--out','reports/local/combat-effects-20261012'),append=process.argv.includes('--append');
 const parser=await import(pathToFileURL(path.resolve('.cache/visual-restoration-reader/m3-loader.js')).href);
-const sourceMap=JSON.parse(await fs.readFile(out+'/source-map.json','utf8'));
+const modelList=argument('--models',null);
+const sourceMap=modelList?{routes:[],models:JSON.parse(await fs.readFile(modelList,'utf8'))}:JSON.parse(await fs.readFile(out+'/source-map.json','utf8'));
+if(modelList)await fs.mkdir(out,{recursive:true});
 const originals=JSON.parse((await fs.readFile(argument('--dependencies','tools/combat-effects-dependencies.json'),'utf8')).replace(/^\uFEFF/,''));
 const known=new Map(originals.map(r=>[(r.requestedFile??r.installFile).toLowerCase(),r])),sources=new Map(),records=new Map(),profiles={},issues=[],unsupportedLayers=[];
 if(append){const prior=JSON.parse(await fs.readFile('deploy/runtime/combat-effects.json','utf8'));for(const record of prior.records)records.set(record.id,record);Object.assign(profiles,JSON.parse(await fs.readFile('src/render/effects/source/catalog.json','utf8')));}
@@ -29,7 +32,15 @@ async function textures(filename,normal=false){const file='assets/private/dds/'+
 const value=v=>typeof v==='number'?v:v?Object.fromEntries(['x','y','z','w','r','g','b','a'].filter(k=>typeof v[k]==='number').map(k=>[k,v[k]])):null;
 const ref=v=>v?{id:v.header.id,interpolation:v.header.interpolation,flags:v.header.flags,default:value(v.default)}:null;
 for(const m of sourceMap.models){
- if(append&&profiles[m.modelDataId])throw Error('Append cannot replace an existing source definition '+m.modelDataId);
+ if(append&&profiles[m.modelDataId]){
+  const row=known.get('assets/private/m3/'+path.posix.basename(m.assetPath).toLowerCase());
+  if(modelList&&row&&profiles[m.modelDataId].sourceSha256===row.sha256){
+   const missing=profiles[m.modelDataId].particles.filter(p=>p.emit_shape===7&&!p.emissionSurface);
+   if(missing.length){const sections=await parser.loadM3FromFile(path.resolve(row.installFile));assert.equal(sha(await fs.readFile(row.installFile)),row.sha256);for(const p of missing)p.emissionSurface=emissionSurface(sections,parser,p);}
+   continue;
+  }
+  throw Error('Append cannot replace an existing source definition '+m.modelDataId);
+ }
  const filename=path.posix.basename(m.assetPath).toLowerCase(),file='assets/private/m3/'+filename,bytes=await source(file),s=await parser.loadM3FromFile(path.resolve(known.get(file.toLowerCase()).installFile));
  const get=r=>s.getSectionByReference(r)?.content??[],str=r=>String.fromCharCode(...get(r)).replaceAll('\0','');
  const clean=v=>{if(v===null||v===undefined)return null;if(typeof v==='number')return Number.isFinite(v)?v:null;if(typeof v!=='object')return v;if(v.header&&'default'in v)return ref(v);if('entries'in v&&'index'in v)return get(v).map(clean);if(Array.isArray(v))return v.map(clean);return Object.fromEntries(Object.entries(v).filter(([k])=>k!=='desc'&&!k.startsWith('__')).map(([k,x])=>[k,clean(x)]));};
@@ -66,6 +77,7 @@ for(const m of sourceMap.models){
   }
  }
  const particles=get(s.model.particle_systems).map(clean),copies=get(s.model.particle_copies).map(clean),ribbons=get(s.model.ribbons).map(clean);
+ for(const p of particles)if(p.emit_shape===7)p.emissionSurface=emissionSurface(s,parser,p);
  const compositeIds=new Set(composites.flatMap(c=>c.parts.map(p=>p.alpha?.id))),compositeTracks=stcs.flatMap(c=>tracks(c).filter(t=>compositeIds.has(t.id)).map(t=>({name:str(c.name),...t})));
  const profile={source:filename,sourceSha256:sha(bytes),glbSha256,materials,composites,compositeTracks,clips,animationSources};
  profiles[m.modelDataId]={id:m.modelDataId,source:known.get(file.toLowerCase()).installFile,sourceSha256:sha(bytes),scale:m.scale,glbId,referenceBounds,materialProfile:profile,bones,materialReferences:refs,displacementMaterials,particles,copies,ribbons,projections:get(s.model.projections).map(clean),forces:get(s.model.forces).map(clean),billboards:get(s.model.billboards).map(clean),attachments:parser.buildAttachmentPoints(s.model,s)};

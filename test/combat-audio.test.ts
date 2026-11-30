@@ -1,3 +1,5 @@
+import ancientAssets from '../deploy/runtime/protoss-archaeology-assets.json';
+import relayCues from '../tools/protoss-archaeology-relay-audio.json';
 import protossAssets from '../deploy/runtime/protoss-six-assets.json';
 import protossCues from '../tools/protoss-six-audio.json';
 import test from 'node:test';
@@ -33,6 +35,7 @@ test('all audio routes resolve to original banks, with distinct hero ability fee
  for(const rows of [SOUND_DATA.deaths,SOUND_DATA.special])for(const [key,ids]of Object.entries(rows))for(const id of ids)assert.ok(banks.has(id),key+':'+id);
  const zergAssets=new Set(ZERG_SIX_ASSETS.filter(a=>a.kind==='audio').map(a=>a.id));
  const protossSamples=new Set(protossCues.filter(c=>protossAssets.some(a=>a.kind==='audio'&&a.id==='audio.'+c.id)).map(c=>c.id));
+ for(const cue of relayCues){assert.ok(ancientAssets.some(a=>a.id==='audio.'+cue.id&&a.kind==='audio'&&a.sourcePath.endsWith(cue.path)));protossSamples.add(cue.id);}
  const zergSamples=new Set(ZERG_SIX_AUDIO.map(a=>a.asset));
  for(const id of Object.values(ZERG_SIX_SOUND_CUES))assert.ok(banks.has(id),id);
  for(const b of Object.values(SOUND_DATA.banks))assert.ok(b.samples.length&&b.samples.every(s=>/^sc2\.source\.[a-f0-9]{24}$/.test(s.asset)||protossSamples.has(s.asset)||zergSamples.has(s.asset)&&zergAssets.has('audio.'+s.asset)),b.id);

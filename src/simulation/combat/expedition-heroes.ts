@@ -1,3 +1,5 @@
+import {av} from './archaeology-state';
+import {arcStats} from './archaeology-forms';
 import {unityCast,unityImpact} from './unity-music';
 import {unityValue} from './unity-state';
 
@@ -46,12 +48,12 @@ export const heroModelReady=(id:HeroId)=>RUNTIME_ASSETS.some(asset=>asset.id===`
 export function heroAtSlot(w:Pick<World,'heroes'>,slot:number):HeroId|undefined{return Number.isInteger(slot)&&slot>=0&&slot<3?[...w.heroes.keys()][slot]:undefined;}
 export function canAcquireExpeditionHero(w:World,id:HeroId,available=heroModelReady):boolean{
  if(w.expedition?.evolution?.hero&&id!==w.expedition.evolution.hero)return false;
- if(identityReserved(w,'hero',id)||!w.expedition||!Object.hasOwn(HEROES,id)||HEROES[id].race!==w.expedition.race)return false;
- const owned=w.heroes.get(id);return owned?owned.rank<Math.max(5,equipmentValue(w,'hero_cap')):w.heroes.size+equipmentReservedHeroSeats(w)+reservedHeroSeats(w)<3&&available(id);
+ if(w.expedition?.archaeology?.spirit===id||identityReserved(w,'hero',id)||!w.expedition||!Object.hasOwn(HEROES,id)||HEROES[id].race!==w.expedition.race)return false;
+ const owned=w.heroes.get(id);return owned?owned.rank<Math.max(5,equipmentValue(w,'hero_cap')):(w.heroes.size-Number(!!w.expedition.archaeology?.spirit))+equipmentReservedHeroSeats(w)+reservedHeroSeats(w)<3&&available(id);
 }
 export function refreshExpeditionHero(w:World,u:Entity,fill=false):boolean{
  if(!w.expedition||!u.heroId)return false;
- const previousFraction=u.hp/Math.max(1,u.maxHp);
+ const previousFraction=u.hp/Math.max(1,u.maxHp),previousShield=u.maxShield?(u.shield??0)/u.maxShield:1;
  detachEquipmentStats(w,u);detachBioStats(u);
  const oldPools={hp:u.hp,maxHp:u.maxHp,shield:u.shield??0,maxShield:u.maxShield??0,factor:u.teamAuraFactors},ground=groundHeroBuff(w,u);const ea=eliteFriendlyAura(w,u),za=zergEliteFriendlyAura(w,u),oldEliteHp=(u.eliteHpAuraFactor??1)*(u.zergEliteHpAuraFactor??1);const data=HEROES[u.heroId],modern=isProtossHero(u.heroId)?protossHeroGrowth(u.rank):isZergHero(u.heroId)?zergHeroGrowth(u.rank):terranHeroGrowth(u.rank),growth={health:modern.health,armor:modern.armor,damage:modern.damage,attackSpeed:1/modern.period},adapt=isProtossHero(u.heroId)?protossStats(w,u):dehakaStats(u),aura=heroAura(w,u),lostHp=(u.maxHp-u.hp)/oldEliteHp,lostShield=(u.maxShield??0)-(u.shield??0),lostTalentShield=(u.maxTalentShield??0)-(u.talentShield??0);
  u.race=data.race;u.team='player';u.owner='terran';u.attributes=[...data.attributes];if(u.flying!==!!data.flying)w.hash.invalidatePlanes();u.flying=!!data.flying;
@@ -69,6 +71,7 @@ export function refreshExpeditionHero(w:World,u:Entity,fill=false):boolean{
  u.unitRadius=(data.flying?SC2_UNITS[data.baseFamily].unitRadius:.45)*TUNING.unitScale;u.movementRadius=u.unitRadius;
  heroState(u);u.cloaked??=false;bioStats(w,u,fill);applyDoomsdayStats(w,u);applyEquipmentStats(w,u,fill);refreshHeroArmor(w,u);refreshDoomsdayPools(w,u);
  if(w.expedition.evolution?.hero===u.heroId){const n=maturity(w.expedition.evolution);u.maxHp*=1.5+.5*n;u.hp=u.maxHp*(fill?1:previousFraction);u.weaponDamage*=1.25+.25*n;u.healRate*=1.2+.2*n;}
+ if(w.expedition.archaeology){arcStats(w,u);u.hp=u.maxHp*(fill?1:previousFraction);u.shield=(u.maxShield??0)*(fill?1:previousShield);}
  return true;
 }
 export function deployExpeditionHero(w:World,record:HeroRecord,revival:boolean):boolean{
@@ -159,7 +162,7 @@ export function castEquipmentHero(w:World,source:Entity,record:HeroRecord,target
 function castHeroSource(w:World,source:Entity,record:HeroRecord,battleView?:BattleView,selected?:Body,unique=true):boolean{
  const id=record.id,target=selected??(id==='tosh'?toshTargets(w,source,battleView!)[0]:castTarget(w,id,source)),data=HEROES[id];if(!target)return false;const serial=w.nextId++;
  const talents=talentModifiers(w,source,'hero');record.skillReady=w.time+data.cooldown*(1-(talents.abilityCooldownReductionPct??0));source.lastSkillAt=w.time;
- const base:ExtendedCast={beganAt:w.time,rank:record.rank,id:serial,hero:id,source:source.id,target:target.id,origin:{x:source.x,z:source.z},point:{x:target.x,z:target.z},at:w.time+data.delay,damage:data.skillDamage*(w.expedition.evolution?.hero===id?1.2+.2*maturity(w.expedition.evolution):1)*(isProtossHero(id)?protossHeroGrowth(record.rank).skill/9200:isZergHero(id)?zergHeroGrowth(record.rank).skill/9200:terranHeroGrowth(record.rank).skill/9200)*(1+(talents.abilityDamagePct??0))*equipmentOutputFactor(w,source.id)*equipmentNativeFactor(w,source),phase:'impact'};
+ const base:ExtendedCast={beganAt:w.time,rank:record.rank,id:serial,hero:id,source:source.id,target:target.id,origin:{x:source.x,z:source.z},point:{x:target.x,z:target.z},at:w.time+data.delay,damage:data.skillDamage*(w.expedition.archaeology?.spirit===id?1+av(w,'O02','statPct')/100:1)*(w.expedition.evolution?.hero===id?1.2+.2*maturity(w.expedition.evolution):1)*(isProtossHero(id)?protossHeroGrowth(record.rank).skill/9200:isZergHero(id)?zergHeroGrowth(record.rank).skill/9200:terranHeroGrowth(record.rank).skill/9200)*(1+(talents.abilityDamagePct??0))*equipmentOutputFactor(w,source.id)*equipmentNativeFactor(w,source),phase:'impact'};
  let shieldScale=1;
  if(w.expedition.unity&&isProtossHero(id)){
   if(source.temporaryKind==='unity-echo'){shieldScale=unityValue(w,'O01','powerPct')*.01;base.damage*=shieldScale;}
@@ -193,6 +196,7 @@ function slow(w:World,target:Body,amount:number,seconds:number){
  else entity.moveSlowUntil=Math.max(entity.moveSlowUntil??0,w.time+seconds);
 }
 function affectedArea(w:World,cast:HeroCast,radius:number):Body[]{
+ if(w.expedition.archaeology?.spirit===cast.hero)radius*=1+av(w,'O02','areaPct')/100;
  const result:Body[]=[],seen=new Set<number>();const add=(body:Body)=>{
   if(body.owner==='zerg'&&body.hp>0&&distance(body,cast.point)<=radius+body.unitRadius&&(!w.terrain||w.terrain.lineOfFire(cast.point,body,false,body.flying)))result.push(body);
  };w.hash.query(cast.point,radius+3,body=>{if(!seen.has(body.id)){seen.add(body.id);add(body);}},'zerg');

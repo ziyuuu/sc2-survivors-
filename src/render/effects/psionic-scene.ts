@@ -1,3 +1,5 @@
+import {drawArcBattle,type ArcMount} from './archaeology-battle';
+import {drawArcGlyphs,redInscription} from './archaeology-glyphs';
 import {drawUnity} from './unity-card-art';
 import type {UnityShort} from '../../data/protoss-unity';
 import type {V} from './psionic-ribbons';
@@ -17,6 +19,11 @@ import {localCrystal,param} from '../../simulation/combat/psionic-state';
 type Surface=THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>;
 /** Batches are reused on replay. All positions and deadlines come from the simulation. */
 export class PsionicScene {
+ private corona?:THREE.Texture;private coronaLoad?:Promise<void>;private shells:THREE.Sprite[]=[];
+ prepareArchon(){
+  return this.coronaLoad??=(async()=>{const id='fx.arc.archon.corona';await prepareEmbeddedAssetIds([id]);const url=assetUrl(id);if(!url)throw Error(id);
+   this.corona=await new ManagedTextureLoader().loadAsync(url);this.corona.colorSpace=THREE.SRGBColorSpace;})().catch(e=>{this.coronaLoad=undefined;throw e;});
+ }
  private textures:THREE.Texture[]=[];
  private planes:Surface[]=[];
  private geometry=new THREE.PlaneGeometry();
@@ -46,8 +53,17 @@ export class PsionicScene {
    const tex=await new ManagedTextureLoader().loadAsync(url);tex.colorSpace=THREE.SRGBColorSpace;return tex;
   }));
  }
- render(w:World,ground:(p:Point)=>number,camera:THREE.Camera,low:boolean,visible:(p:Point)=>boolean,mount:ShotMount,shoulders?:V[],beamTime=w.time){
-  this.visibleCards.clear();this.ink.begin(camera);drawCardBattle(this.ink,w,ground,low,visible,this.visibleCards,mount);drawUnity(this.ink,w,ground,low,visible,this.unityCards,shoulders,beamTime);this.ink.finish();
+ render(w:World,ground:(p:Point)=>number,camera:THREE.Camera,low:boolean,visible:(p:Point)=>boolean,mount:ShotMount,shoulders?:V[],beamTime=w.time,arcMount?:ArcMount){
+  this.visibleCards.clear();this.ink.begin(camera);drawCardBattle(this.ink,w,ground,low,visible,this.visibleCards,mount);drawUnity(this.ink,w,ground,low,visible,this.unityCards,shoulders,beamTime);drawArcGlyphs(this.ink,w,ground,low,visible,arcMount);drawArcBattle(this.ink,w,ground,low,visible,arcMount);this.ink.finish();
+  let shellCount=0;
+  if(w.expedition.archaeology)for(const u of w.combatAllies)if(u.arcSphere&&u.hp>0&&visible(u)){
+   if(!this.corona){void this.prepareArchon();continue;}
+   let shell=this.shells[shellCount++];if(!shell){shell=new THREE.Sprite(new THREE.SpriteMaterial({map:this.corona,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));this.shells.push(shell);this.scene.add(shell);}
+   shell.visible=true;shell.position.set(u.x,ground(u)+1.05,u.z);const pulse=1+.044*Math.sin(w.time*4.1+u.id);
+   shell.scale.set(2.75*pulse,3.02*pulse,1);shell.material.color.setHex(u.arcSphere.kind==='purple'?0xae5af7:u.arcSphere.kind==='red'?0xf54457:0x59aaff);const writing=u.arcSphere.kind==='red'&&redInscription(w,u.id,u.bornAt);
+   shell.material.opacity=writing ? .38 : .83;
+  }
+  for(let i=shellCount;i<this.shells.length;i++)this.shells[i].visible=false;
   let used=0;
   const draw=(p:Point,y:number,size:number,angle:number,opacity:number,color:number,layer:number)=>{
    if(!this.textures.length)return;

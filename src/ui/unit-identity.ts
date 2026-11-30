@@ -1,3 +1,4 @@
+import {ARC_FORMS} from '../data/protoss-archaeology';
 import {equipmentStatus} from './equipment-status';
 import {SC2_UNITS} from '../data/sc2-units';
 import {ELITES,type EliteId} from '../data/elites';
@@ -5,7 +6,11 @@ import {HEROES,type HeroId} from '../data/heroes';
 import type {World} from '../simulation/world';
 import type {Entity,Reward} from '../simulation/types';
 export const rankLabel=(rank:number)=>['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ'][Math.max(0,Math.min(6,rank-1))];
-export function specialUnitName(u:Entity){return u.heroId?HEROES[u.heroId].name:u.eliteId?ELITES[u.eliteId].name:'';}
+export function specialUnitName(u:Entity){
+ if(u.arcSphere)return {red:'红球',blue:'执政官',purple:'紫球'}[u.arcSphere.kind];
+ if(u.arcIndependent)return u.arcIndependent==='fort'?'旧日堡垒':'旧日航母';
+ const refit=u.arcForm&&ARC_FORMS.find(f=>f.id===u.arcForm)?.name;if(refit)return u.eliteId?refit+' · '+ELITES[u.eliteId].name:refit;
+ return u.heroId?HEROES[u.heroId].name:u.eliteId?ELITES[u.eliteId].name:'';}
 export function healthReadout(hp:number,maxHp:number){const current=Math.max(0,hp),max=Math.max(1,maxHp);return {current:Math.ceil(current),max:Math.ceil(max),ratio:Math.max(0,Math.min(1,current/max)),critical:current/max<.3};}
 /** Show effective, active statuses while weaker concurrent sources remain in simulation. */
 export function statusReadout(w:World,u:Entity){const names={bleed:'裂伤',corruption:'腐化',acidArmor:'酸蚀',neural:'神经抑制',bloodlust:'嗜血'} as const;

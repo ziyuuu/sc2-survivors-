@@ -1,3 +1,4 @@
+import {applyArc,archaeologyLegal} from './progression/archaeology-acquisition';
 import {applyUnity,unityLegal} from './progression/unity-acquisition';
 import {applyPsionic,psionicLegal} from './progression/psionic-acquisition';
 import {applyPlague,plagueLegal} from './progression/plague-acquisition';
@@ -36,11 +37,12 @@ import {drawMapLoot,beginExpeditionWindow,drawExpeditionDevelopment,drawExpediti
 // A family's weapon upgrades remain useful while its body is undeployed or its
 // weapon lives on paid hangar units. Pure healers must still stay out of this pool.
 const familyHasWeapon=(family:FamilyId)=>family==='lurker'||family==='carrier'||family===ZERG_SIX_SUMMONER_COMBAT||SC2_UNITS[family].targetType!=='none';
-export function draftContext(w:World,source?:string):ExpeditionDraftContext {const plan=worldContent(w);return {tutorialFixed:!!guided(w),tutorialSupplyCount:guided(w)?.version===3?2:1,difficulty:w.difficulty,funShop:w.funShop.levels,wallet:w.wallet,state:w.expedition!,stage:w.draftStage,windowId:w.draftWindowId,random:guided(w)?()=>0:plan?contentStream(plan,source??[w.rewardRound,w.expedition.refreshCount,w.expedition.shopRevision].join('/')):w.random,nextOfferId:id=>`${w.draftWindowId}:${w.endless?.round??0}:${w.nextId++}:${id}`,currentOffers:w.rewards.filter(r=>!('expeditionEffect' in r)||(r as ExpeditionReward).expeditionEffect.kind!=='specialTicket'),heroSeatsUsed:w.heroes.size,developmentReady:d=>equipmentDevelopmentLegal(w,d),highQualityWeight:w.starship.numbers.get('free-shelf-quality')?equipmentValue(w,'free_refresh_quality'):0,
+export function draftContext(w:World,source?:string):ExpeditionDraftContext {const plan=worldContent(w);return {tutorialFixed:!!guided(w),tutorialSupplyCount:guided(w)?.version===3?2:1,difficulty:w.difficulty,funShop:w.funShop.levels,wallet:w.wallet,state:w.expedition!,stage:w.draftStage,windowId:w.draftWindowId,random:guided(w)?()=>0:plan?contentStream(plan,source??[w.rewardRound,w.expedition.refreshCount,w.expedition.shopRevision].join('/')):w.random,nextOfferId:id=>`${w.draftWindowId}:${w.endless?.round??0}:${w.nextId++}:${id}`,currentOffers:w.rewards.filter(r=>!('expeditionEffect' in r)||(r as ExpeditionReward).expeditionEffect.kind!=='specialTicket'),heroSeatsUsed:w.heroes.size-Number(!!w.expedition.archaeology?.spirit),developmentReady:d=>equipmentDevelopmentLegal(w,d),highQualityWeight:w.starship.numbers.get('free-shelf-quality')?equipmentValue(w,'free_refresh_quality'):0,
  supplyLegal:(family,count,mode)=>canSupply(w,family,count,mode),
  supportLegal:kind=>supportLegal(w,kind),
  armedLegal:id=>armedOfferLegal(w,id),
  bioLegal:id=>bioOfferLegal(w,id),
+ archaeologyLegal:id=>archaeologyLegal(w,id),
  unityLegal:id=>unityLegal(w,id),
  psionicLegal:id=>psionicLegal(w,id),
  plagueLegal:id=>plagueLegal(w,id),
@@ -104,6 +106,7 @@ export function purchaseOffer(w:World,id:string,variantId?:EliteId,targetId?:num
  if(effect.kind==='support'&&!buySupport(w,effect.support))return false;
  if(effect.kind==='armedSupport'&&!applyArmedPurchase(w,effect.cardId,r.offerId))return false;
  if(effect.kind==='psionic'){if(!applyPsionic(w,effect.cardId,r.offerId,{minerals:firstFree||freePurchase?0:r.minerals,gas:firstFree||freePurchase?0:r.gas}))return false;prepareArmedChoices(w);}
+ if(effect.kind==='archaeology'){if(!applyArc(w,effect.cardId,r.offerId,{minerals:firstFree||freePurchase?0:r.minerals,gas:firstFree||freePurchase?0:r.gas}))return false;prepareArmedChoices(w);}
  if(effect.kind==='unity'){if(!applyUnity(w,effect.cardId,r.offerId,{minerals:firstFree||freePurchase?0:r.minerals,gas:firstFree||freePurchase?0:r.gas}))return false;prepareArmedChoices(w);}
  if(effect.kind==='plague'){if(!applyPlague(w,effect.cardId,r.offerId))return false;prepareArmedChoices(w);}
  if(effect.kind==='evolution'){if(!applyEvolution(w,effect.cardId,r.offerId))return false;prepareArmedChoices(w);}

@@ -1,3 +1,4 @@
+import {validateArcBodies} from '../combat/archaeology-state';
 import {validateUnityBodies} from '../combat/unity-state';
 
 import {validatePsionicMember} from '../combat/psionic-state';
@@ -101,7 +102,7 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
  for(const h of [f.horde,f.lastHorde])if(h&&(!HORDE_RULES[h.kind]||!Number.isInteger(h.spawned)||h.spawned<0||h.spawned>HORDE_RULES[h.kind].total))throw Error('替代虫群累计数量无效');
  if(!(f?.rootGenerations instanceof Map)||!(f.rootPositions instanceof Map)||[...f.rootGenerations].some(([id,t])=>!Number.isSafeInteger(id)||!Number.isFinite(t))||[...f.rootPositions].some(([id,p])=>!Number.isSafeInteger(id)||![p.x,p.z].every(Number.isFinite)))throw Error('定身身份记录无效');
  if(!f||!(f.roots instanceof Map)||!Array.isArray(f.pickups)||f.pickups.length>3||![f.stage,f.nextPickup,f.nextHorde,f.attackUntil,f.armorUntil].every(Number.isFinite)||f.pickups.some(p=>!['medical','firepower','armor','nuke','root'].includes(p.kind)||![p.id,p.x,p.z,p.born].every(Number.isFinite))||[...f.roots].some(([id,t])=>!Number.isSafeInteger(id)||!Number.isFinite(t))||[f.horde,f.lastHorde].some(h=>h&&(!['zerglings','roachHydra','mutalisks','ultralisks'].includes(h.kind)||![h.started,h.until,h.next,h.spawned,h.replaced].every(Number.isFinite)||Math.abs(h.until-h.started-20)>1e-6)))throw Error('地图拾取物或虫群状态无效');
- validateFunShop(data.funShop);validateEncounterState(data.encounters,data.entities);validateExpedition(data.expedition,data.tick);validateUnityBodies(data.expedition.unity,data.entities);
+ validateFunShop(data.funShop);validateEncounterState(data.encounters,data.entities);validateExpedition(data.expedition,data.tick);validateUnityBodies(data.expedition.unity,data.entities);validateArcBodies(data.expedition.archaeology,data.entities);
  for(const [id,es] of Object.entries(data.expedition.plague?.hosts??{})){const t=data.entities.get(+id);if(!t||t.hp<=0||t.owner!=='zerg'||es.some(e=>e.target.born!==t.bornAt))throw Error('瘟疫宿主与存档身体不符');}
  for(const id of Object.keys(data.expedition.plague?.converted??{})){const u=data.entities.get(+id);if(!u||u.hp<=0||u.owner!=='terran'||!u.temporary||u.enemyTier==='boss'||u.enemyTier==='lord')throw Error('倒戈者状态无效');}
  validateMissionState(data.missions);

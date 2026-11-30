@@ -26,14 +26,14 @@ export class SourceWeaponChannels {
  render(w:World,emit:Emit,event:Event,muzzle:(e:VisualEvent,side?:string)=>P){
   const ground=(p:Point)=>w.terrain?.height(p)??0;
   const add=(key:string,e:VisualEvent,points:Point[][],started:number)=>{if(!this.sweeps.has(key))this.sweeps.set(key,{event:structuredClone(e),points:structuredClone(points),started});};
-  for(const e of w.visualEvents)if(e.serial>this.serial&&e.kind==='attack'&&e.unitType==='colossus'&&!e.heroId){
+  for(const e of w.visualEvents)if(e.serial>this.serial&&e.kind==='attack'&&e.unitType==='colossus'&&!e.heroId&&e.modelKey!=='arc.wrathwalker'){
    const dx=Math.sin(e.facing),dz=Math.cos(e.facing),length=e.eliteId==='colossus.2'?2:1,p=SOURCE_WEAPON_PATTERNS.colossus;
    const points=[p.forwardOffsets,p.reverseOffsets].map(offsets=>offsets.map(o=>({x:e.end.x+dz*o[0]*length-dx*o[1]*length,z:e.end.z-dx*o[0]*length-dz*o[1]*length})));
    add(e.attackId??'event:'+e.serial,e,points,e.time);
   }
   this.serial=w.visualEvents.at(-1)?.serial??this.serial;
   // Restored saves have no event history: reconstruct only still-live native casts.
-  for(const u of w.entities.values())if(u.unitType==='colossus'&&!u.heroId){
+  for(const u of w.entities.values())if(u.unitType==='colossus'&&!u.heroId&&!u.arcForm){
    const areas=w.expedition.weaponAreas.filter(a=>a.source===u.id),lines=w.protossElites.lines.filter(a=>a.kind==='thermal'&&a.source.id===u.id);
    const casts=areas.length?areas.map(a=>({points:a.points,started:a.next-a.nextIndex*a.period})):lines.map(a=>({points:a.points,started:a.next-a.index*a.period}));
    if(casts.length===2)add(`${u.id}:${u.shotSequence}`,event(u,u.lastShotAt,casts[0].points[0]),casts.map(a=>a.points),casts[0].started);

@@ -6,8 +6,8 @@ import type {EnemySpecialsSnapshot} from '../combat/enemy-specials';
 import type {Race} from '../../data/races';
 import type {Difficulty} from '../../data/stages';
 import type {FrozenTalentAllocation} from '../progression/permanent-profile';
-export const RUN_SCHEMA=31;
-export const PREVIOUS_RUN_SCHEMA=30;
+export const RUN_SCHEMA=32;
+export const PREVIOUS_RUN_SCHEMA=31;
 export const RUN_RULES=MVP_RULES;
 export interface RunConfig {
  contentPlan?:import('../progression/run-content').RunContentPlan;
@@ -22,11 +22,13 @@ export interface RunSnapshot {
 
 export function migrateRun(snapshot:RunSnapshot):RunSnapshot{
  const version=Number(snapshot?.schema);
- if(![26,27,28,29,30].includes(version))return snapshot;
+ if(![26,27,28,29,30,31].includes(version))return snapshot;
  const exp=snapshot.state?.expedition;
  if(version===26&&exp?.zergSwarm)throw Error('旧续局版本含无效增殖状态');
  if(version<=27&&exp?.evolution)throw Error('旧续局版本含无效进化状态');
- if(exp?.unity||exp?.build?.counts?.['protoss-unity']!==undefined)throw Error('旧续局版本含无效合一状态');
+ if(exp&&(Object.hasOwn(exp,'archaeology')||Object.hasOwn(exp.build?.counts??{},'protoss-archaeology')))throw Error('旧续局版本含无效古代状态');
+ if([...(snapshot.state?.entities?.values()??[])].some(u=>u.arcSphere||u.arcForm||u.arcIndependent||u.arcShot)||snapshot.state.weaponFlights?.some(f=>f.source.arcForm||f.source.arcShot||f.source.arcSphere))throw Error('旧续局版本含无效古代成员');
+ if(version<31&&(exp?.unity||exp?.build?.counts?.['protoss-unity']!==undefined))throw Error('旧续局版本含无效合一状态');
  if(version<30&&(exp?.psionic||exp?.build?.counts?.['protoss-psionic']!==undefined))throw Error('旧续局版本含无效灵能状态');
  if(version<29&&(exp?.plague||exp?.build?.counts?.['zerg-plague']!==undefined||snapshot.state?.weaponFlights?.some(p=>p.source.plagueOrigin)))throw Error('旧续局版本含无效瘟疫状态');
  return {...snapshot,schema:RUN_SCHEMA};

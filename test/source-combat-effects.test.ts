@@ -9,6 +9,7 @@ import {combatFxProfile,COMBAT_FX_PROFILES} from '../src/render/effects/combat-f
 import {combatMuzzleSides,SourceCombatEffects} from '../src/render/effects/source-combat-effects';
 import {SOURCE_EFFECTS,SourceEffectPlayer} from '../src/render/effects/source/player';
 import {sourceParticleQuads} from '../src/render/effects/source/particles';
+import {meshEmissionPoint} from '../src/render/effects/source/mesh-emission';
 import {sourceRibbonQuads,sourceProjectionQuads} from '../src/render/effects/source/ribbons';
 import {emissionSchedule,sourceFieldScale,sourcePhase,sourceSeed,sourceLife} from '../src/render/effects/source/timeline';
 import type {SourceEmitter,SourceEffectRequest} from '../src/render/effects/source/types';
@@ -33,6 +34,16 @@ test('form, native weapon and child identity determine ownership without replaci
  assert.deepEqual(combatMuzzleSides(COMBAT_FX_PROFILES.get('marauder')!,1),['Left']);
  assert.deepEqual(combatMuzzleSides(COMBAT_FX_PROFILES.get('marauder')!,2),['Right']);
  assert.deepEqual(combatMuzzleSides(COMBAT_FX_PROFILES.get('thor-high-impact')!,2),['02','04']);
+});
+
+test('the chrono link emits embers along its original skinned mesh',()=>{
+ const def=SOURCE_EFFECTS.SentryChronoBeamBeam,p=def.particles.find(e=>e.emit_shape===7)!;
+ const clip=def.materialProfile.clips.find(c=>c.name==='Stand')!,phase={clip,seconds:.24,offset:0,cycle:0};
+ const points=Array.from({length:96},(_,seed)=>meshEmissionPoint(def,p,phase,seed));
+ const box=new THREE.Box3().setFromPoints(points),span=box.getSize(new THREE.Vector3());
+ assert.ok(Math.max(span.x,span.y,span.z)>4,'the source region follows the length of the beam');
+ assert.ok(points.every(v=>v.toArray().every(Number.isFinite)));
+ assert.deepEqual(meshEmissionPoint(def,p,phase,11),points[11]);
 });
 
 test('source emission integrates changing rates and preserves actual burst keys',()=>{

@@ -98,6 +98,18 @@ export class BattleEffects {
  }
  event(e:VisualEvent,mount:{x:number;y:number;z:number}|null=null,leftMount:{x:number;y:number;z:number}|null=null,venom=0){
   if(e.doomsdayEffect)return;
+  if(e.kind==='stone-strike'){
+   const radius=e.supportRadius??0,count=radius?7:2;
+   for(let i=0;i<count;i++){
+    const angle=e.facing+((i+.5)/count-.5)*(radius?2.6:.85);
+    const distance=(radius||.55)*(.54+.12*(i%3));
+    const life=.27+.035*(i%3),dx=Math.sin(angle),dz=Math.cos(angle);
+    this.emit({asset:'fx.arc.guardian.stone',x:(mount?.x??e.end.x)+dx*.08,y:(mount?.y??e.endY)+.04,z:(mount?.z??e.end.z)+dz*.08,
+     vx:dx*distance/life,vy:.65+.25*(i%3),vz:dz*distance/life,start:e.time,life,
+     size:radius?.37:.23,growth:-.48,color:0xdbcfb3,ground:false,angle,priority:i<2?'core':'decoration'});
+   }
+   return;
+  }
   if(e.zergCue){
    if(e.zergCue==='enemy-warning'){
     this.burst({...e,...e.end,y:e.endY+.06},'fx.bile.4',1,(e.supportRadius??1)*2,0xff9d73,e.supportDuration??.5,true,'core');

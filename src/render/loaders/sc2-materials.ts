@@ -2,7 +2,7 @@ import {registerGltfTextures} from './managed-textures';
 import * as THREE from 'three';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {bindSourceDepth} from '../materials/posed-depth';
-type Layer={role:string;index?:number;uv?:number;multiplier:number;add:number;constant?:number;invert?:boolean};
+type Layer={role:string;index?:number;uv?:number;multiplier:number;add:number;constant?:number;invert?:boolean;teamEmission?:number[]};
 /** Restore auxiliary blend/opacity channels GLTF PBR cannot express. No opaque fallback for distortions. */
 export async function restoreSc2Materials(g:GLTF){
  const seen=new Set<THREE.Material>(),jobs:Promise<void>[]=[];
@@ -13,11 +13,15 @@ export async function restoreSc2Materials(g:GLTF){
     layers.forEach((l,i)=>{const tex=textures[i];if(tex){const uv=l.uv??0;if(!used.has(uv)){used.add(uv);if(uv>0)vertex+='\n#ifndef USE_UV'+uv+'\nattribute vec2 uv'+uv+';\n#endif\n';}varying+='varying vec2 sc2Uv'+i+';\n';uvs+='sc2Uv'+i+' = '+(uv?'uv'+uv:'uv')+';\n';uniforms+='uniform sampler2D sc2Layer'+i+';\n';shader.uniforms['sc2Layer'+i]={value:tex};}
      const sample=tex?'texture2D(sc2Layer'+i+',sc2Uv'+i+')':null,multiply=Number(l.multiplier??1).toFixed(6),add=Number(l.add??0).toFixed(6);
      if(l.role.startsWith('alpha')){let value=sample?sample+'.r':Number(l.constant??1).toFixed(6);if(l.invert)value='(1.0-'+value+')';alpha+='diffuseColor.a *= clamp('+value+'*'+multiply+'+'+add+',0.0,1.0);\n';}
-     if(l.role==='emissive2'&&sample)emissive+='totalEmissiveRadiance += '+sample+'.rgb*'+multiply+';\n';
+     if(l.role==='emissive2'&&sample){
+      const mask=l.invert?'(1.0-'+sample+'.r)':sample+'.r';
+      const light=l.teamEmission?'vec3('+l.teamEmission.map(v=>v.toFixed(6)).join(',')+')*'+mask:sample+'.rgb';
+      emissive+='totalEmissiveRadiance += '+light+'*'+multiply+';\n';
+     }
     });
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+vertex+varying).replace('#include <uv_vertex>','#include <uv_vertex>\n'+uvs);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+varying+uniforms).replace('#include <alphamap_fragment>','#include <alphamap_fragment>\n'+alpha).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+emissive);
-   };m.customProgramCacheKey=()=> 'sc2-material-v3:'+JSON.stringify(layers.map(l=>[l.role,l.uv,l.index===undefined,l.multiplier,l.add,l.invert]));
+   };m.customProgramCacheKey=()=> 'sc2-material-v4:'+JSON.stringify(layers.map(l=>[l.role,l.uv,l.index===undefined,l.multiplier,l.add,l.invert,l.teamEmission]));
    const compile=m.onBeforeCompile,programKey=m.customProgramCacheKey;bindSourceDepth(m,{key:()=>programKey.call(m),compile:(shader,renderer)=>compile.call(m,shader,renderer)});
   })());
  }});await Promise.all(jobs);registerGltfTextures(g);return g;
