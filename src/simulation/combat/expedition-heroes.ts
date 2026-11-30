@@ -77,6 +77,8 @@ export function refreshExpeditionHero(w:World,u:Entity,fill=false):boolean{
 export function deployExpeditionHero(w:World,record:HeroRecord,revival:boolean):boolean{
  const data=HEROES[record.id],position=w.freePosition(data.baseFamily,w.anchor);if(!position)return false;
  const u=w.addUnit(data.baseFamily,'terran',position.x,position.z,record.rank);
+ // addUnit initially constructs an ordinary family member. Its squad weapon does not belong to the hero.
+ if(u.arcForm){delete u.arcForm;delete w.expedition.archaeology?.members[u.id];}
  u.heroId=record.id;u.modelKey=data.model;u.slot=100+[...w.heroes.keys()].indexOf(record.id);u.unitRadius=(data.flying?SC2_UNITS[data.baseFamily].unitRadius:.45)*TUNING.unitScale;
  record.entityId=u.id;refreshExpeditionHero(w,u,true);record.awaitingSpawn=false;record.revivePaid=false;
  if(revival){record.skillReady=w.time+data.cooldown;observeAmount(w,u,'revivals',1);}
