@@ -54,6 +54,20 @@ if(sourceRelease.runSchema>=30){
  }
  assert.equal(protossVariants,36);
 }
+let ancientAssets=0,ancientModelVariants=0;
+if(sourceRelease.runSchema>=32){
+ const registry=await read(new URL('../deploy/runtime/protoss-archaeology-assets.json',import.meta.url));
+ for(const row of registry){
+  assert.equal(source.assets[row.id]?.sha256,row.packedSha256,row.id+' original');
+  const packedRow=manifest.assets[row.id];assert.ok(packedRow,row.id);
+  if(row.kind==='model')for(const tier of ['medium','low']){
+   const variant=packedRow.variants?.[tier];
+   assert.ok(variant&&index[variant.url],row.id+' '+tier);ancientModelVariants++;
+  }
+  ancientAssets++;
+ }
+ assert.equal(ancientAssets,22);assert.equal(ancientModelVariants,36);
+}
 const worker=await fs.readFile(inside(packed,packedRelease.packedWorker));assert.equal(sha256(worker),packedRelease.packedWorkerSha256);
 const html=await fs.readFile(path.join(packed,'index.html'),'utf8');
 const script=html.match(/<script type="module"[^>]*src="\.\/([^"]+\.js)"/);assert.ok(script);
@@ -66,4 +80,4 @@ if(baselineArg){
  for(const [id,row] of Object.entries(base.sources))assert.deepEqual(source.assets[id],row,id);
  reused=Object.keys(base.sources).length;added=Object.keys(source.assets).length-reused;
 }
-console.log(JSON.stringify({appBuildId:sourceRelease.appBuildId,sourceRelease:sourceRelease.release,packedRelease:packedRelease.release,assets:Object.keys(manifest.assets).length,verifiedPayloads:seen.size,verifiedGlbs:glbs,reused,added,protossAssets,protossVariants,checks:['source provenance','all quality variants and GPU textures','payload lengths and SHA256','GLB headers','family models','compressed entry and worker']}));
+console.log(JSON.stringify({appBuildId:sourceRelease.appBuildId,sourceRelease:sourceRelease.release,packedRelease:packedRelease.release,assets:Object.keys(manifest.assets).length,verifiedPayloads:seen.size,verifiedGlbs:glbs,reused,added,protossAssets,protossVariants,ancientAssets,ancientModelVariants,checks:['source provenance','all quality variants and GPU textures','payload lengths and SHA256','GLB headers','family models','compressed entry and worker']}));

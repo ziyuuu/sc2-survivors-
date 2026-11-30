@@ -6,6 +6,7 @@ import {chromium} from '@playwright/test';
 import path from 'node:path';
 import {startQaReleaseServer} from './qa-release-server.mjs';
 import {World} from '../src/simulation/world';
+import {applyArc} from '../src/simulation/progression/archaeology-acquisition';
 import {campaignTerrain,chooseCampaignMap} from '../src/data/campaign-map';
 import {readArchive,writeArchive} from '../src/persistence/archive';
 import {shopProgress} from '../src/ui/presentation/shop-progress';
@@ -13,20 +14,25 @@ import type {ExpeditionReward} from '../src/simulation/progression/expedition-dr
 const map=chooseCampaignMap(2811),w=new World({race:'protoss',seed:2811,waves:false,terrain:campaignTerrain(map),equipmentAccount:newEquipmentAccount(2811)});
 w.configureCampaign(map);
 w.start(undefined,createContentPlan(map.seed,'protoss','normal'));w.endStage();w.skipReward();w.wallet.minerals=w.wallet.gas=12000;
+assert.ok(applyArc(w,'ARC-G02'));assert.ok(w.acquireHero('artanis'));
 let offer:ExpeditionReward|undefined;
 for(let i=0;i<300&&!offer;i++){
  offer=(w.rewards as ExpeditionReward[]).find(r=>r.expeditionEffect.kind==='archaeology'&&w.canChooseReward(r));
  if(!offer){w.expedition.bonusRefreshRemaining=1;assert.ok(w.refreshOffers());}
 }
 assert.ok(offer);const id=offer.offerId;console.log('native offer fixture',offer.name);
-const fixture=Buffer.from(writeArchive({profile:w.permanentProfile.exportJSON(),equipment:w.starship.account,run:w.captureRun(),shopProgress:shopProgress(w).snapshot()}));
+const prior=w.captureRun(),heroId=w.heroEntity('artanis')!.id;
+// Recreate the exact body metadata written by early schema 32 after buying the stone guardian.
+prior.state.entities.get(heroId)!.arcForm='stone-guardian';
+const fixture=Buffer.from(writeArchive({profile:w.permanentProfile.exportJSON(),equipment:w.starship.account,run:prior,shopProgress:shopProgress(w).snapshot()}));
 const root=path.resolve(process.env.SC2_PROTOSS_WEB??'dist/protoss-archaeology-review');
 const release=JSON.parse(await fs.readFile(path.join(root,'web-release.json'),'utf8'));
 const low=process.argv.includes('--low');
 new World({equipmentAccount:newEquipmentAccount(8)}).restoreRun(readArchive(fixture.toString('utf8')).bundle.run!,true);
-const browser=await chromium.launch({channel:'chrome',headless:!process.argv.includes('--headed'),args:['--no-proxy-server']});
 const server=await startQaReleaseServer(root);
+let browser:Awaited<ReturnType<typeof chromium.launch>>|undefined;
 try{
+ browser=await chromium.launch({channel:'chrome',headless:!process.argv.includes('--headed'),args:['--no-proxy-server']});
  const page=await browser.newPage({viewport:{width:1280,height:800}});page.setDefaultTimeout(360000);
  if(low)await page.addInitScript(()=>{
   localStorage.setItem('sc2.combatDetail','low');
@@ -61,6 +67,7 @@ try{
   await page.locator('.im-heading [data-action=settings]').click();await page.locator('[data-action=settings-tab][data-tab=saves]').click();
   const download=page.waitForEvent('download');await page.locator('[data-action=save-export]').click();const bytes=await fs.readFile((await (await download).path())!);
   const run=readArchive(bytes.toString('utf8')).bundle.run!;assert.equal(run.schema,32);assert.ok(run.state.expedition.archaeology!.purchases.some(r=>r.offerId===id));
+  const hero=run.state.entities.get(heroId)!;assert.equal(hero.modelKey,'hero.artanis');assert.equal(hero.arcForm,undefined);
   console.log('exported one paid receipt',run.schema,run.state.phase,run.state.stage);
   await fromMenu(bytes);await page.locator('#reward-cards').waitFor();console.log('restored shop');await page.locator('[data-action=skip]').click();console.log('requested next battle');
   await page.waitForFunction(stage=>{const status=(window as any).__SC2_REPORT__?.();return status?.phase==='battle'&&status.stage===stage;},run.state.stage+1,{timeout:360000});
@@ -77,4 +84,4 @@ try{
   }
   assert.deepEqual(errors,[]);console.log('imported purchased archive and entered next battle',await page.evaluate(()=>(window as any).__SC2_REPORT__().stage));
  }catch(e){console.log('player flow failure',String(e));console.log('last visible controls',await page.locator('button:visible').allTextContents().catch(()=>[]));console.log('body',(await page.locator('body').innerText({timeout:4000}).catch(()=>'' )).slice(-600));throw e;}
-}finally{await browser.close();await server.close();}
+}finally{await browser?.close();await server.close();}

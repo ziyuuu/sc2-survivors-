@@ -198,7 +198,7 @@ const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 const round=(n:number)=>Math.round(n*100)/100;
 /** Cloaking is the runtime's visibility rule; no fog-of-war exists. Do not inspect enemy cooldowns, AI goals, waves or future events. */
 export function observe(w:World){return {allies:w.allies(),enemies:[...w.entities.values()].filter(e=>e.owner==='zerg'&&e.hp>0&&w.visibleTo(e,'terran'))};}
-export function createCampaignController(w:World,build:typeof BUILDS[number],onCheckpoint?:()=>void,options:{advanceIntermission?:boolean;completedActions?:number}={}){
+export function createCampaignController(w:World,build:typeof BUILDS[number],onCheckpoint?:()=>void,options:{advanceIntermission?:boolean;completedActions?:number;shop?:(world:World,decisions:()=>void)=>void}={}){
  const s=w.expedition,events:unknown[]=[];
  let action=options.completedActions??0,completed=0,lastMove=-100;
  let objectiveProgress:{id:number;distance:number;at:number}|null=null,clearLaneUntil=0;
@@ -237,7 +237,8 @@ export function createCampaignController(w:World,build:typeof BUILDS[number],onC
    if(offer&&offer.minerals<=w.wallet.minerals-reserve.minerals&&offer.gas<=w.wallet.gas-reserve.gas&&w.purchaseDevelopmentOffer(w.draftWindowKey,offer.offerId)){record('development',desired);action++;}if(w.rewardRound==='building')w.skipDevelopment();
   }
   const score=(r:ExpeditionReward)=>r.expeditionEffect.kind==='hero'?100:r.expeditionEffect.kind==='elite'?90:r.expeditionEffect.kind==='resource'?120:r.expeditionEffect.kind==='card'&&r.expeditionEffect.effect==='cultivation'?80:50;
-  for(const card of [...w.rewards as ExpeditionReward[]].sort((a,b)=>score(b)-score(a))){if(!w.canChooseReward(card)||card.expeditionEffect.kind!=='resource'&&(card.minerals>w.wallet.minerals-reserve.minerals||card.gas>w.wallet.gas-reserve.gas))continue;const variant=card.expeditionEffect.kind==='elite'?w.eliteVariants(card.expeditionEffect.family)[0]?.id:undefined;if(w.purchaseShopOffer(w.draftWindowKey,card.offerId,s.shopRevision,variant))record('shop',card.id);decisions();}
+  if(options.shop)options.shop(w,decisions);
+  else for(const card of [...w.rewards as ExpeditionReward[]].sort((a,b)=>score(b)-score(a))){if(!w.canChooseReward(card)||card.expeditionEffect.kind!=='resource'&&(card.minerals>w.wallet.minerals-reserve.minerals||card.gas>w.wallet.gas-reserve.gas))continue;const variant=card.expeditionEffect.kind==='elite'?w.eliteVariants(card.expeditionEffect.family)[0]?.id:undefined;if(w.purchaseShopOffer(w.draftWindowKey,card.offerId,s.shopRevision,variant))record('shop',card.id);decisions();}
   w.setDevelopmentTarget(build.actions[action]??null);configure();processedWindows.add(window);if(options.advanceIntermission!==false){assert.ok(w.finishIntermission());save();}
  }
  function think(){
