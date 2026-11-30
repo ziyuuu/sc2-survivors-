@@ -1,4 +1,5 @@
 /** Original renderer before performance changes, with signed acceleration corrected. */
+import {meshEmissionPoint} from '../../src/render/effects/source/mesh-emission';
 import * as THREE from 'three';
 import type {SourceEffectDefinition,SourceEffectRequest,SourceEmitter,SourcePhase,SourcePlacement} from '../../src/render/effects/source/types';
 import {activeBirths,boneMatrices,lifeCurve,sourceNumber as number,sourceVector as vector,sourceRandom,sourcePhase} from '../../src/render/effects/source/timeline';
@@ -62,7 +63,7 @@ export function legacySourceParticleQuads(def:SourceEffectDefinition,request:Sou
   for(const birth of births){const age=request.age-birth.born,phase=birth.phase,seed=(request.seed^Math.imul(index+1,7919)^Math.imul(birth.ordinal+1,104729))>>>0,random=(i:number)=>sourceRandom(seed,i);
    const lifeA=number(p,'lifespan',phase),life=(additional&2)||number(p,'lifespan_randomize',phase)?randRange(lifeA,number(p,'lifespan_random',phase,lifeA),random(18)):lifeA;if(life<=0||age<0||age>=life||request.stopAt!==undefined&&birth.born>request.stopAt)continue;
    if(emitted>=max)break;emitted++;const t=age/life;
-   const initial=shapePoint(p,phase,seed),angles=new THREE.Euler(number(p,'emit_angle_x',phase)+(random(8)-.5)*number(p,'emit_spread_x',phase),number(p,'emit_angle_y',phase)+(random(9)-.5)*number(p,'emit_spread_y',phase),0,'YXZ');
+   const initial=p.emit_shape===7?meshEmissionPoint(def,p,phase,seed):shapePoint(p,phase,seed),angles=new THREE.Euler(number(p,'emit_angle_x',phase)+(random(8)-.5)*number(p,'emit_spread_x',phase),number(p,'emit_angle_y',phase)+(random(9)-.5)*number(p,'emit_spread_y',phase),0,'YXZ');
    let direction=new THREE.Vector3(0,0,1).applyEuler(angles);const emitType=number(p,'emit_type',phase);if(emitType===1)direction=initial.lengthSq()?initial.clone().normalize():new THREE.Vector3(random(11)-.5,random(12)-.5,random(13)-.5).normalize();if(emitType===2)direction.set(0,0,random(14)<.5?-1:1);
    const speedA=number(p,'emit_speed',phase),speed=((additional&1)||number(p,'emit_speed_randomize',phase)?randRange(speedA,number(p,'emit_speed_random',phase,speedA),random(19)):speedA)+variation(p,'speed',phase,age,seed),velocity=direction.multiplyScalar(speed);
    const drag=Math.max(0,number(p,'drag',phase)),travel=drag>1e-8?(1-Math.exp(-drag*age))/drag:age,local=initial.clone().addScaledVector(velocity,travel),gravity=number(p,'gravity',phase)*(flags&0x20000?((additional&4)||number(p,'mass_randomize',phase)?randRange(number(p,'mass',phase,1),number(p,'mass2',phase,1),random(20)):number(p,'mass',phase,1)):1);local.z+=.5*gravity*age*age;

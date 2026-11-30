@@ -1,3 +1,4 @@
+import {ancientArrival} from './combat/archaeology-defense';
 import {memberArrived} from './combat/unity-roster';
 
 import {consumeFeed} from './progression/evolution-acquisition';
@@ -206,6 +207,7 @@ export function releasePaidPassenger(w:World,p:PassengerReceipt,index:number,pos
   else if(w.availableCapacity(p.unitType)>=Math.max(0,5-u.rank)){u.rank=Math.max(5,u.rank);w.refreshStats(u,true);}
  }
  if(!companion&&!u.eliteId&&w.talent('skilled_troop')&&u.rank<w.soldierCap(p.unitType)&&w.availableCapacity(p.unitType)>0&&w.random()<[0,.05,.1,.15][w.talent('skilled_troop')]){u.rank++;w.refreshStats(u);}
+ if(body&&!companion&&j&&w.expedition.archaeology)ancientArrival(w,u);
  if(body&&!companion&&j&&w.expedition.unity)memberArrived(w,u);
  equipmentPaidDelivery(w,u,paid,body&&!!cargo&&!cargo.source,companion);if(body&&!companion){equipmentRescuedMember(w,u);inheritEvolution(w,u);}
  const hunter=p.unitType==='reaper'?w.eliteOwned('reaper.3'):undefined;if(hunter&&hunter.id!==u.id)absorbReaper(w,hunter,u,j?.id??null,index,j?.passengers[index].paid??{minerals:0,gas:0});

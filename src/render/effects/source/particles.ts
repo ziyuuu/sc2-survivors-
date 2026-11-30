@@ -1,3 +1,4 @@
+import {meshEmissionPoint} from './mesh-emission';
 import * as THREE from 'three';
 import type {SourceEffectDefinition,SourceEffectRequest,SourceEmitter,SourcePhase,SourcePlacement} from './types';
 import {activeBirths,boneMatrices,emissionSchedule,lifeCurve,sourceNumber as number,sourceVector as vector,sourceRandom,sourcePhase,sourcePhases,sourceSample,particleLifetimeBound} from './timeline';
@@ -87,8 +88,8 @@ function sourceColor(d:ParticleDynamics,t:number,born:ParticleBirth,out:SourceQu
  out[0]=born.white?1:channel('r');out[1]=born.grey?out[0]:channel('g');out[2]=born.grey?out[0]:channel('b');
  out[3]=Math.max(0,Math.min(1,alpha));return out;
 }
-function particleBirth(emitter:SourceEmitter,phase:SourcePhase,seed:number):ParticleBirth {
- const p=birthEmitter(emitter,phase),random=(i:number)=>sourceRandom(seed,i),initial=shapePoint(p,phase,seed),angles=new THREE.Euler(number(p,'emit_angle_x',phase)+(random(8)-.5)*number(p,'emit_spread_x',phase),number(p,'emit_angle_y',phase)+(random(9)-.5)*number(p,'emit_spread_y',phase),0,'YXZ');
+function particleBirth(def:SourceEffectDefinition,emitter:SourceEmitter,phase:SourcePhase,seed:number):ParticleBirth {
+ const p=birthEmitter(emitter,phase),random=(i:number)=>sourceRandom(seed,i),initial=p.emit_shape===7?meshEmissionPoint(def,p,phase,seed):shapePoint(p,phase,seed),angles=new THREE.Euler(number(p,'emit_angle_x',phase)+(random(8)-.5)*number(p,'emit_spread_x',phase),number(p,'emit_angle_y',phase)+(random(9)-.5)*number(p,'emit_spread_y',phase),0,'YXZ');
  let direction=new THREE.Vector3(0,0,1).applyEuler(angles);const emitType=number(p,'emit_type',phase);if(emitType===1)direction=initial.lengthSq()?initial.clone().normalize():new THREE.Vector3(random(11)-.5,random(12)-.5,random(13)-.5).normalize();if(emitType===2)direction.set(0,0,random(14)<.5?-1:1);
  const sizeA=vector(p,'size',phase,{x:1,y:1,z:1}),sizeB=vector(p,'size2',phase,sizeA),sizeRandom=number(p,'size_randomize',phase)?random(40):0,sizes=['x','y','z'].map(k=>randRange(sizeA[k],sizeB[k],sizeRandom));
  const turnA=vector(p,'rotation',phase),turnB=vector(p,'rotation2',phase,turnA),rr=number(p,'rotation_randomize',phase)?random(41):0,rotation=['x','y','z'].map(k=>randRange(turnA[k],turnB[k],rr));
@@ -226,6 +227,30 @@ function sampleLinearBillboard(b:ParticleBirth,fixed:ParentFrame,phase:SourcePha
 /** Replay all authored emitters analytically from native time, including after a render gap. */
 export function sourceParticleQuads(def:SourceEffectDefinition,request:SourceEffectRequest,camera:THREE.Camera,ground:(p:{x:number;z:number})=>number,cache?:SourceParticleCache,decorationFraction=1,decorationEmitters?:ReadonlySet<number>,stationaryCache?:StationaryParticleCache):SourceParticleQuad[]{
  const result:SourceParticleQuad[]=[];if(!def.particles.length)return result;
+ // The War Council film shows one round core followed by discrete coaxial
+ // rings. Keep both original materials readable between simulation samples.
+ if(request.phaseOrbDiameter&&request.stopAt===undefined){
+  const diameter=request.phaseOrbDiameter,p=request.placement;
+  const head=new THREE.Vector3(p.x,p.y,p.z),phase=sourcePhase(def,request.age,request.loop,request.seed,request.clip);
+  result.push({materialReference:def.particles[0].material_reference_index,emitter:0,born:0,
+   matrix:new THREE.Matrix4().compose(head,camera.quaternion,new THREE.Vector3(diameter,diameter,1)),
+   phase,color:[.075,.83,1,.93],uv:[0,0,1,1]});
+  if(p.from){
+   const axis=head.clone().sub(new THREE.Vector3(p.from.x,p.from.y,p.from.z)),travel=axis.length();axis.normalize();
+   const view=camera.position.clone().sub(head).normalize(),normal=axis.clone();
+   if(normal.dot(view)<0)normal.negate();
+   normal.addScaledVector(view,Math.max(0,.34-normal.dot(view))).normalize();
+   const rotation=new THREE.Quaternion().setFromUnitVectors(zAxis,normal);
+   for(let i=1;i<=7;i++){
+    const distance=i*.16*diameter;if(distance>=travel)break;
+    const ring=(.37-i*.014)*diameter;
+    result.push({materialReference:def.particles[1].material_reference_index,emitter:1,born:0,phase,
+     matrix:new THREE.Matrix4().compose(head.clone().addScaledVector(axis,-distance),rotation,new THREE.Vector3(ring,ring,1)),
+     color:[.08,.39,.94,.8*(1-i/9)],uv:[0,0,1,1]});
+   }
+  }
+  return result;
+ }
  const phases=sourcePhases(def,request.age,request.loop,request.seed,request.clip),phaseNow=sourcePhase(def,request.age,request.loop,request.seed,request.clip,phases);let nowPlacement:THREE.Matrix4|undefined,nowBones:THREE.Matrix4[]|undefined;
  const stationary=decorationFraction===1?stationaryCache?.event(def,request,phaseNow.clip):undefined;
  const emitters=emittersFor(def);let scratch:ParticleScratch|undefined;
@@ -236,7 +261,7 @@ export function sourceParticleQuads(def:SourceEffectDefinition,request:SourceEff
   for(const birth of births){if(birth.born>request.age+1e-8&&plan)break;const age=request.age-birth.born,phase=birth.phase,seed=(request.seed^Math.imul(index+1,7919)^Math.imul(birth.ordinal+1,104729))>>>0,random=(i:number)=>sourceRandom(seed,i);
    const lifespan=plan?(birth as ScheduledParticle).lifespan:birthLife(emitter,phase),life=(additional&2)||lifespan.randomized?randRange(lifespan.normal,lifespan.random,random(18)):lifespan.normal;if(life<=0||age<0||age>=life||request.stopAt!==undefined&&birth.born>request.stopAt)continue;
    if(emitted>=max)break;emitted++;if(decorationFraction<1&&(!decorationEmitters||decorationEmitters.has(index%1000))&&emitted>1&&births.length>3&&sourceRandom(seed,997)>=decorationFraction)continue;const t=age/life;
-   const born=samples?(samples[birth.ordinal]??=particleBirth(emitter,phase,seed)):cache?cache.get(def,request,index,birth,()=>particleBirth(emitter,phase,seed)):particleBirth(emitter,phase,seed),{p,d,initial}=born,s=scratch??=particleScratch(),direction=s.velocity.copy(born.direction);
+   const born=samples?(samples[birth.ordinal]??=particleBirth(def,emitter,phase,seed)):cache?cache.get(def,request,index,birth,()=>particleBirth(def,emitter,phase,seed)):particleBirth(def,emitter,phase,seed),{p,d,initial}=born,s=scratch??=particleScratch(),direction=s.velocity.copy(born.direction);
    // Emitter bones orient the launch, not gravity. Express world-up in the
    // emitter frame before integrating; tilted spark bones must still fall down.
    let parent:THREE.Matrix4;

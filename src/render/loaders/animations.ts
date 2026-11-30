@@ -2,18 +2,27 @@ import {AnimationClip} from 'three';
 import type {Entity} from '../../simulation/types';
 import {SC2_UNITS} from '../../data/sc2-units';
 import {animationProfile} from './animation-profiles';
+import {STONE_GUARDIAN_WINDUP} from '../../data/protoss-archaeology';
+/** Source time when the StoneZealot Spell right fist meets the ground. */
+export const STONE_FIST_CONTACT=.5;
 export function mapAnimations(clips:AnimationClip[],profile?:string){
  const find=(r:RegExp)=>clips.find(c=>r.test(c.name));
  const unsieging=find(/un[\s_-]*(?:siege|deploy)/i);
  const sieging=clips.find(c=>/siege|deploy/i.test(c.name)&&!/^.*un[\s_-]*(?:siege|deploy)/i.test(c.name));
  const mapped={burrow:find(/^burrow$/i),unburrow:find(/^unburrow$/i),burrowIdle:find(/^stand burrow$/i)??find(/^burrow stand$/i)??find(/^burrow$/i),burrowAttack:find(/^attack burrow$/i),highImpactMorph:find(/^morph$/i),highImpactUnmorph:find(/^morph end$/i),highImpactIdle:find(/^morph stand$/i),highImpactAttack:find(/^spell d$/i),attackLeft:find(/^attack left$/i),attackRight:find(/^attack right$/i),ready:find(/^stand ready$/i),skill:find(/^spell$/i)??find(/^spell/i),idle:find(/^(stand|idle)$/i)??find(/stand|idle/i),move:find(/^run$/i)??find(/^walk$/i)??find(/run/i)??find(/walk|move/i),attack:find(/^attack$/i)??find(/attack|fire/i),dead:find(/^death$/i)??find(/death|dead/i),spawn:find(/^(birth|spawn)$/i)??find(/birth|spawn/i),sieging:sieging??find(/^morph start$/i),unsieging:unsieging??find(/^morph end$/i),heal:find(/^stand work$/i)??find(/heal|spell|channel/i),hit:find(/^(hit|hurt|wound|flinch)(\s|$)/i)};
+ if(profile==='arc.archon'){mapped.idle=find(/^stand 01$/i)??mapped.idle;mapped.move=find(/^walk 01$/i)??mapped.move;}
+ if(profile==='arc.ascendant')mapped.attack=find(/^spell a$/i);
+ // Stand Work buries the campaign machine in its docking pit. The field
+ // cutter uses its above-ground channel with the same original weapon socket.
+ if(profile==='arc.megalith')mapped.attack=find(/^stand channel$/i);
+ if(profile==='arc.wrathwalker'){mapped.ready=find(/^stand channel start$/i);mapped.attack=find(/^stand channel end$/i);}
  if(profile==='swarm_host')mapped.burrowAttack=find(/^attack$/i);
  if(profile==='viper')mapped.attack=find(/^spell$/i)??mapped.attack;
  if(profile==='widow_mine'){mapped.burrow=find(/^burrow 01$/i);mapped.burrowAttack=find(/^spell a$/i);}
  if(profile==='liberator'||profile==='liberator.ag'){mapped.sieging=find(/^stand work start$/i);mapped.unsieging=find(/^stand work end$/i);if(profile==='liberator.ag'){mapped.idle=find(/^stand work$/i);mapped.attack=find(/^attack a$/i);}}
  if(profile==='fun-nydus'){mapped.skill=find(/^stand work start$/i);mapped.attack=find(/^pickup$/i);mapped.heal=find(/^spell$/i);mapped.unsieging=find(/^stand work end$/i);}
  const selected=animationProfile(profile),named=(names?:string[])=>names?.map(name=>clips.find(c=>c.name.toLowerCase()===name.toLowerCase())).find(Boolean);
- const extra={attackChannel:named(selected?.attackChannel),attackEnd:named(selected?.attackEnd)};
+ const extra={eyeAttack:profile==='arc.stone-guardian'?find(/^attack 05$/i):undefined,attackChannel:named(selected?.attackChannel),attackEnd:named(selected?.attackEnd)};
  if(selected){mapped.idle=named(selected.idle);mapped.move=named(selected.move);mapped.attack=named(selected.attack);mapped.skill=named(selected.skill);mapped.ready=named(selected.ready);}
  // MutatorAmonNova ActorCreation explicitly applies animation group A (canister rifle).
  if(profile==='hero.nova'){mapped.idle=find(/^stand a$/i);mapped.move=find(/^walk a$/i);mapped.attack=find(/^attack a$/i);mapped.dead=find(/^death a$/i);mapped.skill=find(/^spell e a$/i);}
@@ -43,7 +52,7 @@ export function mapAnimations(clips:AnimationClip[],profile?:string){
 export const sourceAnimationName=(clip?:AnimationClip)=>clip?.name.startsWith('Doomsday Sword')?'Stand':clip?.name.replace(/ \+ Morph Stand$/,'')??'';
 
 export type AttackPlaybackState={channelSince?:number;lastShotAt?:number;shotSequence?:number;suppressedThroughShot?:number};
-type ShootingUnit=Pick<Entity,'unitType'|'action'|'hp'|'lastShotAt'|'shotSequence'|'shotInterval'|'windup'|'modeTimer'> & Partial<Pick<Entity,'heroId'|'summonKind'|'nativeModeUntil'|'recoveryUntil'|'nativeMode'|'lastSkillAt'|'activeWeapon'>>;
+type ShootingUnit=Pick<Entity,'unitType'|'action'|'hp'|'lastShotAt'|'shotSequence'|'shotInterval'|'windup'|'modeTimer'> & Partial<Pick<Entity,'arcForm'|'lastArcWeapon'|'heroId'|'summonKind'|'nativeModeUntil'|'recoveryUntil'|'nativeMode'|'lastSkillAt'|'activeWeapon'>>;
 export type AttackPresentation={action:keyof ReturnType<typeof mapAnimations>;seconds:number;once:boolean;overlay:boolean};
 /** Presentation only. Shot timestamps survive an idle/move overwrite and save/load.
  * No events are emitted here, and no simulation field is changed. */
@@ -56,9 +65,19 @@ export function selectAttackPresentation(unit:ShootingUnit,time:number,actions:R
  if(mine&&(unit.nativeMode!=='mine_burrowed'||unit.windup>0))return null;
  const deployedThor=unit.unitType==='thor'&&!unit.heroId&&unit.nativeMode==='thor_high_impact';
  const modeAttack=unit.activeWeapon==='LanceMissileLaunchers'?'highImpactAttack':'highImpactGroundAttack';
- const action=(mine||unit.unitType==='lurker'&&actions.burrowAttack)?'burrowAttack':deployedThor&&actions[modeAttack]?modeAttack:attackAction(unit.unitType,unit.shotSequence),clip=actions[action];
+ const eyes=unit.arcForm==='stone-guardian'&&(unit.windup>0?unit.activeWeapon:unit.lastArcWeapon??unit.activeWeapon)?.startsWith('ArcEye');
+ const action=eyes&&actions.eyeAttack?'eyeAttack':(mine||unit.unitType==='lurker'&&actions.burrowAttack)?'burrowAttack':deployedThor&&actions[modeAttack]?modeAttack:attackAction(unit.unitType,unit.shotSequence),clip=actions[action];
  if(!clip||clip===actions.idle)return null;
- const rate=1.4,marker=mine?0:Math.min(clip.duration,SC2_UNITS[unit.unitType].damagePoint*rate);
+ if(unit.arcForm==='stone-guardian'&&!eyes){
+  // The right hand reaches the ground at 0.50 s in StoneZealot's two-second Spell.
+  const contact=STONE_FIST_CONTACT,age=time-unit.lastShotAt;
+  if(unit.windup>0&&unit.action==='attack')return {action,seconds:contact*Math.max(0,1-unit.windup/STONE_GUARDIAN_WINDUP),once:true,overlay:false};
+  const recover=Math.min(.85,Math.max(.12,unit.shotInterval-STONE_GUARDIAN_WINDUP));
+  if(!unit.shotSequence||unit.action==='move'||age<0||age>=recover||(state.suppressedThroughShot??-1)>=unit.shotSequence)return null;
+  return {action,seconds:contact+(clip.duration-contact)*age/recover,once:true,overlay:false};
+ }
+ if(unit.arcForm==='wrathwalker'&&unit.windup>0&&actions.ready)return {action:'ready',seconds:Math.min(actions.ready.duration,Math.max(0,.9-unit.windup)*1.4),once:true,overlay:false};
+ const rate=1.4,marker=mine||unit.arcForm?0:Math.min(clip.duration,SC2_UNITS[unit.unitType].damagePoint*rate);
  const age=time-unit.lastShotAt;
  const gap=Math.max(.16,unit.shotInterval*1.5),channel=(unit.unitType==='void_ray'||unit.unitType==='colossus')&&!unit.heroId&&!!actions.attackChannel;
  if(unit.windup>0&&unit.action==='attack'&&!(channel&&(unit.shotSequence??0)>0&&age<=gap))return {action:deployedThor&&actions.highImpactReady?'highImpactReady':actions.ready?'ready':action,seconds:Math.max(0,marker-unit.windup*rate),once:true,overlay};
@@ -79,6 +98,13 @@ export function selectAttackPresentation(unit:ShootingUnit,time:number,actions:R
 /** SC2 Marauder Actor increments WeaponNext: 1 selects Right, 0 selects Left. */
 export function attackAction(unitType:string|null,sequence=0){return unitType==='marauder'?(sequence%2?'attackRight':'attackLeft'):'attack';}
 export function weaponAttachmentNames(clipName:string,profile?:string,mountSide?:string){
+ if(profile==='arc.archon'&&mountSide==='Right')return ['Bone_HandHelper_R'];
+ if(profile==='arc.stone-guardian'&&(mountSide==='EyeLeft'||mountSide==='EyeRight'))return [mountSide==='EyeLeft'?'Ref_Weapon_Left':'Ref_Weapon_Right'];
+ if(profile==='arc.stone-guardian'&&(!mountSide||mountSide==='Left'||mountSide==='Right'))return [mountSide==='Left'?'Hand_Left':'Hand_Right'];
+ if(mountSide==='Head')return ['Ref_Head'];
+ if(profile==='carrier'&&mountSide?.startsWith('Bay'))return [mountSide==='BayLeft'?'Ref_HardPoint_02':'Ref_HardPoint_04'];
+ if(profile==='arc.ascendant'&&mountSide==='Center')return ['Ref_Center'];
+ if(profile==='arc.scout'&&!mountSide)return ['Ref_HardPoint','Ref_Center'];
  // Verified original B97563 nodes: BC 01/04 are opposed upper batteries,
  // 09 is the bow. Leviathan 02..05 are four distinct lateral mouths.
  const exact=profile==='hero.yamato_battlecruiser'?(mountSide==='Left'?'01':mountSide==='Right'?'04':/^Spell/i.test(clipName)?'09':'01'):profile==='hero.hots_leviathan'?(mountSide??'01'):null;

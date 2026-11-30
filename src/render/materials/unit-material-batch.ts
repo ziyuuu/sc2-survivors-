@@ -114,11 +114,13 @@ export class UnitMaterialSurface {
    const layer=source.layers[role];if(!layer)continue;
    const texture=textures[role],uv=layer.uv;
    // UV1 can be absent on source submeshes that do not carry the decal; use the source UV0 only for that submesh.
-   if(texture&&![0,1,2,3,7,8,15].includes(uv))throw Error('Unsupported source material UV: '+source.name+'/'+role+'/'+uv);
+   if(texture&&![0,1,2,3,6,7,8,14,15].includes(uv))throw Error('Unsupported source material UV: '+source.name+'/'+role+'/'+uv);
    const f=layer.fresnel,base=`clamp(${number(f.min)}+pow(max(0.0,1.0-abs(dot(normalize(umNormal),normalize(umView)))),${number(f.exponent)})*${number(f.maxOffset)},0.0,1.0)`;
    const fresnel=f.type===2?`(1.0-${base})`:f.type===1?base:'1.0';
    const reflection='inverseTransformDirection(reflect(-normalize(umView),normalize(umNormal)),viewMatrix)';
-   const coords=uv===1?'umUV1':uv===15?'umClip.xy/umClip.w*.5+.5':[3,8].includes(uv)?`vec2(atan(${reflection}.z,${reflection}.x)/6.2831853+.5,asin(clamp(${reflection}.y,-1.0,1.0))/3.1415927+.5)`:'umUV0';
+   // SC2 planar world Y projects source X/Z, which are Three's world X/Y.
+   // Animated particle UV (6) starts from the quad's own UV and uses its atlas frame below.
+   const coords=uv===14?'(cameraPosition-transpose(mat3(viewMatrix))*umView).xy':uv===1?'umUV1':uv===15?'umClip.xy/umClip.w*.5+.5':[3,8].includes(uv)?`vec2(atan(${reflection}.z,${reflection}.x)/6.2831853+.5,asin(clamp(${reflection}.y,-1.0,1.0))/3.1415927+.5)`:'umUV0';
    helpers+=`vec2 umUv${i}(){vec4 p=umData(${PARAM(i)}),u=umData(${PARAM(i)+1});float s=sin(p.z),c=cos(p.z);vec2 uv=${coords}*u.zw;uv=mat2(c,-s,s,c)*(uv-.5)+.5+u.xy;`;
    if(layer.flipbook&&layer.flipbook.rows>0&&layer.flipbook.cols>0){const {rows,cols}=layer.flipbook;helpers+=`float frame=mod(floor(p.w),${number(rows*cols)});uv=(uv+vec2(mod(frame,${number(cols)}),floor(frame/${number(cols)})))/vec2(${number(cols)},${number(rows)});`;}
    helpers+='return uv;}\n';

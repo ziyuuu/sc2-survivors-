@@ -7,7 +7,7 @@ import {World} from '../src/simulation/world.ts';
 import {readFileSync} from 'node:fs';
 import {ANIMATION_PROFILES} from '../src/render/loaders/animation-profiles.ts';
 import {assetUrl} from '../src/assets/manifest.ts';
-import {ELITES,type EliteId} from '../src/data/elites.ts';
+import {ELITES} from '../src/data/elites.ts';
 import * as THREE from 'three';
 import {AnimatedBatch} from '../src/render/units/animated-batch.ts';
 
@@ -68,14 +68,18 @@ test('energy-saving poses hold between 15Hz ticks but display every new event im
  assert.equal(sample(state,'energy-saving',1.12,'attack:1'),1.12,'paused clock does not advance');
 });
 
-test('all eleven ordinary and three elite models map real source attacks without idle fallback',()=>{
- for(const family of Object.keys(ANIMATION_PROFILES))for(const key of [family,...[1,2,3].map(n=>`elite.${family}.${n}`)]){
-  const sourceKey=key.startsWith('elite.')?ELITES[key.slice(6) as EliteId].model:key;
-  const url=assetUrl('model.'+sourceKey);assert.ok(url,`${key} source URL`);
-  const bytes=readFileSync('public/'+url.replace(/^\//,'')),json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
-  const mapped=animations.mapAnimations(clips(json.animations.map((a:any)=>a.name)),key);
-  assert.ok(mapped.idle,`${key} idle`);assert.ok(mapped.move,`${key} move`);
-  if(family==='carrier')assert.equal(mapped.attack,undefined);else assert.ok(mapped.attack&&mapped.attack!==mapped.idle,`${key} needs a real source attack`);
+test('each profiled body and its registered elites map real source attacks without idle fallback',()=>{
+ for(const family of Object.keys(ANIMATION_PROFILES)){
+  const bodies=[{key:family,sourceKey:family},...Object.values(ELITES)
+   .filter(elite=>elite.family===family)
+   .map(elite=>({key:'elite.'+elite.id,sourceKey:elite.model}))];
+  for(const {key,sourceKey} of bodies){
+   const url=assetUrl('model.'+sourceKey);assert.ok(url,`${key} source URL`);
+   const bytes=readFileSync('public/'+url.replace(/^\//,'')),json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
+   const mapped=animations.mapAnimations(clips(json.animations.map((a:any)=>a.name)),key);
+   assert.ok(mapped.idle,`${key} idle`);assert.ok(mapped.move,`${key} move`);
+   if(family==='carrier')assert.equal(mapped.attack,undefined);else assert.ok(mapped.attack&&mapped.attack!==mapped.idle,`${key} needs a real source attack`);
+  }
  }
 });
 

@@ -19,6 +19,7 @@ const requireAsset=(id,reason)=>{
  if(!byId.has(id))throw Error(`M6 release asset missing: ${id} (${reason})`);
  const list=reasons.get(id)??[];if(!list.includes(reason))list.push(reason);reasons.set(id,list);
 };
+for(const r of JSON.parse(await fs.readFile('deploy/runtime/protoss-archaeology-assets.json','utf8')))requireAsset(r.id,'古兵与执政官原版模型');
 for(const r of JSON.parse(await fs.readFile('deploy/runtime/protoss-six-assets.json','utf8')))requireAsset(r.id,'神族首批六兵与灵能掌控实战资源');
 for(const r of available.filter(r=>r.kind==='tutorial-portrait'))requireAsset(r.id,'First campaign advisor communication');
 for(const r of available.filter(r=>r.kind==='tutorial-voice'))requireAsset(r.id,'User-approved offline Chinese tutorial narration; loaded per current subtitle/race');
