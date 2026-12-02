@@ -820,13 +820,13 @@
         "roster.change"
       ],
       "params": {
-        "limitPct": [90, 135, 180],
+        "limitPct": [135, 190, 250],
         "halfAtOthers": 4
       },
       "visual": "珠链入刃",
       "audio": "quiet",
       "accept": {
-        "positive": "五人同队Ⅰ档武器和伤害法术各加45%。",
+        "positive": "五人同队Ⅰ档武器和伤害法术各加67.5%。",
         "negative": "只补幻影或读取面板两次，倍率不变。"
       }
     },
@@ -841,12 +841,12 @@
         "roster.change"
       ],
       "params": {
-        "perBodyPct": [4.3, 5.8, 7.5]
+        "perBodyPct": [10.5, 13.5, 16.5]
       },
       "visual": "合心合击印",
       "audio": "charge",
       "accept": {
-        "positive": "四死徒、三追猎、一英雄在场，Ⅱ档两类伤害加46.4%。",
+        "positive": "四死徒、三追猎、一英雄在场，Ⅱ档两类伤害加108%。",
         "negative": "截击机、两种幻影、巨像、待复生席和在途补员均不加人。"
       }
     },

@@ -126,8 +126,17 @@ function median(values: number[]) {
 function isChanged(branch: keyof typeof measured): branch is Branch {
  return changed.some(b => b === branch);
 }
-function compare(before: Panels, after: Panels) {
+type SustainRows = Awaited<ReturnType<typeof import('./lib/nine-sustain-dps.mts').sustainDps>>;
+function sustainRow(branch:keyof SustainRows,rows:SustainRows) {
+ const cells=rows[branch].map(([low,central,high])=>`${central} [${low}–${high}]`);
+ console.log([nameOf(branch),...cells].join(' | '));
+}
+function compare(before: Panels, after: Panels, support:SustainRows) {
  for (const branch of branches) {
+  if (branch==='zerg-plague' || branch==='protoss-unity') {
+   sustainRow(branch,support);
+   continue;
+  }
   const row = measured[branch].map((base,i) => {
    if (!isChanged(branch)) return String(base);
    const ratios = seeds.map(seed => after[branch][seed][i] / before[branch][seed][i]);
@@ -142,5 +151,9 @@ function compare(before: Panels, after: Panels) {
 
 const [mode,file] = process.argv.slice(2);
 if (mode === 'capture' && file) writeFileSync(file,JSON.stringify(snapshot()),{flag:'wx'});
-else if (mode === 'compare' && file) compare(JSON.parse(readFileSync(file,'utf8')),snapshot());
-else throw new Error('Use capture <new baseline file> in the prior checkout, then compare <baseline file> in the adjusted checkout.');
+else if (mode === 'support' || mode === 'compare' && file) {
+ const {sustainDps}=await import('./lib/nine-sustain-dps.mts');
+ const support=sustainDps();
+ if (mode==='compare') compare(JSON.parse(readFileSync(file,'utf8')),snapshot(),support);
+ else for (const branch of ['zerg-plague','protoss-unity'] as const) sustainRow(branch,support);
+} else throw new Error('Use capture <new baseline file>, compare <baseline file>, or support for the plague and unity estimates alone.');
