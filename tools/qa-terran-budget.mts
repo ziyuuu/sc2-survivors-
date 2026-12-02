@@ -11,17 +11,18 @@ import {observeWorld} from '../src/simulation/observation';
 import type {BuildBranch,BuildCardId} from '../src/simulation/progression/build-progress';
 import type {UnitType} from '../src/data/sc2-units';
 
-export const TERRAN_PATHS:Record<BuildBranch,BuildCardId[]>={
+export const TERRAN_PATHS:Readonly<Record<string,BuildCardId[]>>={
  armed:['W01','W04','G01','W05','G02','B03','G04','B04','P01','W06','G03','B01'],
  doomsday:['M-W01','M-W05','M-G01','M-W03','M-G02','M-B03','M-G03','M-B01','M-P01','M-W06','M-G04','M-B04'],
  bio:['BIO-W01','BIO-W02','BIO-G03','BIO-W03','BIO-G02','BIO-B02','BIO-G05','BIO-B04','BIO-P05','BIO-W06','BIO-G06','BIO-B07']
-};
+} satisfies Record<Extract<BuildBranch,'armed'|'doomsday'|'bio'>,BuildCardId[]>;
 export function terranShelf(w:World,id:BuildCardId){
  const ctx={...draftContext(w),currentOffers:[]},rarities=Object.keys(RARITIES),pool=inspectShopWeights(ctx,true).filter(c=>c.weight>0).sort((a,b)=>rarities.indexOf(a.rarity)-rarities.indexOf(b.rarity));
- const entry=(c:typeof pool[number])=>'cardId'in c.expeditionEffect&&c.expeditionEffect.cardId===id;
  const at=pool.findIndex(c=>c.id.endsWith('.'+id));assert.ok(at>=0,'No legal card '+id);const sum=(xs:typeof pool)=>xs.reduce((n,c)=>n+c.weight,0);let first=true;
  ctx.random=()=>{if(!first)return w.random();first=false;return (sum(pool.slice(0,at))+pool[at].weight/2)/sum(pool);};
- w.rewards=drawExpeditionReinforcements(ctx,true);const offer=w.rewards.find(entry as any);assert.ok(offer,id);return offer;
+ const rewards=drawExpeditionReinforcements(ctx,true);w.rewards=rewards;
+ const offer=rewards.find(card=>'cardId'in card.expeditionEffect&&card.expeditionEffect.cardId===id);
+ assert.ok(offer,id);return offer;
 }
 export async function runTerranBudget(){
  const out=process.env.SC2_TERRAN_QA_OUTPUT??'reports/local/terran-integration-20261119';await fs.mkdir(out,{recursive:true});const rows:any[]=[];

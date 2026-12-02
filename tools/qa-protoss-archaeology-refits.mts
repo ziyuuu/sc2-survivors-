@@ -32,10 +32,17 @@ function fight(family:FamilyId,card:ArcId,rank:number,target:Target,escort=false
  return {dps:+(foes.reduce((sum,t)=>sum+t.maxHp-t.hp,0)/w.time).toFixed(1),
   vitals:Math.round(u.maxHp+(u.maxShield??0)),allyRounds:ally?.shotSequence??0};
 }
+const json=process.argv.includes('--json');
 for(const form of ARC_FORMS){
  if(process.argv.includes('--wrathwalker')&&form.id!=='wrathwalker')continue;
  const family=form.family as FamilyId,card=form.card as ArcId;
  const rows=targets.map(target=>[0,1,2,3].map(rank=>fight(family,card,rank,target)));
+ if(json){
+  console.log(JSON.stringify({name:form.name,card,family,ground:rows[0],pack:rows[1],air:rows[2],
+   ...(family==='sentry'?{escort:[0,1,2,3].map(r=>fight(family,card,r,'ground',true))}:{}),
+   ...(family==='colossus'?{light:[0,1,2,3].map(r=>fight(family,card,r,'light-pack'))}:{})}));
+  continue;
+ }
  console.log(form.name,rows.map((rs,i)=>targets[i]+' '+rs.map(r=>r.dps).join('/')).join(' | '),
   '| HP+S',rows[0].map(r=>r.vitals).join('/'));
  if(family==='sentry')console.log('哨兵/激励者＋追猎者', [0,1,2,3].map(r=>fight(family,card,r,'ground',true)));
