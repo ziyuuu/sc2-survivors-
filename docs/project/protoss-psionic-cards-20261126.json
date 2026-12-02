@@ -7,15 +7,15 @@
   "cards": [
     {
       "id": "PSI-W01", "name": "灵能武器", "event": "weapon.primary", "state": "member/round",
-      "params": {"chancePct":[30,40,50],"headAPct":[70,105,145],"extraJumps":[2,3,4],"fallbackAPct":10,"hopPct":75,"hopRadius":3},
+      "params": {"chancePct":[48,60,72],"headAPct":[135,175,225],"extraJumps":[2,3,4],"fallbackAPct":10,"hopPct":75,"hopRadius":3},
       "handler": "近战主靶先判；成功以链首替换附伤，依次选最近未中合法靶，断链即停。",
-      "acceptance": "Ⅰ档 A=100、三靶相邻，强制成功得到 70、52.5、39.375，失败只给首靶 10。"
+      "acceptance": "Ⅰ档 A=100、三靶相邻，强制成功得到 135、101.25、75.9375，失败只给首靶 10。"
     },
     {
       "id": "PSI-W02", "name": "灵能炮塔", "event": "weapon.primary", "state": "member/round",
-      "params": {"chancePct":[35,45,55],"splashAPct":[70,105,145],"radius":[1.5,1.8,2.1],"fallbackAPct":10},
+      "params": {"chancePct":[60,72,84],"splashAPct":[155,195,245],"radius":[1.5,1.8,2.1],"fallbackAPct":10},
       "handler": "远程主靶的第一笔有效撞击判一次；副弹、光束跳和子机共用母轮。中心也吃一次，按原武器可打层筛选。",
-      "acceptance": "甲虫弹原爆中三敌，强制 W02 成功只新建一个爆心。Ⅲ档两次命中范围重叠的同一目标，本次额外最多 145%A。"
+      "acceptance": "甲虫弹原爆中三敌，强制 W02 成功只新建一个爆心。Ⅲ档两次命中范围重叠的同一目标，本次额外最多 245%A。"
     },
     {
       "id": "PSI-W03", "name": "灵能增强", "event": "spell.hit", "state": "target/mark",

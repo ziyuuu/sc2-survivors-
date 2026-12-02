@@ -42,8 +42,8 @@ test('alternating distant and close rounds keeps one shared nine-round counter',
  for(let i=0;i<540;i++){w.tick=i;w.time=i/60;if(i%60===0)t.z=(i/60)%2?8:3;tickDoomsdayGiants(w);for(const e of w.expedition.doomsday!.slashes??[])swords.add(e.id);for(const e of w.weaponFlights)if(e.doomsdayDerived?.kind==='barrage')missiles.add(e.id);tickWeaponFlights(w,1/60);tickDoomsdayNodes(w);}
  assert.equal(swords.size,5);assert.equal(missiles.size,16);assert.equal(u.doomsday!.giant!.rounds,9);assert.equal(u.doomsday!.giant!.cannons,0);
 });
-test('B03 gives three 20 percent return cuts and never advances cannon count',()=>{
- const {w,u}=make('M-B03'),t=target(w);w.expedition.doomsday!.ranks['M-B03']=3;w.fire(u,t);const queue=w.expedition.doomsday!.slashes!;assert.equal(queue.length,4);assert.equal(queue.filter(e=>e.repeat).length,3);for(let i=0;i<60;i++)step(w);close(1e7-t.hp,u.weaponDamage*1.6);assert.equal(u.doomsday!.giant!.rounds,1);assert.equal(u.doomsday!.giant!.cannons,0);assert.equal(w.weaponFlights.length,0);
+test('B03 gives three 80 percent return cuts and never advances cannon count',()=>{
+ const {w,u}=make('M-B03'),t=target(w);w.expedition.doomsday!.ranks['M-B03']=3;w.fire(u,t);const queue=w.expedition.doomsday!.slashes!;assert.equal(queue.length,4);assert.equal(queue.filter(e=>e.repeat).length,3);for(let i=0;i<60;i++)step(w);close(1e7-t.hp,u.weaponDamage*3.4);assert.equal(u.doomsday!.giant!.rounds,1);assert.equal(u.doomsday!.giant!.cannons,0);assert.equal(w.weaponFlights.length,0);
 });
 test('death cancels pending cuts and scene retirement clears their pose/settlement queue',()=>{
  const {w,u}=make('M-B03'),t=target(w);w.fire(u,t);u.hp=0;for(let i=0;i<60;i++)step(w);assert.equal(t.hp,1e7);assert.equal(w.expedition.doomsday!.slashes!.length,0);u.hp=100;u.doomsday!.giant!.nextReadyTick=0;w.fire(u,t);clearDoomsdayBattle(w);assert.equal(w.expedition.doomsday!.slashes!.length,0);

@@ -9,9 +9,9 @@ function card<const Short extends string>(short:Short,name:string,brief:string,t
 
 export const EVOLUTION_CHIEF = {
  heroHealth:[3.4,4.3,5.4],
- heroAttack:[2.2,2.9,3.7],
+ heroAttack:[4.4,5.8,7.4],
  armyHealth:[.65,.9,1.2],
- armyAttack:[.55,.8,1.1],
+ armyAttack:[2.1,2.6,3.2],
 } as const;
 export const EVOLUTION_GROWTH = {body:[.018,.026,.036],armor:[.12,.18,.26]} as const;
 
