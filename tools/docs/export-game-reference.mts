@@ -192,7 +192,7 @@ text.push('## 当前地图',
  '每图使用独立原版地表与场景组合、真实缓坡和侧区地标；中心及四条主路平坦畅通。地表、物件、脚底与地面弹道共享高度，近战沿实际通路、空中攻击保留原资格规则。大型物件对应真实阻挡，低矮碎石可以通行。',
  table(['地图身份','环境'],Object.entries(MAP_THEMES).map(([id,theme])=>[id,theme.name])),
  '## 版本边界',
- `当前战局schema${RUN_SCHEMA}，永久档案v6。当前新局只运行 mvp-1.0 的三族18关、165节点和单套关间经济。只接收当前格式；旧战局、旧永久档案和旧地图配方直接拒绝，不转换、不提取旧资源。当前档案的导入导出、备份轮换和原子恢复保留。`,
+ `当前战局schema${RUN_SCHEMA}，永久档案v6。当前新局只运行 mvp-1.0 的三族18关、165节点和单套关间经济。读取当前格式及可迁移的 schema 26–31 战局；迁移会核验与版本对应的分支状态，以及地图、账户和检查点的一致性。无法恢复的档案保全原件，并按主档、备份一、备份二依次尝试。当前档案的导入导出、备份轮换和原子恢复保留。`,
  '## 核对命令','```sh\nnpm run docs:data\nnpm run docs:check\nnode tools/build-expansion-unit-data.mjs --check\nnode tools/build-campaign-science-vessel.mjs --check\n```');
 text.push('## 虫族 · 基因进化',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','时机'],EVOLUTION_CARDS.map(c=>[c.name,...c.tiers,c.clock])));
 text.push('## 神族 · 灵能掌控',table(['卡牌','Ⅰ档','Ⅱ档','Ⅲ档','成熟时机'],PSIONIC_CARDS.map(c=>[c.name,...c.tiers,c.clock])));

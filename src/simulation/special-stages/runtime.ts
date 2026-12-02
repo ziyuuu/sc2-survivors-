@@ -5,7 +5,7 @@ import type {Body,Entity} from '../types';
 import {distance,clearLine} from '../movement/steering';
 import {SPECIAL_STAGE_KINDS,SPECIAL_STAGE_NAMES,type SpecialStageKind,type SpecialActive} from './state';
 import {specialMembers,canSelectFour,selectFour,specialRankCap} from './participants';
-import {parkNormalWorld,resumeNormalWorld} from './bridge';
+import {abortSpecialPreparation,parkNormalWorld,resumeNormalWorld} from './bridge';
 import {initializeResources,crossingRewards} from './rewards';
 import {initializeArena} from './arena';
 import {stepDodge} from './dodge';
@@ -29,13 +29,14 @@ export function beginSpecialStage(w:World,kind:SpecialStageKind,source:'ticket'|
  if(source==='portal'&&(!s.portal||s.portal.kind!==kind||w.time>=s.portal.until||distance(w.anchor,s.portal.point)>3||!clearLine(w.anchor,s.portal.point,.5,w.obstacles,w.terrain)))return false;
  const members=kind==='dodge'?selectFour(w):specialMembers(w);if(!members?.length)return false;
  const a:SpecialActive={id:(w.runId??'run')+':special:'+ ++s.serial,kind,stage:w.stage,phase:'loading',clock:0,participants:members.map(u=>u.id),pairs:[...new Set(members.map(u=>u.pairId).filter((v):v is string=>!!v))],caps:new Map(members.map(u=>[u.id,specialRankCap(w,u)])),ranks:new Map(members.map(u=>[u.id,u.rank])),escaped:new Set(),evacuated:new Map(),resources:new Map(),enemies:[],barrage:[],cue:null,nextPattern:180,patterns:0,hits:0,graceUntil:0,nextSwarm:180,swarmSerial:0,cards:[],rewardIds:[],heroIds:[]};
- s.active=a;s.last=null;
+ s.active=a;
  try{parkNormalWorld(w,a,members);if(kind==='crossing')initializeCrossing(w);if(kind==='resources')initializeResources(w);if(kind==='arena')initializeArena(w);if(kind!=='dodge')initializeCarrierSubsystem(w);}
- catch(error){resumeNormalWorld(w,'quit');s.active=null;w.announce('特殊关准备失败，已返回原战场：'+String(error));return false;}
- s.used.add(a.stage);s.lastEnteredKind=kind;s.portal=null;if(s.ticket?.stage===a.stage)s.ticket=null;
+ catch(error){abortSpecialPreparation(w,a.id);s.active=null;w.announce('特殊关准备失败，已返回原战场：'+String(error));return false;}
  w.announce(SPECIAL_STAGE_NAMES[kind]+' · 准备场景');return true;
 }
-export function markSpecialReady(w:World){const a=w.specialStages.active;if(!a||a.phase!=='loading')return false;a.phase='active';w.announce(SPECIAL_STAGE_NAMES[a.kind]+' · 挑战开始');return true;}
+export function markSpecialReady(w:World){const a=w.specialStages.active;if(!a||a.phase!=='loading')return false;
+ const s=w.specialStages;s.used.add(a.stage);s.lastEnteredKind=a.kind;s.last=null;s.portal=null;if(s.ticket?.stage===a.stage)s.ticket=null;
+ a.phase='active';w.announce(SPECIAL_STAGE_NAMES[a.kind]+' · 挑战开始');return true;}
 export function specialBlocksSimulation(w:World){return !!w.specialStages.active&&w.specialStages.active.phase!=='active';}
 export function specialMovementOnly(w:World){return w.specialStages.active?.kind==='dodge';}
 export function specialBeforeStep(w:World){
@@ -105,7 +106,7 @@ export function tickSpecialEntrance(w:World){
  const s=w.specialStages;if(s.active||w.phase!=='battle'||w.paused||w.requiresPlayerDecision||w.endless||w.stage<4||w.stage>18)return;
  if(!specialStageAvailable(w)){if(s.portal){s.portal=null;w.changed();}return;}
  if(s.portal&&(w.time>=s.portal.until||!legalSpecialKinds(w).includes(s.portal.kind))){s.portal=null;w.changed();}
- if(s.portal){beginSpecialStage(w,s.portal.kind,'portal');return;}
+ if(s.portal){if(!s.portal.manual)beginSpecialStage(w,s.portal.kind,'portal');return;}
  if(w.diagnosticRun)return;
  if(s.used.has(w.stage)||s.portal||s.portalChecked===w.stage||w.stageElapsed<20||w.stageElapsed>w.duration*.6)return;
  const kinds=preferredSpecialKinds(w);if(!kinds.length)return;const candidates=w.spawnLocations.filter(p=>distance(p,w.anchor)>=8&&distance(p,w.anchor)<=18&&w.terrain?.canOccupy(p,1)!==false&&clearLine(w.anchor,p,.8,w.obstacles,w.terrain));if(!candidates.length)return;

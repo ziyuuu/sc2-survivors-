@@ -163,7 +163,7 @@ import type {ProductionLineId} from '../data/expedition-buildings';
 import {DEVELOPMENT} from '../data/expedition-buildings';
 import {beginBuildingPlacement,commitBuildingPlacement,grantProductionFacility,updateBuildingGroupOutputs,updateBuildingGroupEnabled} from './building/expedition';
 import type {FacilityKind,PlacementDraft} from './building/rules';
-import {refreshExpeditionStats,castDetection,castFamilyAbility,setFamilyMode,visibleTo,validAttackTarget,tickDetection,tickNativeMode,tickExpeditionRecovery,healExpedition,unitData,talentModifiers,expeditionDamage,tickAutoAbilities,tickAreaSpells,selectWeapon} from './combat/expedition-combat';
+import {refreshExpeditionStats,castDetection,castFamilyAbility,setFamilyMode,visibleTo,validAttackTarget,tickDetection,pruneEnemyScans,tickNativeMode,tickExpeditionRecovery,healExpedition,unitData,talentModifiers,expeditionDamage,tickAutoAbilities,tickAreaSpells,selectWeapon} from './combat/expedition-combat';
 import {enemySpawnGrowth,type EnemyOrigin} from '../data/enemy-progression';
 import {campaignProgress,clamp01,linear,continuousLingHp,continuousSpecialProfile,continuousExpansionHp,continuousMainHiveHp,isDensityCompanion,enemyGrowthSeconds,type EnemySpawnStamp} from '../data/enemy-tuning';
 import {mixCampaignWaves} from '../data/mixed-waves';
@@ -389,6 +389,7 @@ export class World extends RunState {
     return false;
    });
   }
+  pruneEnemyScans(this);
   if(equipment)this.starship={...equipment,battleView:this.starship.battleView};
   restoreSwarmRecoveryReservations(this);
 
@@ -417,7 +418,7 @@ export class World extends RunState {
   this.spawnCells=connectedSpawnCells(this.terrain,this.anchor,this.mapHalf,this.obstacles);
   const mechanical=this.expedition.doomsday;
   if(mechanical?.ranks['M-O02']&&!mechanical.gundam)reconcileGundam(this);
-  const bodies:Body[]=[...this.entities.values(),...this.pods.filter(p=>p.status==='active'||p.status==='opening'),...[...this.economicTargets.values()].filter(e=>e.status==='active'),...this.expansionHives.values(),...this.fortifications.values(),...missionBodies(this),...[...(this.specialStages.active?.resources.values()??[])].filter(b=>b.hp>0)];if(this.hive&&this.hive.hp>0)bodies.push(this.hive);this.hash.rebuild(bodies);
+  this.rebuildCombatIndex();
   if(psiNav)restorePsiNavigation(this,psiNav);
   const ancient=this.expedition.archaeology;
   if(ancient&&ancient.gloryRule===undefined){
@@ -427,6 +428,11 @@ export class World extends RunState {
    if(ancient.ranks['ARC-N03'])for(const u of this.entities.values())if(u.arcForm&&u.hp>0)this.refreshStats(u);
   }
   this.atomicMutation(()=>{for(const u of this.entities.values())if(u.hp>0&&u.eliteId==='reaper.3'){const ratio=u.hp/u.maxHp;this.refreshStats(u);u.hp=u.maxHp*ratio;}settlePendingLoot(this);this.changed();});
+ }
+ rebuildCombatIndex(){
+  const bodies:Body[]=[...this.entities.values(),...this.pods.filter(p=>p.status==='active'||p.status==='opening'),...[...this.economicTargets.values()].filter(e=>e.status==='active'),...this.expansionHives.values(),...this.fortifications.values(),...missionBodies(this),...[...(this.specialStages.active?.resources.values()??[])].filter(b=>b.hp>0)];
+  if(this.hive&&this.hive.hp>0)bodies.push(this.hive);
+  this.hash.rebuild(bodies);
  }
  get config(){const key=this.stage+(this.endless?this.endless.round*100:0);if(this.configStage!==key||this.configDifficulty!==this.difficulty||!!this.endless!==('endlessId' in (this.stageData??{}))){this.stageData=this.endless?endlessConfig(this.difficulty,this.endless.round,this.endless.pacing):campaign18StageConfig(this.stage,this.difficulty);this.configStage=key;this.configDifficulty=this.difficulty;}return this.stageData;}
  get terrainStage(){return this.terrain instanceof RadialTerrain?this.stage:campaign18TerrainStage(this.stage);}
@@ -1128,7 +1134,13 @@ export class World extends RunState {
  collectRewardDrop(id:number){if(!guidedPickup(this,'card'))return false;const special=specialCardPickup(this,id);if(special!==undefined)return special;return this.atomicMutation(()=>{const index=this.rewardDrops.findIndex(p=>p.id===id);if(index<0||this.expedition.pendingTalentLoot)return false;const drop=this.rewardDrops[index],ok=drop.bossLootReceipt?collectBossLoot(this,drop):drop.talentLoot?openTalentLoot(this,drop.talentLoot.receipt,drop.talentLoot.rarity):collectMapReinforcement(this,drop.reward);if(ok){recordEquipmentCardPickup(this,drop.reward,String(drop.id),drop.bossLootVariant);this.rewardDrops.splice(index,1);}this.changed();return ok;});}
  // Retain a recent burst across the native maximum eight fixed steps per frame.
  // Half a simulation second is a grace window, not a cap that discards current events.
- visual(kind:VisualEvent['kind'],body:Body,end:Point=body,castId?:number,launch?:HeroCast['presentationLaunch'],snapshot?:import('./types').VisualSnapshot){const mission=kind==='death'?this.missions.bodies.get(body.id):undefined,e='unitType' in body?body as Entity:this.entities.get(body.id),sequence=e?.shotSequence,previousHit=kind==='projectile-impact'&&'id'in end?[...this.visualEvents].reverse().find(v=>v.time===this.time&&v.entityId===end.id&&v.hitSourceId===body.id):undefined;
+ private recentHit(target:unknown,source:number){
+  for(let i=this.visualEvents.length-1;i>=0;i--){
+   const event=this.visualEvents[i];if(event.time!==this.time)break;
+   if(event.entityId===target&&event.hitSourceId===source)return event;
+  }
+ }
+ visual(kind:VisualEvent['kind'],body:Body,end:Point=body,castId?:number,launch?:HeroCast['presentationLaunch'],snapshot?:import('./types').VisualSnapshot){const mission=kind==='death'?this.missions.bodies.get(body.id):undefined,e='unitType' in body?body as Entity:this.entities.get(body.id),sequence=e?.shotSequence,previousHit=kind==='projectile-impact'&&'id'in end?this.recentHit(end.id,body.id):undefined;
   if(snapshot?.hitSourceId!==undefined&&(kind==='hit'||kind==='shield-hit'||kind==='shield-break')){
    const origin=phaseArmorOrigin(this,e,snapshot.hitSourceId);
    if(origin)snapshot={...snapshot,doomsdayOrigin:origin};
@@ -1518,7 +1530,7 @@ export class World extends RunState {
   if(!guided(this)&&this.autoWaves)while(this.specialPlan[this.nextSpecial]?.at<=this.stageElapsed){const e=this.specialPlan[this.nextSpecial],spawned=this.spawnCampaignSpecial(e);if(!spawned)break;this.nextSpecial++;if(e.tier==='elite')this.stats.ambientSpawned++;}
   if(!guided(this)&&this.autoWaves&&this.endless)this.updateEndlessSpawns(dt);this.releaseWaitingPodGuards();if(!guided(this)&&this.autoWaves&&this.time>=this.nextWave)this.spawnWave();if(this.ambientBacklog.length)this.releaseAmbient();if(!guided(this)&&this.autoWaves){this.updateHives();if(this.swarm.pending.length)this.releaseSwarm();}
    const sixBorn=admitZergEncounters(this,'mother',8);
-  const bodies:Body[]=[...this.entities.values(),...this.pods.filter(p=>p.status==='active'||p.status==='opening'),...[...this.economicTargets.values()].filter(e=>e.status==='active'),...this.expansionHives.values(),...this.fortifications.values(),...missionBodies(this),...[...(this.specialStages.active?.resources.values()??[])].filter(b=>b.hp>0)];if(this.hive&&this.hive.hp>0)bodies.push(this.hive);this.hash.rebuild(bodies);if(this.expedition.race==='protoss')tickArc(this);if(this.expedition.unity)unityTick(this);if(this.expedition.psionic)psionicTick(this);if(this.expedition.plague)tickPlague(this);interceptDoomsdayFlight(this);const fleetGate=this.missions.active?.kind==='fleet'||this.missions.fleet.ceasefire;if(fleetGate){this.missions.fleet.committed=true;tickAreaSpells(this);tickWeaponAreas(this);tickWeaponFlights(this,dt);this.missions.fleet.committed=false;prepareFleetGate(this);}refreshGroundHeroBuffs(this);this.updateAuras();tickZergSixEffects(this);tickRavenTurrets(this);this.updateTalentSupport();this.missions.fleet.committed=true;this.resolveHeroCasts();this.missions.fleet.committed=false;tickDetection(this);if(!fleetGate){tickAreaSpells(this);tickWeaponAreas(this);tickWeaponFlights(this,dt);}this.missions.fleet.committed=true;if(this.expedition.unity)finishPhrases(this);if(this.expedition.plague)finishPlagueRounds(this);tickTerranEliteState(this);tickZergEliteState(this,dt);tickProtossEliteState(this);tickTeamAuras(this,dt);tickHeroAttacks(this);tickZergHeroState(this);if(!this.specialStages.active){tickZergSwarm(this);if(this.expedition.evolution)tickEvolution(this);}tickProtossHeroState(this);this.enemySpecials.update(dt);this.updateCorrosionZones();this.missions.fleet.committed=false;
+  this.rebuildCombatIndex();if(this.expedition.race==='protoss')tickArc(this);if(this.expedition.unity)unityTick(this);if(this.expedition.psionic)psionicTick(this);if(this.expedition.plague)tickPlague(this);interceptDoomsdayFlight(this);const fleetGate=this.missions.active?.kind==='fleet'||this.missions.fleet.ceasefire;if(fleetGate){this.missions.fleet.committed=true;tickAreaSpells(this);tickWeaponAreas(this);tickWeaponFlights(this,dt);this.missions.fleet.committed=false;prepareFleetGate(this);}refreshGroundHeroBuffs(this);this.updateAuras();tickZergSixEffects(this);tickRavenTurrets(this);this.updateTalentSupport();this.missions.fleet.committed=true;this.resolveHeroCasts();this.missions.fleet.committed=false;tickDetection(this);if(!fleetGate){tickAreaSpells(this);tickWeaponAreas(this);tickWeaponFlights(this,dt);}this.missions.fleet.committed=true;if(this.expedition.unity)finishPhrases(this);if(this.expedition.plague)finishPlagueRounds(this);tickTerranEliteState(this);tickZergEliteState(this,dt);tickProtossEliteState(this);tickTeamAuras(this,dt);tickHeroAttacks(this);tickZergHeroState(this);if(!this.specialStages.active){tickZergSwarm(this);if(this.expedition.evolution)tickEvolution(this);}tickProtossHeroState(this);this.enemySpecials.update(dt);this.updateCorrosionZones();this.missions.fleet.committed=false;
   tickFunShop(this);if(this.expedition.bio){bioLifeTick(this,dt);bioTickCombat(this,dt);}if(this.expedition.doomsday){reconcileMechanicalRecruits(this);tickDoomsdayNodes(this);tickDoomsdayPassives(this,dt);tickDoomsdayDefense(this);tickDoomsdayTurrets(this);tickDoomsdayDual(this);tickDoomsdayGiants(this);reconcileMechanicalSeats(this);reconcileDoomsdayRefits(this,false);pruneDoomsdayRounds(this);if(this.expedition.doomsday.ranks['M-W05'])for(const member of this.entities.values())if(member.hp>0)tickDoomsdayPreheat(this,member);}
   restoreFieldRoots(this);for(const u of this.entities.values()){const p=armedRootPosition(this,u);if(p){u.x=p.x;u.z=p.z;u.prev={...p};u.velocity={x:0,z:0};}}
   this.movementAllies=this.allies().filter(u=>!u.mission?.holdout&&u.encounter?.role!=='subject');this.formationPlanned=false;prepareTactics(this);

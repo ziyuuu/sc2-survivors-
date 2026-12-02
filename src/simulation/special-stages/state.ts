@@ -25,7 +25,7 @@ export interface SpecialActive {
 export interface SpecialStages {
  lastEnteredKind:SpecialStageKind|null;
  serial:number;used:Set<number>;ticket:{stage:number;kind:SpecialStageKind;claimed:boolean}|null;
- offerChecked:number;portalChecked:number;portal:{kind:SpecialStageKind;point:Point;until:number}|null;
+ offerChecked:number;portalChecked:number;portal:{kind:SpecialStageKind;point:Point;until:number;manual?:boolean}|null;
  active:SpecialActive|null;last:{kind:SpecialStageKind;result:string;ranks:{id:number;before:number;after:number}[]}|null;
 }
 export const newSpecialStages=():SpecialStages=>({lastEnteredKind:null,serial:0,used:new Set(),ticket:null,offerChecked:0,portalChecked:0,portal:null,active:null,last:null});

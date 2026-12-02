@@ -11,7 +11,7 @@ import {validateFunShop} from '../fun-shop/state';
 import {validateEndlessState} from '../../data/endless';
 import {validateEndlessStamp} from '../../data/enemy-tuning';
 import {validateTutorialRun} from '../tutorial/types';
-import {validateEventPacing,HORDE_RULES} from '../field-events/state';
+import {validateEventPacing,HORDE_RULES,PICKUP_INTERVAL,validPickupSchedule} from '../field-events/state';
 import {validateEncounterState} from '../encounters/state';
 import {validateMissionState} from '../missions/state';
 import {validateProtossEliteRun,validateProtossEliteCombat,revisedProtossElite} from '../combat/protoss-elite-runtime';
@@ -97,6 +97,7 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
  if(!data.expedition||typeof data.expedition!=='object')throw Error('三族状态缺失');
  if(!data.specialStages||data.specialStages.active||!(data.specialStages.used instanceof Set))throw Error('特殊关运行状态无效');
  const f=data.fieldEvents;
+ if(!f||!validPickupSchedule(f.nextPickup,data.stageElapsed)||!data.endless&&f.nextPickup>data.stageElapsed+PICKUP_INTERVAL+1e-6)throw Error('地图拾取物时钟无效');
  validateEventPacing(f?.pacing);
  if(data.specialStages.used.size>3||[...data.specialStages.used].some((stage,_,all)=>!Number.isInteger(stage)||stage<4||stage>18||all.some(other=>other!==stage&&Math.abs(other-stage)<3))||data.specialStages.lastEnteredKind!==null&&!['resources','arena','crossing','dodge'].includes(data.specialStages.lastEnteredKind))throw Error('特殊关次数或间隔无效');
  for(const h of [f.horde,f.lastHorde])if(h&&(!HORDE_RULES[h.kind]||!Number.isInteger(h.spawned)||h.spawned<0||h.spawned>HORDE_RULES[h.kind].total))throw Error('替代虫群累计数量无效');

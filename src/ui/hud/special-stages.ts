@@ -3,8 +3,12 @@ import {SPECIAL_STAGE_NAMES} from '../../simulation/special-stages/state';
 import {equipmentTemplate} from '../../simulation/starship/catalog';
 import {itemsAt,BACKPACK_CAPACITY} from '../../simulation/starship/inventory';
 import {button,esc,modal} from '../presentation/reference-primitives';
-export function specialOverlay(w:World){
+export function specialOverlay(w:World,error?:string|null){
  const a=w.specialStages.active;if(!a)return '';
+ if(a.phase==='loading'&&error){
+  const identity='data-instance="'+esc(a.id)+'"';
+  return modal(SPECIAL_STAGE_NAMES[a.kind],'挑战场景加载失败','<p role="alert">'+esc(error.replace(/^map: (?:Error: )?/,''))+'</p><p>可以重试，或带着进入资格返回原战场。</p>','special-dialog',button('重试加载','special-retry','primary',identity)+button('返回原战场','special-cancel','secondary',identity),null);
+ }
  if(a.phase==='loading')return modal(SPECIAL_STAGE_NAMES[a.kind],'场景准备中','<p>正在准备战场…</p>','special-dialog','',null);
  if(a.phase!=='loot')return '';
  const ground=Object.entries(w.starship.account.locations).filter(([,l])=>l.kind==='ground'),count=itemsAt(w.starship.account,'backpack').length;

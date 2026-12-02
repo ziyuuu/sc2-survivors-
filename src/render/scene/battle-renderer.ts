@@ -244,7 +244,7 @@ export class BattleRenderer {
  }
  unityVisualReport(){return {sweep:this.colossusFrame,colossus:this.colossusPose?{...this.colossusPose}:undefined,cards:[...this.psionicScene.unityCards],detail:this.combatDetail,vertices:this.psionicScene.strokes,clipped:this.psionicScene.clipped};}
  psionicVisualReport(){return {cards:[...this.psionicScene.visibleCards],detail:this.combatDetail,vertices:this.psionicScene.strokes,clipped:this.psionicScene.clipped};}
- resetRun(){this.colossusPose=this.colossusFrame=undefined;this.colossusAnimation.reset();this.plagueViews?.reset(this.world.expedition.plague);this.evolutionViews?.reset();this.lowSince=this.combatDetail==='low'?this.world.time:null;this.lowDanger.reset();this.stillPresentation=null;this.adaptiveTimer?.clear();this.adaptive.reset();this.resize();this.sourceCombatEffects.reset();this.distress.reset();this.distressLayer.hidden=true;this.nonHeroEffects.reset();this.protossEliteEffects.reset();this.zergEliteEffects.reset();this.eliteSupportEffects.reset();this.terranEliteEffects.reset();
+ resetRun(){this.rosterTick=-1;this.colossusPose=this.colossusFrame=undefined;this.colossusAnimation.reset();this.plagueViews?.reset(this.world.expedition.plague);this.evolutionViews?.reset();this.lowSince=this.combatDetail==='low'?this.world.time:null;this.lowDanger.reset();this.stillPresentation=null;this.adaptiveTimer?.clear();this.adaptive.reset();this.resize();this.sourceCombatEffects.reset();this.distress.reset();this.distressLayer.hidden=true;this.nonHeroEffects.reset();this.protossEliteEffects.reset();this.zergEliteEffects.reset();this.eliteSupportEffects.reset();this.terranEliteEffects.reset();
   for(const v of this.missionViews.values())releaseBuildingView(v.root,v.mixer);this.missionViews.clear();
   for(const v of this.missionDeaths.values())releaseBuildingView(v.root,v.mixer);this.missionDeaths.clear();
   for(const prop of this.missionProps.values())releaseFunVisual(prop);this.missionProps.clear();
@@ -816,11 +816,21 @@ export class BattleRenderer {
    // The approved showcase casts both rifle skills from their original firing pose.
    if(key==='hero.raynor'||key==='hero.nova')base.actions.skill=base.actions.attack;
    for(const suffix of ['.death',...(type==='tank'&&!key.startsWith('hero.')?['.siege','.morph']:[])]){const path=assetUrl('model.'+assetKey+suffix);if(!path){if(suffix!=='.death')throw Error('missing original tank form '+suffix);continue;}const form=await loadUnitMaterialGltf(loader,path,assetKey+suffix,true);if(key.startsWith('fun-'))await prepareFortMaterials(form);this.gpu.set(key+suffix,await this.createAnimatedBatch(form,this.scene,heights[type],base.normalization,1,(key.startsWith('fun-')||key==='overlord')?key+suffix:undefined));}for(const [id,b] of this.gpu)if(id===key||id.startsWith(key+'.'))for(const mesh of b.allMeshes)this.filterTextures(mesh);const hidden:THREE.Object3D[]=[],inactive:THREE.InstancedMesh[]=[];for(const [id,b] of this.gpu)if(id===key||id.startsWith(key+'.'))for(const m of b.allMeshes){if(!m.visible){hidden.push(m);m.visible=true;}if(m.count===0)inactive.push(m);}try{if(!silent){await this.prewarmBatches(inactive);await this.finishProgramWarmup();}}finally{for(const m of hidden)m.visible=false;}ok=true;
-   }catch(e){for(const [id,batch] of this.gpu)if(!existingKeys.has(id)&&(id===key||id.startsWith(key+'.'))){batch.dispose();this.gpu.delete(id);}if(!existingKeys.has(key)&&this.batches.delete(key as UnitType))this.loadedModels--;if(!optional)this.modelErrors.push(key+': '+String(e));if(!silent){this.world.paused=true;this.world.announce('增援素材未能载入，请重新载入战场');}}finally{this.assetsPending--;if(ok)this.modelErrors=this.modelErrors.filter(error=>!error.startsWith(key+':'));else this.variantLoads.delete(key);finish(ok);if(!silent)this.world.changed();}});if(!silent)this.world.changed();return result;
+   }catch(e){for(const [id,batch] of this.gpu)if(!existingKeys.has(id)&&(id===key||id.startsWith(key+'.'))){batch.dispose();this.gpu.delete(id);}if(!existingKeys.has(key)&&this.batches.delete(key as UnitType))this.loadedModels--;if(!optional)this.modelErrors.push(key+': '+String(e));if(!silent){if(this.world.specialStages.active?.phase!=='loading')this.world.paused=true;this.world.announce('增援素材未能载入，请重新载入战场');}}finally{this.assetsPending--;if(ok)this.modelErrors=this.modelErrors.filter(error=>!error.startsWith(key+':'));else this.variantLoads.delete(key);finish(ok);if(!silent)this.world.changed();}});if(!silent)this.world.changed();return result;
  }
  async prepareCampaignAssets(recipe:CampaignMapRecipe){const terrain=campaignTerrain(recipe);await prepareEmbeddedAssetIds([...campaignMapAssets(recipe),...(recipe.lesson?[]:[...fullEnvironmentModelIds(recipe.theme),...environmentAssetIds(recipe.theme)])]);if(![...this.mapViews.keys()].some(t=>t.definition?.source.sha256===terrain.definition.source.sha256)){const view=await createCampaignMap(this.scene,terrain);this.mapViews.set(terrain,view);view.setVisible(true);try{const root=this.scene.getObjectByName(terrain.definition.source.sha256)!;this.filterTextures(root);await this.preloadTextures(root);this.sceneShadows.prepare();this.contact.prepare(this.scene);await this.compilePresentation(this.scene,this.camera);}finally{view.setVisible(this.world.terrain===terrain);}}
   for(const [key,view] of this.mapViews)if(key instanceof RadialTerrain&&key.definition.source.sha256!==terrain.definition.source.sha256&&key!==this.world.terrain){view.dispose?.();this.mapViews.delete(key);}
  }
+ get specialLoadError(){
+  if(this.world.specialStages.active?.phase!=='loading'||this.assetsPending)return null;
+  return this.modelErrors[0]??null;
+ }
+ retrySpecialAssets(id:string){
+  if(this.world.specialStages.active?.id!==id||!this.specialLoadError)return false;
+  if(this.failedMap===this.world.terrain)void this.syncMap(true);
+  this.prepareRosterAssets();return true;
+ }
+ get specialMapReady(){return this.mapTerrain===this.world.terrain&&!!this.mapView;}
  private syncMap(retry=false):Promise<void>|undefined {
   const terrain=this.world.terrain;if(this.mapSwitching)return this.mapJob;if(!terrain)return;if(terrain===this.mapTerrain&&this.mapViews.has(terrain)){if(this.failedMap&&this.failedMap!==terrain){this.failedMap=undefined;this.modelErrors=this.modelErrors.filter(e=>!e.startsWith('map: '));}return;}
   if(this.failedMap===terrain&&!retry)return;
@@ -840,7 +850,7 @@ export class BattleRenderer {
    this.mapViews.set(terrain,view);view.setVisible(this.world.terrain===terrain);
    if(this.world.terrain===terrain){activate(view);this.filterTextures(this.scene);}
   }).catch(error=>{
-   this.failedMap=terrain;if(this.world.terrain===terrain){this.modelErrors=this.modelErrors.filter(e=>!e.startsWith('map: '));this.modelErrors.push('map: '+String(error));this.world.paused=true;this.world.announce('无尽地图素材未能载入');}
+   this.failedMap=terrain;if(this.world.terrain===terrain){this.modelErrors=this.modelErrors.filter(e=>!e.startsWith('map: '));this.modelErrors.push('map: '+String(error));const special=this.world.specialStages.active?.phase==='loading';if(!special)this.world.paused=true;this.world.announce(special?'挑战地图素材未能载入':'无尽地图素材未能载入');}
   }).finally(()=>{this.assetsPending--;this.mapSwitching=false;if(this.world.terrain!==terrain)this.syncMap();this.world.changed();});
   this.world.changed();return this.mapJob;
  }
@@ -871,7 +881,12 @@ export class BattleRenderer {
  private raceModels(race:Race){const models=new Map([...racePreloadModels(race)].map(([key,type])=>[displayLoadModelKey(key,type),type] as const));if(race==='protoss')models.set(ELITES['carrier.1'].model,'carrier');return models;}
  private unitScale(u:Entity){return modelPresentationScale(u)*swarmSize(this.world,u)*(u.unitType==='ultralisk'&&u.team==='player'&&this.world.expedition.evolution?.ranks['EVO-P01']?heights.zergling/heights.ultralisk:1);}
  private modelKey(u:Entity):string{return displayActiveModelKey(u);}
- prepareRosterAssets(){if(!this.initialAssetsLoaded)return;this.syncMap();for(const family of this.requiredFamilies())if(!this.gpu.has(family))void this.ensureUnitVariant(family,family);
+ private rosterTick=-1;private rosterRevision=-1;private rosterEpoch=-1;private rosterContext=-1;
+ prepareRosterAssets(){if(!this.initialAssetsLoaded)return;this.syncMap();
+  const w=this.world;
+  if(!this.modelErrors.length&&this.rosterTick===w.tick&&this.rosterRevision===w.revision&&this.rosterEpoch===this.cacheEpoch&&this.rosterContext===this.contextEpoch)return;
+  this.rosterTick=w.tick;this.rosterRevision=w.revision;this.rosterEpoch=this.cacheEpoch;this.rosterContext=this.contextEpoch;
+  for(const family of this.requiredFamilies())if(!this.gpu.has(family))void this.ensureUnitVariant(family,family);
   for(const u of this.world.entities.values()){for(const key of [displayModelKey(u),this.modelKey(u)])if(key&&!this.gpu.has(key))void this.ensureUnitVariant(key,u.unitType);if(!u.heroId&&u.desiredNativeMode==='hellbat')void this.ensureUnitVariant('hellion.hellbat',u.unitType);if(!u.heroId&&u.desiredNativeMode==='viking_assault')void this.ensureUnitVariant('viking.assault',u.unitType);}
  }
  private funProps=new FunPropAssets();
@@ -1056,6 +1071,7 @@ export class BattleRenderer {
   if(keys.has('fort.bunker'))for(const id of ['model.fort.bunker','model.fort.bunker.death'])if(!this.staticTemplateReady(id))await this.streamEndlessTemplate(id,async cancelled=>{if(cancelled())throw Error('工事准备已取消');});
  }
  async prepareCurrentAssets(progress:(done:number,total:number,label:string)=>void=()=>{},leavingShelf=false,round=this.world.endless?this.world.endless.round+Number(this.world.phase==='reward'):undefined,replacedTrial=false){
+  if(this.trialRoster!==replacedTrial)this.rosterTick=-1;
   this.trialRoster=replacedTrial;
   await this.syncMap(true);
   const supportKeys=armedSceneKeys(this.world.expedition,this.world.fortifications.values());

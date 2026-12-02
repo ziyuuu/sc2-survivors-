@@ -20,18 +20,21 @@ import {abandonEquipmentRun,canBeginEquipmentRun} from '../simulation/starship/i
 
 export interface LoadPreview {id:string;source:'local'|'import';summary:string;snapshot:RunSnapshot|null}
 export interface NewRunPreview {contentPlan?:RunContentPlan;id:string;race:Race;difficulty:Difficulty;preset:PresetSlot;hero:HeroId|null;expectedRevision:number;expectedEquipmentRevision:number;campaignMap?:CampaignMapRecipe}
-export async function openSaveProfile(factory?:IDBFactory){
+export async function openSaveProfile(factory?:IDBFactory,check?:(bundle:SaveBundle,profile:PermanentProfile)=>void){
  let tutorialEligible=false;
  let repository:SaveRepository|null=null,notice='',run:RunSnapshot|null=null,savedAt=0,archiveProfile:string|undefined,progress:ShopProgressSnapshot|undefined,equipment:EquipmentAccount|undefined,management:ManagementState|undefined;
- const profile=new PermanentProfile();
+ let profile=new PermanentProfile();
  try{
   if(!factory)throw Error('浏览器本地存储不可用');
   repository=new SaveRepository(new IndexedSaveBackend(factory));
-  const loaded=await repository.load();
+  const loaded=await repository.load(bundle=>{
+   const candidate=new PermanentProfile();
+   if(!candidate.importJSON(bundle.profile))throw Error('永久档案无效');
+   check?.(bundle,candidate);profile=candidate;
+  });
   tutorialEligible='empty' in loaded&&loaded.empty===true;
   notice=loaded.notice;savedAt=loaded.savedAt;
   if(loaded.bundle){
-   if(!profile.importJSON(loaded.bundle.profile))throw Error('永久档案无效');
    run=loaded.bundle.run;archiveProfile=loaded.bundle.profile;progress=loaded.bundle.shopProgress;equipment=loaded.bundle.equipment;management=loaded.bundle.management;
   }
  }catch(e){notice='无法读取本地存档，请使用导入／导出。'+String((e as Error).message);repository=null;}
@@ -51,11 +54,11 @@ export class RunSession {
  private queue:Promise<unknown>=Promise.resolve();private scheduled=false;private restoring=false;private lastTime=0;private lastSignature='';private sequence=0;private saveSequence=0;
  private checkpointTutorial='';
  private tutorialSignature(){return JSON.stringify([this.world.starship.account.tutorial,this.world.expedition.tutorial]);}
- constructor(readonly world:World,private repository:SaveRepository|null,initial:{run:RunSnapshot|null;savedAt:number;notice:string;archiveProfile?:string;progress?:ShopProgressSnapshot;management?:ManagementState;memoryOnly?:boolean}){
+ constructor(readonly world:World,private repository:SaveRepository|null,initial:{run:RunSnapshot|null;savedAt:number;notice:string;archiveProfile?:string;progress?:ShopProgressSnapshot;management?:ManagementState;memoryOnly?:boolean;validatedWorld?:World}){
   this.isolated=initial.memoryOnly??false;this.management=initial.management??newManagementState();this.checkpoint=initial.run;this.checkpointProgress=initial.progress;
   this.pendingProgress=initial.progress;shopProgress(world).observe();
   this.pending=initial.run;this.savedAt=initial.savedAt;this.message=initial.notice;this.startupNotice=initial.notice;this.archiveProfile=initial.archiveProfile??world.permanentProfile.exportJSON();
-  if(this.pending){try{world.restoreRun(this.pending,true);}catch(e){this.pending=null;this.checkpoint=null;this.repository?.preserveUnreadable();this.saveFailed=true;this.message='本地续局与当前规则或地图不兼容，已停止覆盖原档：'+String((e as Error).message);}}
+  if(this.pending&&initial.validatedWorld!==world){try{world.restoreRun(this.pending,true);}catch(e){this.pending=null;this.checkpoint=null;this.repository?.preserveUnreadable();this.saveFailed=true;this.message='本地续局与当前规则或地图不兼容，已停止覆盖原档：'+String((e as Error).message);}}
   world.listeners.add(()=>this.observe());
   world.permanentProfile.listeners.add(()=>{if(!this.restoring)this.requestSave();});
   if(world.starship.account.tutorial?.status==='eligible'&&!initial.savedAt)this.requestSave();

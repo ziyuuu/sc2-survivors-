@@ -4,7 +4,8 @@ import {isEvoId} from '../data/zerg-evolution';
 import {needsDonor} from '../simulation/progression/evolution-acquisition';
 import {guided} from '../simulation/tutorial/guided';
 import {productionGroupJob} from '../simulation/production-queries';
-import {quitSpecialStage} from '../simulation/special-stages/runtime';
+import {abortSpecialPreparation} from '../simulation/special-stages/bridge';
+import {beginSpecialStage,enterSpecialTicket,quitSpecialStage} from '../simulation/special-stages/runtime';
 import {collectSpecialRewards} from '../simulation/special-stages/rewards';
 import {SPECIAL_STAGE_NAMES} from '../simulation/special-stages/state';
 import {specialOverlay} from './hud/special-stages';
@@ -152,6 +153,9 @@ export class HUD {
    if(action==='ui-evolution'&&world.phase==='reward'&&world.expedition.race==='zerg'){if(world.rewardRound==='building')world.prepareHatcheryEvolution();this.intermission.evolutionFacility=Number(button.dataset.facility??0);this.intermission.push({page:'evolution'});this.update();return;}
    if(action==='development-purchase'){const field=this.root.querySelector<HTMLSelectElement>('[data-development-target][data-offer-id="'+CSS.escape(button.dataset.id??'')+'"]'),target=button.dataset.facility?Number(button.dataset.facility):field?Number(field.value):undefined;this.inputReset();if(world.purchaseDevelopmentOffer(button.dataset.window??'',button.dataset.id??'',Number(button.dataset.revision),target))this.finishPurchase(e);this.update();return;}
    if(action==='battle-progress-tab'){this.progressTab=button.dataset.tab==='sources'?'sources':'summary';this.update();return;}
+   if(action==='special-retry'){this.view.retrySpecialAssets(button.dataset.instance??'');this.update();return;}
+   if(action==='special-cancel'){if(this.view.specialLoadError)abortSpecialPreparation(world,button.dataset.instance??'');this.update();return;}
+   if(action==='special-enter'){const s=world.specialStages;if(s.ticket?.claimed&&s.ticket.stage===world.stage)enterSpecialTicket(world);else if(s.portal?.manual)beginSpecialStage(world,s.portal.kind,'portal');this.update();return;}
    if(action==='special-return'){this.inputReset();quitSpecialStage(world);this.update();return;}
    if(action==='special-claim'){collectSpecialRewards(world);return;}
    if(action==='special-dismiss'){world.specialStages.last=null;this.update();return;}
@@ -332,7 +336,7 @@ export class HUD {
   else if(this.settingsOpen)this.put('overlay',(w.phase==='menu'?renderMenu({equipmentUI:this.equipmentUI,page:'title',race:this.coverRace,difficulty:this.menuDifficulty,preset:this.menuPreset,hero:this.starterHeroChoice,loadPreview:null,error:'',coverIndex:this.coverIndexes[this.coverRace],coverLockedRace:this.coverPreference.lockedRace},w.permanentProfile,this.session):w.phase==='reward'?renderIntermission(w,this.saveUI?.render('reward')??'',this.intermission,this.buildingDraft??undefined,this.equipmentUI):'')+this.settingsPanel());
   else if(this.battlePanel)this.put('overlay',(w.phase==='reward'?renderIntermission(w,this.saveUI?.render('reward')??'',this.intermission,undefined,this.equipmentUI):'')+(this.battlePanel==='base'?renderProductionWindow(w,this.productionTab,'battle-panel-close',this.buildingDraft??undefined):this.battlePanel==='progress'?renderEnhancements(w,this.progressTab):renderRunTalents(w)));
   else if(this.auxiliaryProduction)this.put('overlay',renderProductionWindow(w,this.productionTab,'pause-production-close',this.buildingDraft??undefined));
-  else if(w.specialStages.active&&w.specialStages.active.phase!=='active')this.put('overlay',specialOverlay(w));
+  else if(w.specialStages.active&&w.specialStages.active.phase!=='active')this.put('overlay',specialOverlay(w,this.view.specialLoadError));
   else if(w.expedition.pendingTalentLoot)this.put('overlay',renderTalentLoot(w,this.decisionDetail,decisionArchive));
   else if(w.expedition.pendingShopSupply)this.put('overlay',renderSupplyReplacement(w));
   else if(w.expedition.pendingShopElite){const choice=w.expedition.pendingShopElite,elite=ELITES[choice.variantId],loaded=this.view.gpu.has(elite.model)&&this.view.assetsPending===0,failed=this.view.modelErrors.some(error=>error.startsWith(elite.model+':'));if(loaded)this.preparingElite=null;else if(!failed&&this.preparingElite!==choice.variantId){this.preparingElite=choice.variantId;queueMicrotask(()=>{if(w.expedition.pendingShopElite?.variantId===choice.variantId)this.onPrepareReinforcement();});}this.put('overlay',renderEliteMembers(w,choice.variantId,loaded,failed,this.decisionTarget,true,decisionArchive));}

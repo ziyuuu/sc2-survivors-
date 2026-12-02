@@ -1,6 +1,6 @@
 import type {World} from '../world';
 import type {Body,Entity,Point} from '../types';
-import {FIELD_PICKUPS,FIELD_PICKUP_NAMES,type FieldPickupKind} from './state';
+import {FIELD_PICKUPS,FIELD_PICKUP_NAMES,PICKUP_INTERVAL,validPickupSchedule,type FieldPickupKind} from './state';
 import {distance,clearLine} from '../movement/steering';
 import {permanentEquipmentBody} from '../starship/eligibility';
 export function fieldAttackFactor(w:World,u:Body){return u.owner==='terran'&&w.time<w.fieldEvents.attackUntil?1.15:1;}
@@ -28,7 +28,10 @@ export function tickFieldPickups(w:World){
  const s=w.fieldEvents;
  for(const [id,until] of s.roots)if(until<=w.time||!w.entities.has(id)||s.rootGenerations.get(id)!==w.entities.get(id)?.bornAt){s.roots.delete(id);s.rootGenerations.delete(id);s.rootPositions.delete(id);}
  if(w.endless||w.diagnosticRun)return;
- while(w.stageElapsed>=s.nextPickup){s.nextPickup+=20;if(s.pickups.length<3&&w.random()<.2){let roll=w.random()*100;const weights=[30,25,25,2,18];const i=weights.findIndex(weight=>(roll-=weight)<0);spawnFieldPickup(w,FIELD_PICKUPS[Math.max(0,i)]);}}
+ // A fixed step can cross one normal beat. Limit catch-up after a discontinuity.
+ if(!validPickupSchedule(s.nextPickup,w.stageElapsed)||s.nextPickup>w.stageElapsed+PICKUP_INTERVAL+1e-6){
+  s.nextPickup=(Math.floor(w.stageElapsed/PICKUP_INTERVAL)+1)*PICKUP_INTERVAL;
+ }else for(let beats=0;beats<8&&w.stageElapsed>=s.nextPickup;beats++){s.nextPickup+=PICKUP_INTERVAL;if(s.pickups.length<3&&w.random()<.2){let roll=w.random()*100;const weights=[30,25,25,2,18];const i=weights.findIndex(weight=>(roll-=weight)<0);spawnFieldPickup(w,FIELD_PICKUPS[Math.max(0,i)]);}}
  for(const p of [...s.pickups])collectFieldPickup(w,p.id);
 }
 export function fieldStatus(w:World){const s=w.fieldEvents;return [s.attackUntil>w.time?'火力 +15% · '+Math.ceil(s.attackUntil-w.time)+'s':'',s.armorUntil>w.time?'护甲 +15% · '+Math.ceil(s.armorUntil-w.time)+'s':''].filter(Boolean).join(' ｜ ');}

@@ -46,7 +46,16 @@ import {openingProgress,prepareOpeningMenu} from '../ui/presentation/opening';
 
 const canvas=document.querySelector<HTMLCanvasElement>('#battle')!;
 canvas.addEventListener('contextmenu',event=>event.preventDefault());
-export async function boot(options:{equipmentAccount?:EquipmentAccount;persistentEquipment?:boolean;seed?:number;uiValidation?:boolean;starship?:{resolveImage:(key:string,detail?:boolean)=>string}}={}){openingProgress(null);await initializeGraphics();await loadEmbeddedAssets();openingProgress(25);const isolated=!!options.equipmentAccount&&!options.persistentEquipment;let storage:Storage|undefined=isolated?new MemoryStorage():undefined,factory:IDBFactory|undefined;if(!isolated){try{storage=localStorage;}catch{}try{factory=globalThis.indexedDB;}catch{}}const saved=isolated?{repository:null,profile:new PermanentProfile(),notice:'',run:null,savedAt:0,equipment:undefined,management:undefined}:await openSaveProfile(factory);openingProgress(50);const world=new World({equipmentAccount:saved.equipment??options.equipmentAccount,seed:options.seed,...(options.equipmentAccount&&options.uiValidation?{waves:false,sandbox:true}:{}),terrain:campaignTerrain(chooseCampaignMap(options.seed??crypto.getRandomValues(new Uint32Array(1))[0])),endlessTerrain:new FlatTerrain(),permanentProfile:saved.profile,race:saved.profile.activeRace});if('tutorialEligible' in saved&&saved.tutorialEligible)world.starship.account.tutorial={status:'eligible',version:3};const session=new RunSession(world,saved.repository,{...saved,memoryOnly:isolated});const controls=new ControlSettings(storage);const view=new BattleRenderer(canvas,world),hud=new HUD(world,view,controls,new HudSettings(storage),!!(options.equipmentAccount&&options.starship)),audio=new AudioEffects(),background=new BackgroundPreparation(),readiness=new AssetReadinessCoordinator(world,view,audio,background);bindBattleView(world,()=>captureBattleView(canvas,view.camera));hud.session=session;hud.readiness=readiness;hud.audio=audio;audio.music.setPhase(world.phase);bindBackgroundMusic(audio.music);bindInterfaceAudio(hud.root,audio);bindInterfaceAudio(document.body,audio,hud.root);hud.downloads.holdOptional=()=>background.suspendOptional();readiness.onChange=()=>hud.update();
+export async function boot(options:{equipmentAccount?:EquipmentAccount;persistentEquipment?:boolean;seed?:number;uiValidation?:boolean;starship?:{resolveImage:(key:string,detail?:boolean)=>string}}={}){openingProgress(null);await initializeGraphics();await loadEmbeddedAssets();openingProgress(25);const isolated=!!options.equipmentAccount&&!options.persistentEquipment;let storage:Storage|undefined=isolated?new MemoryStorage():undefined,factory:IDBFactory|undefined;if(!isolated){try{storage=localStorage;}catch{}try{factory=globalThis.indexedDB;}catch{}}const initialMap=campaignTerrain(chooseCampaignMap(options.seed??crypto.getRandomValues(new Uint32Array(1))[0]));
+ const makeWorld=(profile:PermanentProfile,equipment?:EquipmentAccount)=>new World({equipmentAccount:equipment??options.equipmentAccount,seed:options.seed,
+  ...(options.equipmentAccount&&options.uiValidation?{waves:false,sandbox:true}:{}),terrain:initialMap,endlessTerrain:new FlatTerrain(),permanentProfile:profile,race:profile.activeRace});
+ let acceptedWorld:World|undefined;
+ const saved=isolated?{repository:null,profile:new PermanentProfile(),notice:'',run:null,savedAt:0,equipment:undefined,management:undefined}:await openSaveProfile(factory,(bundle,profile)=>{
+  const candidate=makeWorld(profile,bundle.equipment);
+  if(bundle.run)candidate.restoreRun(bundle.run,true);
+  acceptedWorld=candidate;
+ });
+ openingProgress(50);const world=acceptedWorld??makeWorld(saved.profile,saved.equipment);if('tutorialEligible' in saved&&saved.tutorialEligible)world.starship.account.tutorial={status:'eligible',version:3};const session=new RunSession(world,saved.repository,{...saved,memoryOnly:isolated,validatedWorld:acceptedWorld});const controls=new ControlSettings(storage);const view=new BattleRenderer(canvas,world),hud=new HUD(world,view,controls,new HudSettings(storage),!!(options.equipmentAccount&&options.starship)),audio=new AudioEffects(),background=new BackgroundPreparation(),readiness=new AssetReadinessCoordinator(world,view,audio,background);bindBattleView(world,()=>captureBattleView(canvas,view.camera));hud.session=session;hud.readiness=readiness;hud.audio=audio;audio.music.setPhase(world.phase);bindBackgroundMusic(audio.music);bindInterfaceAudio(hud.root,audio);bindInterfaceAudio(document.body,audio,hud.root);hud.downloads.holdOptional=()=>background.suspendOptional();readiness.onChange=()=>hud.update();
  view.selectedHealthBodies=()=>new Set([...hud.squadConsole.selectedEntityIds,...(hud.carrierInspector.selectedId===null?[]:[hud.carrierInspector.selectedId])]);
  const input=new Input(world,document.querySelector('#joystick')!,()=>hud.pause(),controls,{canvas,zoom:()=>view.cameraInputZoom,setZoom:value=>view.setCameraZoom(value),adjustZoom:delta=>view.adjustCameraZoom(delta),resetZoom:()=>view.resetCameraZoom(),inspect:(x,y)=>{const id=view.pickCarrier(x,y);if(id!==null){hud.carrierInspector.show(id);return true;}const unit=pickFriendly(x,y,view,world);return unit!==null&&hud.squadConsole.selectEntity(unit);},pick:(x,y,touch)=>view.pick(x,y,touch),pickMove:(x,y)=>view.pickMove(x,y),previewTarget:point=>{view.targetPreview=point;}});hud.inputReset=()=>input.reset();hud.onStart=()=>void audio.start();
  const gamepad=new GamepadInput(world,()=>hud.pause(),()=>input.reset());
@@ -62,13 +71,17 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
  // Reserve up to 12 ms for fixed-step catch-up; debt is retained and frame work remains bounded.
  const driver=new FixedStepper(TUNING.step,()=>{world.step();return world.phase==='battle'&&!world.paused&&!world.requiresPlayerDecision&&!view.assetsPending&&!readiness.state.kind;},()=>performance.now(),12);
  window.__SC2_REPORT__=()=>({...view.report(),phase:world.phase,stage:world.stage,expedition:world.expedition?{rules:world.expedition.rules,race:world.expedition.race,families:[...world.expedition.familySlots],talentPreset:world.expedition.talentPreset,frozenTalents:world.runConfig?.frozenTalents??null}:null,wallet:{...world.wallet},zergEncounterCounts:world.expedition.zergEncounters?.counters??null,plague:world.expedition.plague?{main:world.expedition.build?.main,ranks:{...world.expedition.plague.ranks},active:world.expedition.plague.active}:null,evolution:world.expedition.evolution?{main:world.expedition.build?.main,ranks:{...world.expedition.evolution.ranks},active:world.expedition.evolution.active}:null,zergSwarm:world.expedition.zergSwarm?{ranks:{...world.expedition.zergSwarm.ranks},main:world.expedition.build?.main,active:world.allies().filter(u=>u.zergSwarm).length,waiting:world.expedition.zergSwarm.batches.length}:null,endless:world.endless?{round:world.endless.round,elapsed:world.endlessElapsed,elites:world.endless.elites,bosses:world.endless.bosses}:null,time:world.time,stats:{...world.stats},assetsReady:view.initialAssetsLoaded,embeddedAssets:embeddedAssetStatus(),readiness:readiness.state,background:background.report(),resourceMemory:readiness.memory,simulationBacklogSeconds:driver.accumulator,discardedSimulationBacklogSeconds:driver.discardedBacklogSeconds,audio:audio.report(),gamepad:gamepad.report(),controls:controls.report(),save:session.report()});
- let audioField:string|null=null;world.listeners.add(()=>{const field=world.specialStages.active?.id??null;if(field!==audioField){audioField=field;audio.resumeAt(world);}audio.update(world);});
+ let audioField:string|null=null,notifiedTick=-1,notifiedRevision=-1,notifiedEvent=-1;
+ world.listeners.add(()=>{const field=world.specialStages.active?.id??null;if(field!==audioField){audioField=field;audio.resumeAt(world);}
+  audio.update(world);notifiedTick=world.tick;notifiedRevision=world.revision;notifiedEvent=world.visualEvents.at(-1)?.serial??0;
+ });
  let previous=performance.now(),wasSimulating=false;
  view.manageViewport();bindGameViewport(()=>{view.resize();hud.update();},()=>{input.reset();hud.minimap.resetInput();gamepad.reset();previous=performance.now();wasSimulating=false;});
  const resetPresentation=()=>{input.reset();gamepad.reset();audio.resumeAt(world);view.resetRun();driver.reset();wasSimulating=false;previous=performance.now();if(debug)debug.speed=1;};
  hud.saveUI=new SaveControls(session,()=>{if(session.checkpointMode&&!session.hasLiveContinuation&&session.canResume){hud.loadPreview=session.prepareLoad();hud.onPrepareLoad();return;}if(session.resume()){resetPresentation();void audio.start();}hud.update();},()=>hud.update());session.onChange=()=>hud.update();
  let preparedNew:NewRunPreview|null=null;
- hud.onCancelFlow=()=>{preparedNew=null;hud.pendingStageAdvance=false;session.cancelPreparedNewRun();session.cancelPreparedLoad();};
+ let preparedTutorialExit:{runId:World['runId'];map:import('../data/campaign-map').CampaignMapRecipe}|null=null;
+ hud.onCancelFlow=()=>{preparedTutorialExit=null;preparedNew=null;hud.pendingStageAdvance=false;session.cancelPreparedNewRun();session.cancelPreparedLoad();};
  const prepareDeparture=(tutorial:boolean)=>{try{
   const departure=world.starship.account.tutorial?.departure;
   const race=departure?.race??hud.menuRace,preset=departure?.preset??hud.menuPreset,difficulty=departure?.difficulty??hud.menuDifficulty;
@@ -88,8 +101,12 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
   prepareDeparture(false);
  }catch(error){hud.flowError=String((error as Error).message);hud.update();}};
  hud.onTutorialChoice=accept=>{const departure=world.starship.account.tutorial?.departure;if(!departure||!chooseTutorial(world,accept))return;session.requestSave();if(accept)prepareDeparture(true);else{hud.menuRace=departure.race;hud.menuDifficulty=departure.difficulty;hud.menuPreset=departure.preset;prepareDeparture(false);}};
- let preparedTutorialExit:import('../data/campaign-map').CampaignMapRecipe|null=null;
- hud.onTutorialExit=()=>{const g=world.expedition.tutorial?.guided;if(preparedTutorialExit||!world.campaignRecipe?.lesson||!g||!['battle','reward'].includes(world.phase))return;preparedTutorialExit=g.normalMap??{version:3,seed:world.campaignRecipe.seed,theme:world.campaignRecipe.theme};void readiness.prepare('reinforcement',{campaignMap:preparedTutorialExit,tutorialExit:true});};
+ hud.onTutorialExit=()=>{
+  const g=world.expedition.tutorial?.guided;
+  if(readiness.state.kind||!world.campaignRecipe?.lesson||!g||!['battle','reward'].includes(world.phase))return;
+  const map=g.normalMap??{version:3,seed:world.campaignRecipe.seed,theme:world.campaignRecipe.theme};
+  preparedTutorialExit={runId:world.runId,map};void readiness.prepare('reinforcement',{campaignMap:map,tutorialExit:true});
+ };
  world.listeners.add(()=>{if(world.campaignRecipe?.lesson&&['skipped','closed'].includes(world.starship.account.tutorial?.status??''))queueMicrotask(()=>hud.onTutorialExit());});
 
  hud.onPrepareLoad=()=>{if(!hud.loadPreview){hud.flowError='请选择可读取的存档';hud.update();return;}void readiness.prepare('load',{snapshot:hud.loadPreview.snapshot??undefined});};
@@ -106,7 +123,7 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
   else if(kind==='load'){if(!hud.loadPreview||!session.commitLoad(hud.loadPreview.id,token,readiness.readyToken??'')){hud.flowError='存档无法读取。';readiness.cancel();hud.update();return;}hud.loadPreview=null;hud.settingsOpen=false;hud.menuPage='title';resetPresentation();readiness.cancel();if(world.campaignRecipe?.lesson&&world.starship.account.tutorial?.status==='skipped')queueMicrotask(()=>hud.onTutorialExit());}
   else if(kind==='endless'){const plan=world.previewEndlessTransition();if(!plan){readiness.fail('无尽落点或窗口修订已变化，请重试');return;}const readyToken=`${plan.requestId}:${plan.expectedRevision}:${plan.mapHash}`;if(!world.registerEndlessReadyToken(readyToken)||!world.commitEndlessTransition(plan.requestId,plan.expectedRevision,readyToken)){readiness.fail('无尽转场未提交，当前整备保持不变');return;}resetPresentation();readiness.cancel();session.requestSave();void audio.start();}
   else if(kind==='reinforcement'){
-   if(preparedTutorialExit){const target=preparedTutorialExit;preparedTutorialExit=null;if(!world.exitShortTutorial(target)){readiness.fail('训练场转场未完成，请重试');return;}resetPresentation();readiness.cancel();session.requestSave();hud.update();return;}
+   if(readiness.preparingTutorialExit){if(!preparedTutorialExit||preparedTutorialExit.runId!==world.runId||!world.campaignRecipe?.lesson||!world.exitShortTutorial(preparedTutorialExit.map)){readiness.fail('训练场转场未完成，请重试');return;}preparedTutorialExit=null;resetPresentation();readiness.cancel();session.requestSave();hud.update();return;}
    const advance=hud.pendingStageAdvance;if(advance&&(!preparedAdvance||preparedAdvance.runId!==world.runId||preparedAdvance.window!==world.draftWindowId||preparedAdvance.revision!==world.expedition.shopRevision)){readiness.fail('关间状态已变化，请返回重新选择下一关');return;}hud.pendingStageAdvance=false;preparedAdvance=null;
    if(advance&&!(guided(world)&&guidedStep(world)?.kind==='front'&&guided(world)?.phase==='running'?withGuidedCommand(world,()=>world.skipReward()):world.skipReward())){readiness.fail('关间选择状态已变化，请重新准备');hud.update();return;}
    // The ready → idle notification refreshes the HUD with the committed world.
@@ -115,6 +132,7 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
  canvas.addEventListener('webglcontextlost',()=>readiness.fail(session.memoryOnly?'WebGL 上下文丢失，请等待恢复后重试':'WebGL 上下文丢失，请等待恢复后重试或导出存档'));
  canvas.addEventListener('webglcontextrestored',()=>{if(readiness.state.kind)void readiness.retry();else if(world.phase==='battle')void readiness.prepare('reinforcement');});
  hud.onRestart=()=>{
+  preparedTutorialExit=null;
   hud.pendingStageAdvance=false;
   session.keepRun();
   resetPresentation();
@@ -135,9 +153,10 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
  };
  for(const event of ['pointerdown','keydown','wheel'])document.addEventListener(event,()=>background.input(),{capture:true,passive:true});
  const frame=(now:number)=>{const elapsed=(now-previous)/1000;previous=now;
-  if(!document.hidden){if(!readiness.state.kind&&world.phase==='battle')view.prepareRosterAssets();if(view.assetsPending||readiness.state.kind||playerServices.blocking){input.reset();gamepad.reset();}else{input.poll();gamepad.poll(now);}let alpha=1;const simulating=world.phase==='battle'&&!world.paused&&!world.requiresPlayerDecision&&!view.assetsPending&&!readiness.state.kind&&!playerServices.blocking;if(simulating&&wasSimulating)alpha=hud.advanceSimulation(()=>driver.advance(elapsed*(debug?.speed??1)));else driver.reset();wasSimulating=simulating;
-   audio.update(world);if(!starship?.isOpen)view.render(elapsed,alpha);
-   if(!view.assetsPending&&!view.modelErrors.length&&!readiness.state.kind&&!document.hidden)markSpecialReady(world);
+  if(!document.hidden){if(!readiness.state.kind&&world.phase==='battle'&&!view.specialLoadError)view.prepareRosterAssets();if(view.assetsPending||readiness.state.kind||playerServices.blocking){input.reset();gamepad.reset();}else{input.poll();gamepad.poll(now);}let alpha=1;const simulating=world.phase==='battle'&&!world.paused&&!world.requiresPlayerDecision&&!view.assetsPending&&!readiness.state.kind&&!playerServices.blocking;if(simulating&&wasSimulating)alpha=hud.advanceSimulation(()=>driver.advance(elapsed*(debug?.speed??1)));else driver.reset();wasSimulating=simulating;
+   if(notifiedTick!==world.tick||notifiedRevision!==world.revision||notifiedEvent!==(world.visualEvents.at(-1)?.serial??0))audio.update(world);
+   notifiedTick=-1;if(!starship?.isOpen)view.render(elapsed,alpha);
+   if(world.specialStages.active?.phase==='loading'&&view.specialMapReady&&!view.assetsPending&&!view.modelErrors.length&&!readiness.state.kind&&!document.hidden)markSpecialReady(world);
    hud.afterRender();tutorial.tick(now);
    readiness.sampleMemory(now);
    if(!starship?.isOpen&&!readiness.state.kind){selectBackground();background.frame(elapsed*1000);if(world.phase==='menu'||world.phase==='reward'||simulating)background.tick(readiness.memory.pressure);}
