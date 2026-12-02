@@ -30,7 +30,7 @@ export const DOOMSDAY_CARDS=[
  card('M-G09','斜面装甲','once',{angle:50,damage:.85}),
  card('M-B01','纳米护甲','once',{health:1.2,armor:2,scale:.82,radius:.92}),
  card('M-B02','威慑火炮','once',{radius:1.2}),
- card('M-B03','联发装置','rank',{segments:[1,2,3],damage:.2}),
+ card('M-B03','联发装置','rank',{segments:[1,2,3],damage:.8}),
  card('M-B04','幽能护甲','once',{radius:.8}),
  card('M-B05','余弹转火','once',{}),
  card('M-B06','近防拦截器','once',{range:4,cooldown:360}),

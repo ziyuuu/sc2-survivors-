@@ -49,10 +49,11 @@ export function fireDoomsdayOrange(w:World,u:Entity,target:Body,bonuses:Doomsday
   if(state.rounds%3===0&&!state.pendingCannon){state.pendingCannon=true;state.cannonReadyTick=w.tick+Math.floor(12*period/60);state.cannonPayload=structuredClone(payload);}
  }else scheduleFortress(w,u,target,payload,w.tick,true);
  doomsdayStationRound(w,u,target,payload);
+ const repeatDamage=C['M-B03'].params.damage;
  const repeat=mechanicalRank(w,u,'M-B03');for(let j=1;j<=repeat;j++){
   const tick=w.tick+Math.floor(j*period/(repeat+1));
-  if(kind==='tank')scheduleFortress(w,u,target,{...payload,damage:payload.damage*.2,bonuses:payload.bonuses.map(b=>({...b,amount:b.amount*.2})),shieldBonus:payload.shieldBonus*.2},tick,false);
-  else if(!r.melee)for(let i=0;i<4;i++)launchMechanicalPacket(w,u,target,payload,.05,'repeat',{startTick:tick+Math.floor(i*3*period/60),speed:28});
+  if(kind==='tank')scheduleFortress(w,u,target,{...payload,damage:payload.damage*repeatDamage,bonuses:payload.bonuses.map(b=>({...b,amount:b.amount*repeatDamage})),shieldBonus:payload.shieldBonus*repeatDamage},tick,false);
+  else if(!r.melee)for(let i=0;i<4;i++)launchMechanicalPacket(w,u,target,payload,repeatDamage/4,'repeat',{startTick:tick+Math.floor(i*3*period/60),speed:28});
  }
  return true;
 }
