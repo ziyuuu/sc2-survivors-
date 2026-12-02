@@ -70,12 +70,12 @@
       "fluids": ["blood", "marrow", "sickle"],
       "params": {
         "chance": [0.72, 0.84, 0.96],
-        "firstTickS": [0.5, 0.35, 0.25],
-        "fastTickA": [4.4, 6, 7.8],
+        "firstTickS": [0.15, 0.1, 0.05],
+        "fastTickA": [11, 15, 19.5],
         "fastDuration": 4,
-        "heavyTickA": [6, 8.2, 10.6],
+        "heavyTickA": [15, 20.5, 26.5],
         "heavyDuration": 3,
-        "scytheTickA": [3.2, 4.4, 5.8],
+        "scytheTickA": [8, 11, 14.5],
         "scytheDuration": 6,
         "cd": 0
       }
@@ -99,7 +99,7 @@
       "name": "瘟疫毒液",
       "hook": "nativeVenomHit",
       "fluids": ["blight", "blister", "spore-rot"],
-      "params": {"chance": [0.72, 0.84, 0.96], "tickA": [4.9, 6.6, 8.8], "firstTickS": [0.5, 0.35, 0.25], "duration": 4, "cd": 0}
+      "params": {"chance": [0.72, 0.84, 0.96], "tickA": [12.25, 16.5, 22], "firstTickS": [0.15, 0.1, 0.05], "duration": 4, "cd": 0}
     },
     {
       "id": "ZPL-W06",

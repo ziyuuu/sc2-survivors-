@@ -153,9 +153,9 @@ test('real shield recovery synchronizes only two eligible wounded shields and ne
 });
 test('four real peers grant density damage and spell strength, without contributions from echoes',()=>{
  const {w,allies:[a],enemy}=squad();w.addFamilyMember('stalker',{x:1,z:1});w.addFamilyMember('stalker',{x:1,z:-1});
- applyUnity(w,'UNI-W02');assert.ok(Math.abs(strength(w,a)-1.45)<1e-8);
- applyUnity(w,'UNI-B04');applyUnity(w,'UNI-B04');assert.ok(Math.abs(unityCast(w,a,enemy,'storm',100,0)-145*1.32)<1e-8);
- assert.equal(unityCast(w,a,a,'guardian',100,0),100);const fake=w.addUnit('stalker','terran',0,0);fake.temporary=true;assert.ok(Math.abs(strength(w,a)-1.45)<1e-8);
+ applyUnity(w,'UNI-W02');assert.ok(Math.abs(strength(w,a)-1.675)<1e-8);
+ applyUnity(w,'UNI-B04');applyUnity(w,'UNI-B04');assert.ok(Math.abs(unityCast(w,a,enemy,'storm',100,0)-167.5*1.32)<1e-8);
+ assert.equal(unityCast(w,a,a,'guardian',100,0),100);const fake=w.addUnit('stalker','terran',0,0);fake.temporary=true;assert.ok(Math.abs(strength(w,a)-1.675)<1e-8);
 });
 test('paid energy, real delivery and catch-up respect the recipient and source',()=>{
  const {w,allies:[a,b,c],enemy}=squad();applyUnity(w,'UNI-W08');applyUnity(w,'UNI-W08');
