@@ -2,6 +2,7 @@ import {passengerReservation} from '../src/simulation/zerg-brood';
 import {World} from '../src/simulation/world';
 import {familyLine,PRODUCTION_LINES,developmentInDirection,type ProductionLineId} from '../src/data/expedition-buildings';
 import type {Race,FamilyId} from '../src/data/races';
+import {ELITES} from '../src/data/elites';
 import type {Point} from '../src/simulation/types';
 import type {ExpeditionReward} from '../src/simulation/progression/expedition-drafts';
 const assert={ok(value:unknown){if(!value)throw Error('Public action refused');}};
@@ -198,7 +199,7 @@ const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 const round=(n:number)=>Math.round(n*100)/100;
 /** Cloaking is the runtime's visibility rule; no fog-of-war exists. Do not inspect enemy cooldowns, AI goals, waves or future events. */
 export function observe(w:World){return {allies:w.allies(),enemies:[...w.entities.values()].filter(e=>e.owner==='zerg'&&e.hp>0&&w.visibleTo(e,'terran'))};}
-export function createCampaignController(w:World,build:typeof BUILDS[number],onCheckpoint?:()=>void,options:{advanceIntermission?:boolean;completedActions?:number;shop?:(world:World,decisions:()=>void)=>void}={}){
+export function createCampaignController(w:World,build:typeof BUILDS[number],onCheckpoint?:()=>void,options:{advanceIntermission?:boolean;completedActions?:number;prioritizeExpansionHives?:boolean;configureProduction?:(world:World)=>void;shop?:(world:World,decisions:()=>void)=>void}={}){
  const s=w.expedition,events:unknown[]=[];
  let action=options.completedActions??0,completed=0,lastMove=-100;
  let objectiveProgress:{id:number;distance:number;at:number}|null=null,clearLaneUntil=0;
@@ -207,6 +208,7 @@ export function createCampaignController(w:World,build:typeof BUILDS[number],onC
  const save=()=>onCheckpoint?.();
  const count=(f:FamilyId)=>w.familyUnits(f).length+s.ledger.filter(j=>j.family===f).reduce((n,j)=>n+j.passengers.filter(p=>p.status==='waiting').reduce((sum,p)=>sum+passengerReservation(p,w),0),0);
  function configure(){
+  if(options.configureProduction){options.configureProduction(w);return;}
   if(w.phase==='reward'&&build.race==='zerg')s.facilities.slice(1).forEach((f,i)=>w.assignHatcherySequence(f.id,build.id==='heavy'&&i===0?'zerg.air':'zerg.evolution'));
   // Retain starter production until the intended replacement can actually be trained.
   const starter:FamilyId=build.race==='terran'?'marine':build.race==='zerg'?'zergling':'zealot';
@@ -220,8 +222,12 @@ export function createCampaignController(w:World,build:typeof BUILDS[number],onC
   if(s.pendingShopElite){const pending=s.pendingShopElite,target=w.eliteCandidates(pending.variantId).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id-b.id)[0];if(target)assert.ok(w.confirmShopElite(target.id));else w.cancelShopElite();record('shop-elite',pending.variantId);}
   if(s.pendingReceipt){const receipt=s.pendingReceipt,old=s.familySlots.find(f=>!build.families.includes(f));const preview=old?w.previewFamilyReplacement(receipt.id,old):null;if(old&&preview)w.commitFamilyReplacement(receipt.id,old,preview.revision);else w.rejectIncomingBatch(receipt.id,w.revision);record('family-receipt',receipt.id);}
   if(w.eliteChoice){const id=w.eliteChoice,target=w.eliteCandidates(id).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id-b.id)[0];if(target)record('elite-replace',w.replaceWithElite(id,target.id));}
-  if(w.eliteRescueChoice){const right=w.eliteRescueChoice;if(!w.claimEliteRescueRight(right.receipt,right.eliteId))w.declineEliteRescueRight(right.receipt);record('elite-rescue',right.receipt);}
-  if(s.bossLootQueue.length){w.openBossLoot();const q=s.bossLootQueue[0],e=q.reward.expeditionEffect,variant=e.kind==='elite'?w.eliteVariants(e.family)[0]?.id:undefined;const target=variant?w.eliteCandidates(variant).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0]?.id:undefined;if(!w.claimBossLoot(q.receipt,variant,target))throw Error('Boss loot claim unresolved');record('boss-loot',q.receipt);}
+  if(w.eliteRescueChoice){
+   const right=w.eliteRescueChoice,elite=Object.values(ELITES).find(e=>e.id===right.eliteId);
+   if(!elite||!w.claimEliteRescueRight(right.receipt,elite.id))w.declineEliteRescueRight(right.receipt);
+   record('elite-rescue',right.receipt);
+  }
+  // The normal world step settles pending boss receipts automatically.
  }
  function intermission(){
   const window=w.draftWindowKey;if(processedWindows.has(window))return;
@@ -251,7 +257,9 @@ export function createCampaignController(w:World,build:typeof BUILDS[number],onC
   if(danger){const d=distance(w.anchor,danger.end)||1;move({x:w.anchor.x+(w.anchor.x-danger.end.x)/d*5,z:w.anchor.z+(w.anchor.z-danger.end.z)/d*5});return;}
   // The final objectives are shown by the normal HUD. Move into weapon range
   // instead of farming nearby fodder until the final timer expires.
-  const objective=w.stage===18&&!w.endless?((w.hive&&w.hive.hp>0?w.hive:null)??enemies.find(u=>u.enemyTier==='boss'&&u.unitType==='ultralisk')):null;
+  const expansion=options.prioritizeExpansionHives&&!w.specialStages.active
+   ?[...w.expansionHives.values()].filter(h=>h.hp>0).sort((a,b)=>distance(a,w.anchor)-distance(b,w.anchor)||a.id-b.id)[0]:undefined;
+  const objective=expansion??(w.stage===18&&!w.endless?((w.hive&&w.hive.hp>0?w.hive:null)??enemies.find(u=>u.enemyTier==='boss'&&u.unitType==='ultralisk')):null);
   if(objective){
    const d=distance(w.anchor,objective)||1;
    if(!objectiveProgress||objectiveProgress.id!==objective.id||d<objectiveProgress.distance-.5)objectiveProgress={id:objective.id,distance:d,at:w.time};
