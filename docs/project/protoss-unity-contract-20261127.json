@@ -820,13 +820,13 @@
         "roster.change"
       ],
       "params": {
-        "limitPct": [24, 32, 40],
+        "limitPct": [90, 135, 180],
         "halfAtOthers": 4
       },
       "visual": "珠链入刃",
       "audio": "quiet",
       "accept": {
-        "positive": "五人同队Ⅰ档武器和伤害法术各加12%。",
+        "positive": "五人同队Ⅰ档武器和伤害法术各加45%。",
         "negative": "只补幻影或读取面板两次，倍率不变。"
       }
     },
@@ -841,12 +841,12 @@
         "roster.change"
       ],
       "params": {
-        "perBodyPct": [0.8, 1, 1.2]
+        "perBodyPct": [4.3, 5.8, 7.5]
       },
       "visual": "合心合击印",
       "audio": "charge",
       "accept": {
-        "positive": "四死徒、三追猎、一英雄在场，Ⅱ档两类伤害加8%。",
+        "positive": "四死徒、三追猎、一英雄在场，Ⅱ档两类伤害加46.4%。",
         "negative": "截击机、两种幻影、巨像、待复生席和在途补员均不加人。"
       }
     },
@@ -1026,7 +1026,7 @@
         "squadAttemptS": 2,
         "lifetimeS": [20, 24, 28],
         "hpPct": [45, 55, 65],
-        "attackPct": [35, 45, 55]
+        "attackPct": [65, 90, 120]
       },
       "visual": "可伤的本体倒影",
       "audio": "charge",
@@ -1045,9 +1045,9 @@
         "weapon.extra"
       ],
       "params": {
-        "chancePct": [12, 16, 20],
-        "squadCdS": 4,
-        "roundPct": [45, 60, 75]
+        "chancePct": [22, 29, 37],
+        "squadCdS": [2.8,2.4,2],
+        "roundPct": [100, 145, 200]
       },
       "visual": "双翼准星集火",
       "audio": "native",
@@ -1387,13 +1387,13 @@
         "stats.read"
       ],
       "params": {
-        "firstPct": [8, 12, 16],
+        "firstPct": [16, 23, 30],
         "nextFactor": 0.5
       },
       "visual": "四种阵心印",
       "audio": "quiet",
       "accept": {
-        "positive": "两支同类贡献Ⅱ档合计18%，换一家族后按新的光环类型重算。",
+        "positive": "两支同类贡献Ⅱ档合计34.5%，换一家族后按新的光环类型重算。",
         "negative": "家族五席只算一队，英雄、已有幻影不重复供应。"
       }
     },
@@ -1521,14 +1521,14 @@
       ],
       "params": {
         "chancePct": [10, 14, 18],
-        "armyWeaponPct": [14, 18, 22],
+        "armyWeaponPct": [30, 42, 55],
         "concertoBonusPct": [25, 40, 55],
         "armyCdS": 5
       },
       "visual": "交响的单个重音",
       "audio": "surge",
       "accept": {
-        "positive": "三名可打该层目标的正式成员一轮预算合计1000，Ⅱ档合击180一次。",
+        "positive": "三名可打该层目标的正式成员一轮预算合计1000，Ⅱ档合击420一次。",
         "negative": "无法打该层者不计，不能召出三笔普攻或再次发动交响曲。"
       }
     },

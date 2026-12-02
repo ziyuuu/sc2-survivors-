@@ -47,7 +47,7 @@ export function tickPlagueOrange(w:World){
    }
    if(s.tick%60===0 ){s.sharedLoans={};for(const u of w.allies())if(swarmFormal(w,u)||u.heroId){
     const loan=s.sharedLoans[u.id]??={};for(const l of s.leases){if(!body(w,l.source)||l.end<=s.tick)continue;loan[l.stat]=Math.min(reference(u,l.stat)*.05,(loan[l.stat]??0)+l.amount*param(s,'O01','copyShare'));}
-    const gain=restoreLife(w,u,s.share*param(s,'O01','copyShare'),queen,true,u.maxHp*.008);if(gain)emit(s,'O01','queen-gift',queen,u,'heal',gain);}s.share=0;}
+    const gain=restoreLife(w,u,s.share*param(s,'O01','copyShare'),queen,true,u.maxHp*param(s,'O01','healCapHPerSecond'));if(gain)emit(s,'O01','queen-gift',queen,u,'heal',gain);}s.share=0;}
   }else if(queen){s.queenDead=w.stage;delete s.queen;s.share=0;s.sharedLoans={};}
  }
  for(const [id,child] of Object.entries(s.larvae))if(child.until<=s.tick){const u=w.entities.get(+id);if(u&&u.hp>0)w.expireUnit(u);delete s.larvae[+id];}

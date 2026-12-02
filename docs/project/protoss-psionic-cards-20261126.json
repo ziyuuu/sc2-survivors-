@@ -7,15 +7,15 @@
   "cards": [
     {
       "id": "PSI-W01", "name": "灵能武器", "event": "weapon.primary", "state": "member/round",
-      "params": {"chancePct":[30,40,50],"headAPct":[35,40,45],"extraJumps":[2,3,4],"fallbackAPct":10,"hopPct":75,"hopRadius":3},
+      "params": {"chancePct":[30,40,50],"headAPct":[70,105,145],"extraJumps":[2,3,4],"fallbackAPct":10,"hopPct":75,"hopRadius":3},
       "handler": "近战主靶先判；成功以链首替换附伤，依次选最近未中合法靶，断链即停。",
-      "acceptance": "Ⅰ档 A=100、三靶相邻，强制成功得到 35、26.25、19.6875，失败只给首靶 10。"
+      "acceptance": "Ⅰ档 A=100、三靶相邻，强制成功得到 70、52.5、39.375，失败只给首靶 10。"
     },
     {
       "id": "PSI-W02", "name": "灵能炮塔", "event": "weapon.primary", "state": "member/round",
-      "params": {"chancePct":[35,45,55],"splashAPct":[35,45,55],"radius":[1.5,1.8,2.1],"fallbackAPct":10},
+      "params": {"chancePct":[35,45,55],"splashAPct":[70,105,145],"radius":[1.5,1.8,2.1],"fallbackAPct":10},
       "handler": "远程主靶的第一笔有效撞击判一次；副弹、光束跳和子机共用母轮。中心也吃一次，按原武器可打层筛选。",
-      "acceptance": "甲虫弹原爆中三敌，强制 W02 成功只新建一个爆心。Ⅲ档两次命中范围重叠的同一目标，本次额外最多 55%A。"
+      "acceptance": "甲虫弹原爆中三敌，强制 W02 成功只新建一个爆心。Ⅲ档两次命中范围重叠的同一目标，本次额外最多 145%A。"
     },
     {
       "id": "PSI-W03", "name": "灵能增强", "event": "spell.hit", "state": "target/mark",
@@ -25,9 +25,9 @@
     },
     {
       "id": "PSI-W04", "name": "灵能护盾", "event": "stats.read", "state": "member",
-      "params": {"regenBonusPct":[25,40,55],"armedBonusPct":[10,15,20]},
+      "params": {"regenBonusPct":[25,40,55],"armedBonusPct":[38,56,76]},
       "handler": "自然回盾速率乘系数；取武器预算时读取当刻有效持盾状态。",
-      "acceptance": "Ⅱ档自然回盾 2→2.8，A=100 持盾→115，失去末层后下一轮回到 100。"
+      "acceptance": "Ⅱ档自然回盾 2→2.8，A=100 持盾→156，失去末层后下一轮回到 100。"
     },
     {
       "id": "PSI-W05", "name": "聚焦晶片", "event": "weapon.primary", "state": "member/target/streak",
@@ -61,7 +61,7 @@
     },
     {
       "id": "PSI-G01", "name": "聚能水晶", "event": "command.sample+world.tick", "state": "team/crystal",
-      "params": {"maxInstances":1,"lifetimeS":60,"pulseS":2,"restoreSPct":[3,4,5],"bonusPct":[15,22,30],"radius":[5,6,7]},
+      "params": {"maxInstances":1,"lifetimeS":60,"pulseS":2,"restoreSPct":[3,4,5],"bonusPct":[45,65,90],"radius":[5,6,7]},
       "handler": "检查当刻光标、交战和唯一实例；在活体正式编队地面坐标均值落地。光标恢复操作后原晶固定，圈内持续增幅并按原相位回盾。",
       "acceptance": "12 秒松手，(0,2)、(4,6) 落于 (2,4)；14 秒再操控仍回盾；71.9 秒读档，72 秒旧晶到期。"
     },

@@ -69,12 +69,13 @@
       "hook": "meleeHit",
       "fluids": ["blood", "marrow", "sickle"],
       "params": {
-        "chance": [0.3, 0.4, 0.5],
-        "fastTickA": [0.1, 0.14, 0.18],
+        "chance": [0.72, 0.84, 0.96],
+        "firstTickS": [0.5, 0.35, 0.25],
+        "fastTickA": [4.4, 6, 7.8],
         "fastDuration": 4,
-        "heavyTickA": [0.14, 0.19, 0.24],
+        "heavyTickA": [6, 8.2, 10.6],
         "heavyDuration": 3,
-        "scytheTickA": [0.08, 0.11, 0.14],
+        "scytheTickA": [3.2, 4.4, 5.8],
         "scytheDuration": 6,
         "cd": 0
       }
@@ -98,7 +99,7 @@
       "name": "瘟疫毒液",
       "hook": "nativeVenomHit",
       "fluids": ["blight", "blister", "spore-rot"],
-      "params": {"chance": [0.3, 0.4, 0.5], "tickA": [0.12, 0.16, 0.2], "duration": 4, "cd": 0}
+      "params": {"chance": [0.72, 0.84, 0.96], "tickA": [4.9, 6.6, 8.8], "firstTickS": [0.5, 0.35, 0.25], "duration": 4, "cd": 0}
     },
     {
       "id": "ZPL-W06",
@@ -127,7 +128,7 @@
       "name": "瘟疫虫族",
       "hook": "dotLifeLoss",
       "fluids": ["heal-film"],
-      "params": {"lifeSteal": [0.06, 0.09, 0.12], "personalCapHPerSecond": 0.04}
+      "params": {"lifeSteal": [0.25, 0.35, 0.45], "personalCapHPerSecond": [0.12,0.16,0.2]}
     },
     {"id": "ZPL-G02", "name": "恶意侵蚀", "hook": "evaluateDebuff", "fluids": [], "params": {"magnitude": [1.1, 1.18, 1.26]}},
     {
@@ -135,7 +136,7 @@
       "name": "瘟疫爆发",
       "hook": "nativeHit",
       "fluids": ["burst"],
-      "params": {"chance": [0.12, 0.18, 0.24], "targetCd": [3, 2.5, 2], "consume": 1}
+      "params": {"chance": [0.7, 0.82, 0.92], "targetCd": [1, 0.8, 0.65], "consume": 1}
     },
     {
       "id": "ZPL-G04",
@@ -178,7 +179,7 @@
       "name": "瘟疫传播",
       "hook": "originalNaturalDot",
       "fluids": ["spread"],
-      "params": {"chance": [0.25, 0.35, 0.45], "radius": 4, "targets": [1, 1, 2], "fraction": [0.5, 0.6, 0.65], "cd": 2}
+      "params": {"chance": [0.7, 0.85, 1], "radius": [6,7,8], "targets": [2, 2, 3], "fraction": [0.85, 0.95, 1], "cd": [1,0.8,0.6]}
     },
     {
       "id": "ZPL-B02",
@@ -229,7 +230,7 @@
       "name": "黑金液体",
       "hook": "naturalDot",
       "fluids": ["black-gold"],
-      "params": {"chance": [0.12, 0.18, 0.24], "targetMaxHp": [0.006, 0.009, 0.012], "normalCapA": 2, "bossCapA": 0.5, "targetCd": 2}
+      "params": {"chance": [0.55, 0.68, 0.8], "targetMaxHp": [0.1, 0.14, 0.19], "normalCapA": [40,55,70], "bossCapA": [32,42,54], "targetCd": 2}
     },
     {
       "id": "ZPL-P02",
@@ -280,7 +281,7 @@
       "name": "无尽病痛",
       "hook": "dotEnded",
       "fluids": ["recurrent"],
-      "params": {"chance": [0.25, 0.35, 0.45], "step": [0.15, 0.2, 0.25], "maxDepth": [1, 2, 3], "targetCd": 1}
+      "params": {"chance": [0.55, 0.7, 0.85], "step": [0.5, 0.8, 1.2], "maxDepth": [1, 2, 3], "targetCd": 1}
     },
     {
       "id": "ZPL-N03",
@@ -339,16 +340,16 @@
       "params": {
         "seats": 1,
         "baseRank": 5,
-        "hp": [4, 5, 6],
-        "attack": [1, 1.2, 1.4],
+        "hp": [10, 13, 16],
+        "attack": [14, 18, 24],
         "gearHeroRank": [1, 2, 3],
         "radius": [5, 6, 7],
         "targets": [3, 4, 5],
         "fraction": [0.4, 0.5, 0.6],
         "period": [6, 5, 4],
-        "copyShare": [0.2, 0.25, 0.3],
+        "copyShare": [0.4, 0.55, 0.7],
         "sharePeriod": 1,
-        "healCapHPerSecond": 0.008,
+        "healCapHPerSecond": [0.04,0.06,0.08],
         "borrowCap": 0.05
       }
     },

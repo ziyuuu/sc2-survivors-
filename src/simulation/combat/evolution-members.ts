@@ -1,3 +1,4 @@
+import {EVOLUTION_CHIEF,EVOLUTION_GROWTH} from '../../data/zerg-evolution';
 import {inPool,poolBalances} from './evolution-orange';
 import {permanentPanel,equipmentGenes} from './evolution-profile';
 import {traitValue} from './evolution-traits';
@@ -34,8 +35,8 @@ function recordGrowth(w:World,u:Entity){
  const b=evoBody(u);if(!b.growth&&!b.repairGrowth)return;
  const s=w.expedition.evolution!,n=permanentPanel(w,u),{health,attack}=n;
  const totals=emptyTotals(),grow=(attr:GeneAttribute,v:number)=>{totals[attr]=v;};
- const g=value(s,'G01',.005,.0075,.01)*b.growth,repairAtk=value(s,'N07',.0025,.004,.006)*b.repairGrowth,repairHp=value(s,'N07',.005,.0075,.01)*b.repairGrowth;
- grow('health',health*(g+repairHp));grow('attack',attack*(g+repairAtk));grow('armor',b.growth*value(s,'G01',.03,.05,.08)+b.repairGrowth*value(s,'N07',.02,.03,.05));
+ const g=value(s,'G01',...EVOLUTION_GROWTH.body)*b.growth,repairAtk=value(s,'N07',.0025,.004,.006)*b.repairGrowth,repairHp=value(s,'N07',.005,.0075,.01)*b.repairGrowth;
+ grow('health',health*(g+repairHp));grow('attack',attack*(g+repairAtk));grow('armor',b.growth*value(s,'G01',...EVOLUTION_GROWTH.armor)+b.repairGrowth*value(s,'N07',.02,.03,.05));
  const speed=b.growth*value(s,'G01',.0015,.002,.0025);grow('haste',speed);grow('move',speed);
  const previous=b.earnedTotals??=emptyTotals(),delta:GeneProfile={};
  for(const attr of Object.keys(totals) as GeneAttribute[])if(totals[attr]>previous[attr]+1e-9){
@@ -91,8 +92,8 @@ export function applyEvolutionStats(w:World,u:Entity,hpFraction:number,fill:bool
  const geneHealth=g.health*hp*(elite?1+.30*r:1)+local.health,geneAttack=g.attack*atk*(elite?1+.35*r:1)+local.attack;
  const muta=u.unitType==='mutalisk',ultra=u.unitType==='ultralisk',lord=u.unitType==='brood_lord',aberrant=u.unitType==='aberration';
  const chief=rank(s,'O02')?maturity(s):0,unified=value(s,'N01',.12,.18,.25);
- u.maxHp=(u.maxHp+geneHealth)*(1+unified+meat.health*value(s,'B03',.0025,.0035,.005)+(chief?.1+.1*chief:0)+(muta?value(s,'P02',.25,.4,.6):ultra?value(s,'P01',.15,.25,.35):lord?value(s,'P03',.2,.35,.5):aberrant?value(s,'P05',.15,.25,.35):0));
- u.weaponDamage=(u.weaponDamage+geneAttack)*(1+unified+meat.attack*value(s,'B03',.0025,.0035,.005)+(chief?.1+.1*chief:0)+(muta?value(s,'P02',.2,.35,.5):0)+s.sealed*value(s,'N04',.18,.24,.30));
+ u.maxHp=(u.maxHp+geneHealth)*(1+unified+meat.health*value(s,'B03',.0025,.0035,.005)+(chief?EVOLUTION_CHIEF.armyHealth[chief-1]:0)+(muta?value(s,'P02',.25,.4,.6):ultra?value(s,'P01',.15,.25,.35):lord?value(s,'P03',.2,.35,.5):aberrant?value(s,'P05',.15,.25,.35):0));
+ u.weaponDamage=(u.weaponDamage+geneAttack)*(1+unified+meat.attack*value(s,'B03',.0025,.0035,.005)+(chief?EVOLUTION_CHIEF.armyAttack[chief-1]:0)+(muta?value(s,'P02',.2,.35,.5):0)+s.sealed*value(s,'N04',.18,.24,.30));
  if(u.unitType!=='evolution_queen'){u.maxHp*=1+traitValue(s,'ultralisk',.1,.15,.2);u.armor+=traitValue(s,'roach',3,5,7)*arm;u.moveSpeed*=1+traitValue(s,'zergling',.08,.12,.16);}
  b.fAttack=n.attack>0?u.weaponDamage/n.attack:1;b.fHealth=u.maxHp/Math.max(1,n.health);
  if(rank(s,'N09')){const balance=inPool(w,u)?poolBalances(w):null;u.weaponDamage*=1+value(s,'N09',.1,.15,.2)*(balance?balance.reserve/Math.max(1,balance.cap):b.reserve/u.maxHp);}

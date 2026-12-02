@@ -196,10 +196,6 @@ export function evolutionScenario(option:ShowcaseOption){
   if(leader.flying){w.entities.delete(foe.id);foe=w.addUnit('mutalisk','zerg',leader.x+2,leader.z+2);}
   foe.x=leader.x+2;foe.z=leader.z+2;foe.prev={x:foe.x,z:foe.z};
   foe.nextShotAt=1.1;foe.hp=foe.maxHp=90000;
-  const strength=k==='O02'&&option.rank?(option.cargo==='stack'?1.35:1.7):k==='N04'&&option.rank&&option.cargo==='regrow'?1.0:.32;
-  foe.weaponDamage=leader.maxHp*strength+leader.armor+3;foe.attackPeriod=7;
-  const source=SC2_UNITS[foe.unitType];
-  foe.nativeStatScale={hp:foe.maxHp/source.maxHp,damage:foe.weaponDamage/source.attackDamage,period:7/source.attackPeriod,move:1,armor:0};
   leader.hp=leader.maxHp;
   if(leader.evolution){
    leader.evolution.reserve=0;
@@ -209,6 +205,11 @@ export function evolutionScenario(option:ShowcaseOption){
     w.refreshStats(leader,true);
    }
   }
+  // Size the showcase volley from the lead body after its earned growth is applied.
+  const strength=k==='O02'&&option.rank?(option.cargo==='stack'?1.35:1.7):k==='N04'&&option.rank&&option.cargo==='regrow'?1.0:.32;
+  foe.weaponDamage=leader.maxHp*strength+leader.armor+3;foe.attackPeriod=7;
+  const source=SC2_UNITS[foe.unitType];
+  foe.nativeStatScale={hp:foe.maxHp/source.maxHp,damage:foe.weaponDamage/source.attackDamage,period:7/source.attackPeriod,move:1,armor:0};
  }
  w.hash.rebuild(w.entities.values());
  const companions=option.cargo==='stack'&&option.rank

@@ -4,6 +4,7 @@ import {unityCast,unityImpact} from './unity-music';
 import {unityValue} from './unity-state';
 
 import {restoreLife} from './evolution-combat';
+import {EVOLUTION_CHIEF} from '../../data/zerg-evolution';
 import {maturity} from './evolution-state';
 import {bioHealingFactor} from './bio-runtime';
 import {refreshHeroArmor} from './doomsday-orange';
@@ -70,7 +71,7 @@ export function refreshExpeditionHero(w:World,u:Entity,fill=false):boolean{
  if(isProtossHero(u.heroId)){protossState(u);u.cloaked=data.innateCloak||(u.protossCombat!.veilUntil>w.time);}
  u.unitRadius=(data.flying?SC2_UNITS[data.baseFamily].unitRadius:.45)*TUNING.unitScale;u.movementRadius=u.unitRadius;
  heroState(u);u.cloaked??=false;bioStats(w,u,fill);applyDoomsdayStats(w,u);applyEquipmentStats(w,u,fill);refreshHeroArmor(w,u);refreshDoomsdayPools(w,u);
- if(w.expedition.evolution?.hero===u.heroId){const n=maturity(w.expedition.evolution);u.maxHp*=1.5+.5*n;u.hp=u.maxHp*(fill?1:previousFraction);u.weaponDamage*=1.25+.25*n;u.healRate*=1.2+.2*n;}
+ if(w.expedition.evolution?.hero===u.heroId){const n=maturity(w.expedition.evolution);u.maxHp*=EVOLUTION_CHIEF.heroHealth[n-1];u.hp=u.maxHp*(fill?1:previousFraction);u.weaponDamage*=EVOLUTION_CHIEF.heroAttack[n-1];u.healRate*=1.2+.2*n;}
  if(w.expedition.archaeology){arcStats(w,u);u.hp=u.maxHp*(fill?1:previousFraction);u.shield=(u.maxShield??0)*(fill?1:previousShield);}
  return true;
 }

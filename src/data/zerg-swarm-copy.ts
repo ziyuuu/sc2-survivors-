@@ -1,5 +1,5 @@
 import {ZERG_SWARM_BY_ID,ZERG_SWARM_CARDS,type ZswShort} from './zerg-swarm';
-import {SWARM_PERIODIC,type SwarmPeriodic} from './zerg-swarm-rules';
+import {SWARM_COMBAT,SWARM_PERIODIC,type SwarmPeriodic} from './zerg-swarm-rules';
 
 interface Copy {
  brief:string;
@@ -36,7 +36,7 @@ const playerCopy:Record<ZswShort,Copy>={
  W06:copy('临时增援入场时自带一层吸收伤害的甲壳。',i=>
   `临时增援入场时获得甲壳，可吸收相当于自身最大生命 ${[15,22,30][i]}% 的伤害，持续 ${4+i} 秒。`),
  W07:copy('正式部队标记敌人，让临时增援打得更疼。',i=>
-  `正式部队用主武器命中敌人后标记目标 ${2+i} 秒。临时增援对该目标的直接伤害提高 ${[15,22,30][i]}%。`,
+  `正式部队用主武器命中敌人后标记目标 ${2+i} 秒。临时增援对该目标的直接伤害提高 ${SWARM_COMBAT.markedBonusPct[i]}%。`,
   '再次命中会刷新标记时间。持续伤害和卡牌追加伤害不受加成。'),
  W08:copy('增援落地时震伤附近的地面敌军。',i=>
   `正式新兵或周期增援入场时，若首名士兵能对地攻击，就在落点震伤半径 2.5 内的地面敌人，伤害为其${weaponRound}的 ${60+30*i}%。全队每 ${[3,2.5,2][i]} 秒最多触发一次。`),
@@ -50,12 +50,12 @@ const playerCopy:Record<ZswShort,Copy>={
  G03:patrol('G03','用坑道虫从战场上送来随机增援。',(_,i)=>`从已解锁的兵种中随机送来 ${SWARM_PERIODIC.G03.random[i]} 个名额的增援`,
   '跳虫每个名额出场 2 只。坑道出现 1 秒后送达。'),
  G04:copy('正式兵战死后，有机会保留原身份重返战场。',i=>
-  `正式兵战死后有 ${20+10*i}% 概率在 3 秒后复活，带回 ${[40,55,70][i]}% 的最大生命。原有军衔和技能冷却随之保留。`,
+  `正式兵战死后有 ${SWARM_COMBAT.revivalChancePct[i]}% 概率在 3 秒后复活，带回 ${SWARM_COMBAT.revivalHealthPct[i]}% 的最大生命。原有军衔和技能冷却随之保留。`,
   '同一编制名额每次成功复活后，要等 45 秒才可再次触发。'),
  G05:patrol('G05','投下虫卵，孵出一队刺蛇远程支援。',([hydras])=>`投下虫卵，孵出 ${hydras} 只刺蛇`,'虫卵落下 1.5 秒后孵化。'),
  G06:patrol('G06','叫来畸变体顶住前线。',([guards])=>`派出 ${guards} 只畸变体`),
  G07:copy('向敌群喷出孢囊，造成范围伤害并散播孢子。',i=>
-  `每 ${14-2*i} 秒向敌群喷射孢囊，对半径 3 内的敌人造成伤害，并为符合条件的敌人种下孢子。伤害${sporeDamage}，为其 ${150+50*i}%。`,
+  `每 ${14-2*i} 秒向敌群喷射孢囊，对半径 3 内的敌人造成伤害，并为符合条件的敌人种下孢子。伤害${sporeDamage}，为其 ${100*SWARM_COMBAT.sporeVolleyRounds[i]}%。`,
   '由这张牌孵化的跳虫可作战 12 秒，最高为 Ⅰ级军衔。'),
  G08:copy('虫群体型变小，行军时排得更紧。',i=>ZERG_SWARM_BY_ID['ZSW-G08'].tiers[i],
   '适用于我方虫族正式部队、英雄和本分支临时增援。'),
@@ -73,7 +73,7 @@ const playerCopy:Record<ZswShort,Copy>={
  B05:patrol('B05','派出感染虫和蟑螂，干扰敌群并稳住前线。',([infestors,roaches])=>`派出 ${infestors} 只感染虫和 ${roaches} 只蟑螂`),
  B06:patrol('B06','派出虫群宿主和刺蛇，用蝗虫压住敌人。',([hosts,hydras])=>`派出 ${hosts} 只虫群宿主和 ${hydras} 只刺蛇`),
  B07:copy('临时增援围住敌人时，围上去的越多，伤害越高。',i=>
-  `敌人周围半径 4 内，每多一只本支临时增援，本支临时兵对它的直接伤害就提高 ${3+i}%。最多计入 10 只，伤害最多提高 ${30+10*i}%。`),
+  `敌人周围半径 ${SWARM_COMBAT.encircleRadius[i]} 内，每多一只本支临时增援，本支临时兵对它的直接伤害就提高 ${SWARM_COMBAT.perAttackerPct[i]}%。最多计入 10 只，伤害最多提高 ${10*SWARM_COMBAT.perAttackerPct[i]}%。`),
  B08:copy('临时增援撑过开场，就会变得更耐打、伤害更高。',i=>
   `临时增援存活满 ${6-i} 秒后，最大生命提高 ${20+10*i}%，武器和技能伤害提高 ${15+10*i}%。强化持续到该单位退场。`,
   '每只临时兵只成熟一次，军衔保持原样。'),

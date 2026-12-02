@@ -124,10 +124,10 @@ test('a schema 30 psionic checkpoint remains legal, old UNI state and illegal fu
 });
 test('true roster powers and family auras ignore additional shadows and children',()=>{
  const {w,allies:[u],enemy}=squad();const slow=w.addFamilyMember('adept',{x:2,z:0});applyUnity(w,'UNI-W03');applyUnity(w,'UNI-P02');applyUnity(w,'UNI-P02');
- const initial=strength(w,u);assert.equal(aura(w,'haste'),.18);
+ const initial=strength(w,u);assert.ok(Math.abs(aura(w,'haste')-.345)<1e-8);
  const d=w.addUnit('stalker','terran',0,0,8);d.temporary=true;
- assert.ok(!trueMember(w,d));assert.equal(strength(w,u),initial);assert.equal(aura(w,'haste'),.18);assert.equal(w.targetAllowed(u,enemy),true);
- slow.hp=0;assert.equal(aura(w,'haste'),.12);assert.ok(strength(w,u)<initial);
+ assert.ok(!trueMember(w,d));assert.equal(strength(w,u),initial);assert.ok(Math.abs(aura(w,'haste')-.345)<1e-8);assert.equal(w.targetAllowed(u,enemy),true);
+ slow.hp=0;assert.ok(Math.abs(aura(w,'haste')-.23)<1e-8);assert.ok(strength(w,u)<initial);
 });
 test('burn host transfer keeps the expiry, next pulse and bounded chain after restore',()=>{
  const {w,allies:[u],enemy}=squad();applyUnity(w,'UNI-B03');applyUnity(w,'UNI-B08');const s=w.expedition.unity!;
@@ -153,9 +153,9 @@ test('real shield recovery synchronizes only two eligible wounded shields and ne
 });
 test('four real peers grant density damage and spell strength, without contributions from echoes',()=>{
  const {w,allies:[a],enemy}=squad();w.addFamilyMember('stalker',{x:1,z:1});w.addFamilyMember('stalker',{x:1,z:-1});
- applyUnity(w,'UNI-W02');assert.ok(Math.abs(strength(w,a)-1.12)<1e-8);
- applyUnity(w,'UNI-B04');applyUnity(w,'UNI-B04');assert.ok(Math.abs(unityCast(w,a,enemy,'storm',100,0)-112*1.32)<1e-8);
- assert.equal(unityCast(w,a,a,'guardian',100,0),100);const fake=w.addUnit('stalker','terran',0,0);fake.temporary=true;assert.ok(Math.abs(strength(w,a)-1.12)<1e-8);
+ applyUnity(w,'UNI-W02');assert.ok(Math.abs(strength(w,a)-1.45)<1e-8);
+ applyUnity(w,'UNI-B04');applyUnity(w,'UNI-B04');assert.ok(Math.abs(unityCast(w,a,enemy,'storm',100,0)-145*1.32)<1e-8);
+ assert.equal(unityCast(w,a,a,'guardian',100,0),100);const fake=w.addUnit('stalker','terran',0,0);fake.temporary=true;assert.ok(Math.abs(strength(w,a)-1.45)<1e-8);
 });
 test('paid energy, real delivery and catch-up respect the recipient and source',()=>{
  const {w,allies:[a,b,c],enemy}=squad();applyUnity(w,'UNI-W08');applyUnity(w,'UNI-W08');
@@ -192,8 +192,9 @@ test('symphony uses one layer budget, suite scales the cast once, and paid contr
  const {w,allies,enemy}=squad();w.hash.rebuild([...w.entities.values()]);
  applyUnity(w,'UNI-N02');applyUnity(w,'UNI-N02');enemy.hp=enemy.maxHp=1000;enemy.armor=0;
  const s=w.expedition.unity!;s.rng=1980;for(const u of allies)u.weaponDamage=1000/3;
- unityImpact(w,allies[0],enemy,100,10,'normal');assert.ok(Math.abs(820-enemy.hp)<1e-6);
- unityImpact(w,allies[0],enemy,100,10,'normal');assert.ok(Math.abs(820-enemy.hp)<1e-6);
+ // Three eligible weapons contribute 1,000 in total. A rank-II symphony pays 420 exactly once.
+ unityImpact(w,allies[0],enemy,100,10,'normal');assert.ok(Math.abs(580-enemy.hp)<1e-6);
+ unityImpact(w,allies[0],enemy,100,10,'normal');assert.ok(Math.abs(580-enemy.hp)<1e-6);
  applyUnity(w,'UNI-N03');applyUnity(w,'UNI-N03');for(let i=0;i<5;i++)w.addFamilyMember('zealot',{x:i,z:2});
  s.rng=1980;assert.ok(Math.abs(unityCast(w,allies[0],enemy,'storm',100,0)-148)<1e-6);
  s.rng=1980;assert.equal(unityCast(w,allies[0],enemy,'field',100,0),100);assert.equal(s.rng,1980);

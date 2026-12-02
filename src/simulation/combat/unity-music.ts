@@ -116,7 +116,7 @@ export function unityImpact(w:World,u:Entity,t:Entity,budget:number,actual:numbe
   }
   if(rank(w,'G04')&&u.attackRange>2&&t.hp>0&&ready(w,'concerto/'+f)){
    const legal=peers.filter(p=>(p.stoppedUntil??0)<=w.time&&w.canFireAt(p,t)&&unityNativeRound(w,p,t)>0&&(p.unitType!=='reaver'||p.psi?.ammo!==0));
-   if(legal.length&&unityRoll(s,value(w,'G04','chancePct'))){use(w,'concerto/'+f,4*songClock(w));const factor=value(w,'G04','roundPct')*.01*amp(w)*songPower(w)*(1+value(w,'N02','concertoBonusPct')*.01);const phrase=rank(w,'O02')?w.nextId++:undefined;
+   if(legal.length&&unityRoll(s,value(w,'G04','chancePct'))){use(w,'concerto/'+f,value(w,'G04','squadCdS')*songClock(w));const factor=value(w,'G04','roundPct')*.01*amp(w)*songPower(w)*(1+value(w,'N02','concertoBonusPct')*.01);const phrase=rank(w,'O02')?w.nextId++:undefined;
     if(phrase)s.phrases.push({id:phrase,source:u.id,born:u.bornAt,target:t.id,generation:t.bornAt,point:{x:t.x,z:t.z},amount:0,at:w.time});
     for(const v of legal)if(t.hp>0)echoWeapon(w,v,t,factor,phrase);}
   }

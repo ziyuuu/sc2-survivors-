@@ -1,5 +1,5 @@
 import {SC2_UNITS} from '../../data/sc2-units';
-import {SWARM_PERIODIC,SWARM_REVERSION,type SwarmPeriodic} from '../../data/zerg-swarm-rules';
+import {SWARM_COMBAT,SWARM_PERIODIC,SWARM_REVERSION,type SwarmPeriodic} from '../../data/zerg-swarm-rules';
 import {rankStats} from '../../data/ranks';
 import {equipmentUnitTotals} from '../starship/runtime';
 import {identityFactors} from '../starship/attributes';
@@ -26,15 +26,21 @@ export function swarmSpeed(w:World,u:Entity,key:'attack'|'move'){
 export function swarmDirectFactor(w:World,u:Entity|undefined,target:Body,temporary=!!u?.zergSwarm){
  const s=w.expedition.zergSwarm;if(!s||!temporary)return 1;
  const follow=swarmRank(s,'W07'),wound=swarmRank(s,'W09'),group=swarmRank(s,'B07');
- const tagged=follow&&(s.tags[target.id]??0)>w.time?tier(follow,[.15,.22,.3]):0;
+ const tagged=follow&&(s.tags[target.id]??0)>w.time?tier(follow,SWARM_COMBAT.markedBonusPct)/100:0;
  const wounded=wound&&target.hp<target.maxHp*.35?tier(wound,[.2,.3,.4]):0;
  let nearby=0;
  if(group){
   const cached=s.nearby[target.id];
   if(cached&&cached.until>w.time)nearby=cached.count;
-  else {w.hash.query(target,4,b=>{if(nearby<10&&(b as Entity).zergSwarm&&b.hp>0&&distance(target,b)<=4)nearby++;},'terran');s.nearby[target.id]={count:nearby,until:w.time+.25};}
+  else {
+   const radius=tier(group,SWARM_COMBAT.encircleRadius);
+   w.hash.query(target,radius,b=>{
+    if(nearby<10&&(b as Entity).zergSwarm&&b.hp>0&&distance(target,b)<=radius)nearby++;
+   },'terran');
+   s.nearby[target.id]={count:nearby,until:w.time+.25};
+  }
  }
- return 1+tagged+wounded+nearby*(group?tier(group,[.03,.04,.05]):0);
+ return 1+tagged+wounded+nearby*(group?tier(group,SWARM_COMBAT.perAttackerPct)/100:0);
 }
 export function swarmIncoming(w:World,u:Entity){
  const armor=w.expedition.zergSwarm?.groupArmor[u.id];
@@ -120,7 +126,7 @@ export function tickZergSwarm(w:World){
   if(key==='N02'){split(w);clock.next=w.time+clock.period;continue;}
   if(key==='G07'){
    const point=sporeTarget(w,3);if(!point)continue;
-   swarmBlast(w,point,3,sporePower(w,tier(swarmRank(s,'G07'),[1.5,2,2.5])),false,u=>{applySwarmSpore(w,u);});
+   swarmBlast(w,point,3,sporePower(w,tier(swarmRank(s,'G07'),SWARM_COMBAT.sporeVolleyRounds)),false,u=>{applySwarmSpore(w,u);});
    clock.next=w.time+clock.period;continue;
   }
   const id=key as SwarmPeriodic,row=SWARM_PERIODIC[id];if(!row)continue;

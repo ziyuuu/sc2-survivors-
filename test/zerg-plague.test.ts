@@ -7,7 +7,7 @@ import {plagueDefense,plagueHit,finishPlagueRounds,tickPlague,packet} from '../s
 import {revivePlagueQueen,tickPlagueOrange} from '../src/simulation/combat/plague-orange';
 import {giveEquipmentBarrier} from '../src/simulation/starship/defense';
 import {applyPlague} from '../src/simulation/progression/plague-acquisition';
-import {member,ref,rank,validatePlague} from '../src/simulation/combat/plague-state';
+import {member,ref,rank,param,validatePlague} from '../src/simulation/combat/plague-state';
 import {plagueWeapon} from '../src/data/zerg-plague';
 import {World} from '../src/simulation/world';
 import {applyEvolution} from '../src/simulation/progression/evolution-acquisition';
@@ -58,7 +58,7 @@ test('three venom cards coexist, with distinct actual debuffs and DOT durations 
   for(const entries of Object.values(w.expedition.plague!.hosts))for(const e of entries){
    const unit=w.entities.get(e.source.id)!;
    observed.set(unit.unitType+'/'+e.card,(e.stat??'dot')+'/'+e.duration);
-   if(!e.stat)assert.ok(Math.abs(e.amount*e.duration/60/e.power-.8)<1e-8);
+   if(!e.stat)assert.ok(Math.abs(e.amount*e.duration/60/e.power-4*param(w.expedition.plague!,'W05','tickA'))<1e-8);
   }
   if(frame===360){w.restoreRun(w.captureRun());w.paused=false;}
  }
@@ -128,15 +128,16 @@ test('five native carriers retain individual tick deadlines through refresh and 
  const {w,s,allies,t}=fixture();
  for(const u of allies)grant(w,u,t,'W05','blight',undefined,20,4,100);
  assert.equal(list(s,t.id).length,5);
- for(let i=0;i<45;i++)tickPlague(w);
+ const first=Math.round(60*param(s,'W05','firstTickS'));
+ for(let i=0;i<first-5;i++)tickPlague(w);
  const deadlines=list(s,t.id).map(e=>e.next);
  grant(w,allies[0],t,'W05','blight',undefined,20,4,100);
  assert.deepEqual(list(s,t.id).map(e=>e.next),deadlines);
  const save=w.captureRun(),before=t.hp;
- for(let i=0;i<15;i++)tickPlague(w);
+ for(let i=0;i<5;i++)tickPlague(w);
  const after=t.hp;assert.ok(before>after);
  assert.equal(s.receipts.filter(r=>r.type==='tick').length,5);
- w.restoreRun(save);for(let i=0;i<15;i++)tickPlague(w);
+ w.restoreRun(save);for(let i=0;i<5;i++)tickPlague(w);
  assert.equal(w.entities.get(t.id)!.hp,after);
 });
 test('one lineage can occupy at most four targets and copies retain the source deadline',()=>{
@@ -166,11 +167,16 @@ test('weak genes retain distinct armor, attack and movement entries',()=>{
  assert.deepEqual(list(s,t.id).map(e=>e.stat).sort(),['armor','attack','move']);
 });
 test('shared leech capacity is based on actual restored life and fog spends a barrier before life',()=>{
- const {w,s,u,t}=fixture('N03');applyPlague(w,'ZPL-G01');
- u.hp=u.maxHp*.25;const hp=u.hp;
- for(let i=0;i<4;i++)leech(w,u,t,100000,true);
+ const {w,s,u,t}=fixture('N03');
+ u.hp=u.maxHp*.1;const hp=u.hp;
+ leech(w,u,t,100000,false);
  assert.ok(Math.abs(u.hp-hp-u.maxHp*.04)<1e-7);
- assert.equal(s.heals[u.id].filter(h=>h.n>1e-7).length,1);
+ applyPlague(w,'ZPL-G01');
+ for(let i=0;i<4;i++)leech(w,u,t,100000,true);
+ const cap=param(s,'G01','personalCapHPerSecond');
+ assert.ok(cap>.04);assert.ok(Math.abs(u.hp-hp-u.maxHp*cap)<1e-7);
+ const filled=u.hp;leech(w,u,t,100000,false);assert.equal(u.hp,filled);
+ s.tick+=60;leech(w,u,t,100000,false);assert.ok(Math.abs(u.hp-filled-u.maxHp*cap)<1e-7);
  giveEquipmentBarrier(w,t,'test-fog',100,4);const before=t.hp;
  assert.equal(packet(w,t,30,u.id,true,true),0);assert.equal(t.hp,before);
 });
@@ -206,22 +212,26 @@ test('mother death requires one paid intermission revival and the next stage',()
  w.stage++;tickPlague(w);assert.ok(s.queen&&s.queen!==first.id);
 });
 
-test('one wound pays 20, prepays 60, reopens at 23 and replaces one natural tick with 48',()=>{
+test('one wound prepays remaining ticks, reopens once, and leeches only actual natural or prepaid damage',()=>{
  const {w,s,u,t}=fixture('W05','solo');
  for(const id of ['ZPL-G03','ZPL-P01','ZPL-G01'] as const)for(let i=0;i<3;i++)applyPlague(w,id);
  applyPlague(w,'ZPL-N02');applyPlague(w,'ZPL-N03');
  t.hp=t.maxHp=4000;t.armor=0;u.maxHp=2000;u.hp=500;
- s.rng['P01/beat']=0x7fffffff;
+ s.rng['P01/beat']=1800; // The next draw exceeds the tier-III black-gold chance.
  const wound=grant(w,u,t,'W05','blight',undefined,20,4,100)!;
- for(let i=0;i<60;i++)tickPlague(w);assert.equal(t.hp,3980);assert.equal(u.hp,504);
+ const leechRatio=param(s,'G01','lifeSteal')+param(s,'N03','dot');
+ for(let i=0;i<60;i++)tickPlague(w);assert.equal(t.hp,3980);assert.ok(Math.abs(u.hp-500-20*leechRatio)<1e-7);
  s.rng['G03/native']=0;s.rng['N02/reopen']=0;
  u.shotSequence=1;u.plagueOrigin={source:ref(u),target:ref(t),round:1,power:100,member:member(u),physical:false,spine:false,melee:null};
  plagueHit(w,u,t,0,1,100);assert.equal(t.hp,3920);assert.equal(wound.depth,1);
  s.rng['P01/beat']=0;
- for(let i=0;i<60;i++)tickPlague(w);assert.equal(t.hp,3872);
- const hpAfterBlack=u.hp;assert.ok(Math.abs(hpAfterBlack-525.6)<1e-6);
- for(let i=0;i<60;i++)tickPlague(w);assert.equal(t.hp,3849);
- assert.deepEqual(s.receipts.filter(r=>r.type==='tick').map(r=>r.value),[20,48,23]);
+ const black=t.maxHp*param(s,'P01','targetMaxHp');
+ for(let i=0;i<60;i++)tickPlague(w);assert.equal(t.hp,3920-black);
+ const blackHeal=Math.min(black*leechRatio,u.maxHp*param(s,'G01','personalCapHPerSecond'));
+ assert.ok(Math.abs(u.hp-500-80*leechRatio-blackHeal)<1e-6);
+ const recurrent=20*(1+param(s,'N02','step'));
+ for(let i=0;i<60;i++)tickPlague(w);assert.equal(t.hp,3920-black-recurrent);
+ assert.deepEqual(s.receipts.filter(r=>r.type==='tick').map(r=>r.value),[20,black,recurrent]);
 });
 
 test('borrow uses the post-amplification marginal loss and respects equipped armor below five',()=>{
@@ -236,4 +246,55 @@ test('a newly shed shield reports a genuine break to the initiating hit',()=>{
  let breaks=0;const n=plagueDefense(w,u,t,u.maxHp*.5,()=>{breaks++;});
  assert.equal(breaks,1);assert.ok(Math.abs(u.maxHp*.3-n)<1e-7);
  assert.equal(plagueDefense(w,u,t,1,()=>{breaks++;}),1);assert.equal(breaks,1);
+});
+
+test('black-gold ticks use the source ceiling for the actual target class and card rank',()=>{
+ for(const tier of [1,2,3])for(const kind of ['normal','elite','boss','lord'] as const){
+  const {w,s,u,t}=fixture('W05','solo');
+  for(let i=0;i<tier;i++)applyPlague(w,'ZPL-P01');
+  if(kind!=='normal')t.enemyTier=kind;
+  t.hp=t.maxHp=100000;t.armor=0;s.rng['P01/beat']=0;
+  grant(w,u,t,'W05','blight',undefined,1,4,10);
+  const before=t.hp;for(let i=0;i<60;i++)tickPlague(w);
+  const cap=param(s,'P01',kind==='boss'||kind==='lord'?'bossCapA':'normalCapA');
+  assert.equal(before-t.hp,10*cap,kind+' tier '+tier);
+ }
+});
+
+test('the mother distributes only actual healing up to each ally’s own tiered ceiling',()=>{
+ const {w,s,allies}=fixture('O01');const patient=allies.find(u=>u.id!==s.queen)!;
+ for(const stage of [1,2,3]){
+  s.active=(stage-1)*7200;s.tick+=60-s.tick%60;
+  patient.hp=patient.maxHp*.25;s.share=patient.maxHp*8;
+  const before=patient.hp;tickPlagueOrange(w);
+  assert.ok(Math.abs(patient.hp-before-patient.maxHp*param(s,'O01','healCapHPerSecond'))<1e-6);
+  const paid=patient.hp;tickPlagueOrange(w);assert.equal(patient.hp,paid);
+ }
+});
+
+test('natural fever transmits at its own card radius and uses one cooldown per source',()=>{
+ const {w,s,u,t}=fixture('W05','solo');applyPlague(w,'ZPL-B01');
+ const radius=param(s,'B01','radius');
+ const recipients=[-1,1].map(dir=>w.addUnit('roach','zerg',t.x+dir*(radius-.25),t.z));
+ const far=w.addUnit('roach','zerg',t.x,t.z+radius+1);
+ w.hash.rebuild(w.entities.values());s.rng['B01/spread']=1972;
+ grant(w,u,t,'W05','blight',undefined,25,4,100);
+ for(let i=0;i<Math.round(60*param(s,'W05','firstTickS'));i++)tickPlague(w);
+ for(const recipient of recipients){
+  const copy=list(s,recipient.id).find(e=>e.copy);
+  assert.ok(copy);assert.equal(copy.scale,param(s,'B01','fraction'));
+ }
+ assert.equal(list(s,far.id).length,0);
+ assert.equal(s.cd['B01/'+member(u)]-s.tick,Math.round(param(s,'B01','cd')*60));
+});
+
+test('wound ranks change the first beat while preserving all four once-per-second payments',()=>{
+ for(const rank of [1,2,3] as const){
+  const {world:w}=plagueScenario({id:'ZPL-W05',rank,cargo:'solo'});tickPlague(w);
+  const s=w.expedition.plague!,u=w.allies()[0],t=[...w.entities.values()].find(u=>u.owner==='zerg')!;
+  const begin=s.tick,first=Math.round(60*param(s,'W05','firstTickS'));
+  grant(w,u,t,'W05','blight',undefined,20,4,100);
+  for(let frame=0;frame<260;frame++)tickPlague(w);
+  assert.deepEqual(s.receipts.filter(r=>r.type==='tick').map(r=>r.tick-begin),[first,first+60,first+120,first+180]);
+ }
 });
