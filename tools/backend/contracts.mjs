@@ -5,7 +5,7 @@ export const RACES=['terran','zerg','protoss'];
 export const FAMILIES=['marine','marauder','reaper','hellion','tank','thor','viking','banshee','medivac','science_vessel','zergling','baneling','roach','ravager','hydralisk','queen','lurker','mutalisk','corruptor','ultralisk','zealot','adept','stalker','sentry','immortal','colossus','high_templar','phoenix','void_ray','carrier'];
 export const HEROES=['raynor','tychus','nova','swann','tosh','yamato_battlecruiser','kerrigan','zagara','dehaka','stukov','niadra','hots_leviathan','artanis','zeratul','alarak','fenix','vorazun','purifier_flagship'];
 export const SUPPORT=['terran.ricochet','terran.bunker','terran.missiles','terran.overdrive','zerg.hatch','zerg.consume','zerg.parasite','zerg.evolve','protoss.reserve','protoss.counter','protoss.echo','protoss.prism',...RACES.flatMap(r=>['mines','bombardment','mutation','strategic'].map(c=>r+'.'+c))];
-export const IDENTITIES=new Set([...FAMILIES,...FAMILIES.flatMap(f=>[1,2,3].map(v=>f+'.'+v)),...HEROES,...SUPPORT,'unattributed','natural_regeneration']);
+export const IDENTITIES=new Set([...FAMILIES,...FAMILIES.flatMap(f=>[1,2,3].map(v=>f+'.'+v)),...HEROES,...SUPPORT,'doomsday.gundam','unattributed','natural_regeneration']);
 export const EVENT_KINDS=['session_start','load','run_start','run_resume','stage_summary','run_end','heartbeat','card','fault'];
 export const FEEDBACK_CATEGORIES=['problem','performance','balance','suggestion','other'];
 export const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;

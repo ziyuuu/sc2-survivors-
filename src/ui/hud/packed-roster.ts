@@ -6,6 +6,13 @@ import {HEROES} from '../../data/heroes';
 import {pairBodies,pairFor} from '../../simulation/zerg-brood';
 import type {UnitSeat} from '../presentation/unit-inspector';
 import type {BattleActionId} from '../controls/battle-actions';
+export function gundamSeat(w:World):UnitSeat|undefined {
+ const grant=w.expedition.doomsday?.gundam;
+ if(!grant||w.specialStages.active)return;
+ const unit=grant.member&&w.entities.get(grant.member.entityId);
+ return {key:'doomsday-gundam',name:'高达',image:'unit.thor',unit,bodies:unit?[unit]:[],
+  regrowAt:grant.returnAt===undefined?undefined:w.tick+Math.max(0,Math.round((grant.returnAt-w.time)*60))};
+}
 export function familyAction(w:World,f:FamilyId):BattleActionId|undefined{
  if(f==='marine'||f==='marauder')return w.upgrades.has('stim')?'stim':undefined;
  if(f==='hellion')return w.expedition.tech['unlock.hellion']?'hellion-mode':undefined;
@@ -24,5 +31,6 @@ export function packedSeats(w:World):UnitSeat[]{
    result.push({key:'entity:'+u.id,family,unit:u,bodies:pair?pairBodies(w,pair):[u],regrowAt:pair?.regrowAt??undefined,name:e?e.name:SC2_UNITS[family].zh,image:e?e.icon:'unit.'+family});
   }
  }
+ const independent=gundamSeat(w);if(independent)result.push(independent);
  return result;
 }

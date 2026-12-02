@@ -16,12 +16,14 @@ export function doomsdayBodyLimit(w:World,f:UnitType){const cap=w.familyMemberCa
 /** Existing seats, paid bodies, and formal support passengers are disjoint promises. */
 export function availableNewBodies(w:World,f:UnitType,excludedPending?:object){const legacy=w.expedition.build?.main==='doomsday'?w.starship.pendingMembers.reduce((n,p)=>n+(p!==excludedPending&&!p.independent&&p.type===f?Math.min(p.count,p.doomsdayLegacyBodies??0):0),0):0;return Math.max(0,doomsdayBodyLimit(w,f)-w.familySeatCount(f)-waitingBodySeats(w,f,f==='zergling'?2:1)-armedFormalReservations(w,f)-legacy);}
 export function mechanicalRanks(w:World,u:Entity){
- const s=w.expedition.doomsday;if(!s||!formalDoomsdayMember(u)&&!armoredDriver(w,u))return undefined;
+ const s=w.expedition.doomsday;if(!s)return undefined;
+ if(u.temporaryKind==='doomsday-gundam')return s.ranks;
+ if(!formalDoomsdayMember(u)&&!armoredDriver(w,u))return undefined;
  if(armoredDriver(w,u))return s.ranks;
  return w.expedition.build?.main==='doomsday'?s.veterans.find(ref=>sameMechanicalMember(ref,u))?.ranks??s.ranks:s.ranks;
 }
 export function mechanicalRank(w:World,u:Entity,id:DoomsdayId){return mechanicalRanks(w,u)?.[id]??0;}
-export function mechanicalMember(w:World,u:Entity){return armoredDriver(w,u)||formalDoomsdayMember(u)&&(SC2_UNITS[u.unitType].attributes.includes('Mechanical')||SC2_UNITS[u.unitType].attributes.includes('Biological')&&mechanicalRank(w,u,'M-P03')>0);}
+export function mechanicalMember(w:World,u:Entity){return u.temporaryKind==='doomsday-gundam'||armoredDriver(w,u)||formalDoomsdayMember(u)&&(SC2_UNITS[u.unitType].attributes.includes('Mechanical')||SC2_UNITS[u.unitType].attributes.includes('Biological')&&mechanicalRank(w,u,'M-P03')>0);}
 /** Allocation never replaces a survivor or resizes the original family cap. */
 export function reconcileMechanicalSeats(w:World,locking=false,previousRanks?:Partial<Record<DoomsdayId,number>>){
  if(w.expedition.build?.main!=='doomsday'||w.specialStages.active)return;

@@ -1,3 +1,4 @@
+import {reconcileGundam} from './doomsday-gundam';
 import {doomsdayCombat} from './doomsday-combat';
 import {DOOMSDAY_RULES,type DoomsdayId} from '../../data/terran-doomsday';
 import {productionQuote,availableFamily} from '../expedition-production';
@@ -13,10 +14,10 @@ import type {Entity} from '../types';
 import type {UnitType} from '../../data/sc2-units';
 import type {DeliveryLedger} from '../expedition-state';
 
-export const DOOMSDAY_BLUEPRINTS={'M-G06':'hellion','M-B07':'viking','M-P06':'banshee','M-O02':'thor','M-O03':'tank'} as const;
+export const DOOMSDAY_BLUEPRINTS={'M-G06':'hellion','M-B07':'viking','M-P06':'banshee','M-O03':'tank'} as const;
 export const DOOMSDAY_MODULES=['M-G07','M-B09','M-P04'] as const;
 const ref=(u:Entity)=>({entityId:u.id,bornAt:u.bornAt});
-const isOrange=(id:DoomsdayId)=>id==='M-O02'||id==='M-O03';
+const isOrange=(id:DoomsdayId)=>id==='M-O03';
 const isModule=(id:DoomsdayId)=>(DOOMSDAY_MODULES as readonly string[]).includes(id);
 function candidates(w:World,id:DoomsdayId,family?:string){
  const s=w.expedition.doomsday;
@@ -27,6 +28,7 @@ export function doomsdayModuleAvailable(w:World,id:DoomsdayId){return candidates
 function mount(w:World,id:DoomsdayId,b:DoomsdayBlueprint,u:Entity){b.host=ref(u);if(!isModule(id))doomsdayCombat(u).special=id;b.initialized=true;b.order=undefined;w.refreshStats(u);}
 /** First purchase can immediately refit a legal live chassis; no identity replacement. */
 export function acquireDoomsdayBlueprint(w:World,id:DoomsdayId){
+ if(id==='M-O02'){reconcileGundam(w);return;}
  if(!(id in DOOMSDAY_BLUEPRINTS)&&!isModule(id))return;
  const s=w.expedition.doomsday??=newDoomsdayState(),map=s.blueprints??={};if(map[id])return;
  const family=(DOOMSDAY_BLUEPRINTS as Partial<Record<DoomsdayId,UnitType>>)[id],body=candidates(w,id,family)[0];
@@ -53,7 +55,9 @@ export function completeDoomsdayRefit(w:World,j:DeliveryLedger){
 }
 /** Reconcile identities, never substitute a survivor without an explicit onsite work order. */
 export function reconcileDoomsdayRefits(w:World,allowStart=true){
- const map=w.expedition.doomsday?.blueprints;if(!map||w.specialStages.active)return;
+ if(w.specialStages.active)return;
+ reconcileGundam(w);
+ const map=w.expedition.doomsday?.blueprints;if(!map)return;
  // A real pod can release its member after this tick's combat seat pass.
  // Register that identity before deciding whether its paid delivery can carry a blueprint.
  reconcileMechanicalSeats(w);

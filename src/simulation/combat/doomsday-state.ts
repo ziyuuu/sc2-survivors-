@@ -9,6 +9,7 @@ export interface MechanicalSeat extends MechanicalMemberRef {family:FamilyId}
 export interface DoomsdayPurchaseReceipt {offerId:string;cardId:DoomsdayId;rank:number;progress:number}
 export interface DoomsdayBlueprint {family:FamilyId;host:MechanicalMemberRef|null;initialized:boolean;losses:number;order?:{kind:'incoming';jobId:number;passengerIndex:number}|{kind:'onsite';jobId:number;target:MechanicalMemberRef};}
 export interface DoomsdayState {
+ gundam?:{member:MechanicalMemberRef;returnAt?:never}|{member?:never;returnAt:number};
  slashes?:DoomsdaySlash[];
  areas?:DoomsdayArea[];
  dots?:{source:Entity;target:MechanicalMemberRef;payload:DoomsdayPayload;nextTick:number;remaining:number}[];
@@ -105,6 +106,7 @@ export function validateDoomsdayState(s:DoomsdayState|undefined){
   const key=member.entityId+':'+member.bornAt;if(refs.has(key))throw Error('机械强化席重复');refs.add(key);
   if('ranks' in member){const ranks=(member as DoomsdayState['veterans'][number]).ranks;if(!record(ranks))throw Error('机械过渡改装无效');for(const [id,rank] of Object.entries(ranks))if(!isDoomsdayId(id)||!integer(rank,1,DOOMSDAY_CARD_BY_ID[id].maxRank)||rank!>doomsdayRank(s,id))throw Error('机械过渡改装无效');}
  }
+ if(s.gundam!==undefined && (!record(s.gundam)||!s.ranks['M-O02']||s.blueprints?.['M-O02']||(s.gundam.member ? !memberRef(s.gundam.member)||s.gundam.returnAt!==undefined : !finite(s.gundam.returnAt,0))))throw Error('独立高达授予记录无效');
  if(s.nextSalvo!==undefined&&!integer(s.nextSalvo,0))throw Error('预热齐射序号无效');
  if(s.interceptReady!==undefined&&!integer(s.interceptReady,0))throw Error('拦截冷却无效');
  for(const [id,b] of Object.entries(s.blueprints??{})){

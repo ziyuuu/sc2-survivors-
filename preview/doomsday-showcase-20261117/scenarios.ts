@@ -31,7 +31,9 @@ export function doomsdayScenario(id:DoomsdayId,variant:0|1|2=1,boss=false,driver
  const ally=(type:UnitType,x=0,z=0,rank=3)=>{const u=w.addUnit(type,'terran',x,z,rank);return u;};
  const foe=(x=0,z=4,air=false)=>{const u=w.addUnit(air?'mutalisk':'roach','zerg',x,z);u.hp=u.maxHp=100000;u.armor=0;u.moveSpeed=0;u.weaponDamage=0;u.attackPeriod=30;u.weaponCooldown=30;return u;};
  const type:UnitType=id==='M-W01'||id==='M-W05'||id==='M-G01'||id==='M-W08'||id==='M-P03'||id==='M-N04'||id==='M-N05'?'marine':id==='M-W02'||id==='M-G06'?'hellion':id==='M-B07'||id==='M-N08'?'viking':id==='M-P06'||id==='M-N09'?'banshee':id==='M-O02'||id==='M-B08'?'thor':'tank';
- const main=ally(type,0,0,5),enemy=foe();
+ let main:ReturnType<typeof ally>;
+ if(id==='M-O02'&&variant){acquireDoomsdayBlueprint(w,id);main=w.entities.get(s.gundam!.member!.entityId)!;main.x=main.z=0;}else main=ally(type,0,0,5);
+ const enemy=foe();
  const extra=foe(1.8,4.8),rear=foe(0,6),side=foe(3.5,1.5);foe(-1.8,5.5);
  if(['M-W03','M-W07','M-B02','M-P05','M-N06','M-N07','M-O03'].includes(id)){main.desiredMode='siege';if(id!=='M-W07')main.mode='siege';enemy.z=7;extra.z=7;extra.x=1.65;rear.z=8.8;side.z=5.2;side.x=0;w.refreshStats(main);}
  if(id==='M-W04'||id==='M-W09'){main.hp*=.35;const medic=ally('science_vessel',1,0);medic.energy=id==='M-W09'?15.1:100;}

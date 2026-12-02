@@ -14,7 +14,7 @@ import {SOUND_DATA} from '../src/render/effects/audio-source-data';
 import {audioPreloadBanks} from '../src/app/audio-preload-plan';
 import {deathPresentation} from '../src/render/materials/death-presentation';
 
-function make(...cards:DoomsdayId[]){const w=new World({race:'terran',seed:171101,waves:false,sandbox:true,terrain:false,obstacles:[]});w.start();w.entities.clear();w.starship.enabled=false;w.missions.enabled=w.encounters.enabled=false;w.expedition.doomsday=newDoomsdayState();for(const id of ['M-O02',...cards] as DoomsdayId[])w.expedition.doomsday.ranks[id]=1;const u=w.addUnit('thor','terran',0,0);acquireDoomsdayBlueprint(w,'M-O02');return {w,u};}
+function make(...cards:DoomsdayId[]){const w=new World({race:'terran',seed:171101,waves:false,sandbox:true,terrain:false,obstacles:[]});w.start();w.entities.clear();w.starship.enabled=false;w.missions.enabled=w.encounters.enabled=false;w.expedition.doomsday=newDoomsdayState();for(const id of ['M-O02',...cards] as DoomsdayId[])w.expedition.doomsday.ranks[id]=1;acquireDoomsdayBlueprint(w,'M-O02');const u=w.entities.get(w.expedition.doomsday.gundam!.member!.entityId)!;u.x=u.z=0;return {w,u};}
 function target(w:World,x=0,z=3,air=false){const u=w.addUnit(air?'mutalisk':'roach','zerg',x,z);u.maxHp=u.hp=1e7;u.armor=0;u.attributes=[];return u;}
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-4,`${a} != ${b}`);
 function step(w:World,giants=false){w.tick++;w.time=w.tick/60;giants?tickDoomsdayGiants(w):tickDoomsdaySwords(w);tickWeaponFlights(w,1/60);tickDoomsdayNodes(w);}
@@ -59,7 +59,7 @@ test('giant paint scale is independent of nano armor and leaves gameplay hit/occ
 });
 
 test('sword audio uses actual cuts and contacts once, and restore/pause never replay old windups',()=>{
- const {w,u}=make(),t=target(w),router=new CombatAudioRouter();w.paused=false;w.anchor={x:0,z:0};router.resumeAt(w);
+ const {w,u}=make(),t=target(w),router=new CombatAudioRouter();w.paused=false;w.anchor={x:0,z:0,facing:0};router.resumeAt(w);
  const preload=audioPreloadBanks('terran',1,w.entities.values(),true).combat;
  assert.ok(preload.includes(SOUND_DATA.weapons.zealot.attack!));assert.ok(preload.includes(SOUND_DATA.weapons.zealot.impact!));
  w.fire(u,t);let cues=router.update(w).cues.map(c=>c.bank);assert.ok(cues.includes(SOUND_DATA.weapons.zealot.attack!));assert.ok(!cues.includes('melee:Thor_HandGunAttackLaunch'));
