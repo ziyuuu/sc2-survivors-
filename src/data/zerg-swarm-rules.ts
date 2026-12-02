@@ -1,10 +1,19 @@
 import type {FamilyId} from './races';
 
+export const SWARM_COMBAT = {
+ markedBonusPct: [360,480,620],
+ perAttackerPct: [70,100,135],
+ encircleRadius: [5,6,7],
+ sporeVolleyRounds: [10,16,24],
+ revivalChancePct: [45,58,72],
+ revivalHealthPct: [65,80,95],
+} as const;
+
 export const SWARM_PERIODIC={
  W02:{cd:[24,22,20],life:[18,20,22],cap:[7,7,7],pack:[['zergling',[2,3,4],2]],delay:1},
  G02:{cd:[45,40,35],life:[12,12,12],cap:[7,7,7],pack:[['baneling',[8,10,12],1]],delay:1.5},
  G03:{cd:[36,32,28],life:[20,22,24],cap:[2,3,4],pack:[],random:[4,6,8],delay:1},
- G05:{cd:[30,27,24],life:[18,20,22],cap:[2,3,4],pack:[['hydralisk',[3,4,5],1]],delay:1.5},
+ G05:{cd:[30,27,24],life:[18,20,22],cap:[4,5,6],pack:[['hydralisk',[3,4,5],1]],delay:1.5},
  G06:{cd:[36,30,30],life:[20,22,24],cap:[2,3,4],pack:[['aberration',[2,2,3],1]],delay:1},
  B04:{cd:[40,36,30],life:[22,24,26],cap:[3,4,5],pack:[['devourer',[2,3,3],1]],delay:1},
  B05:{cd:[40,36,32],life:[20,22,24],cap:[3,4,5],pack:[['infestor',[1,1,2],1],['roach',[2,3,4],1]],delay:1},

@@ -108,14 +108,20 @@ function reopen(w:World,t:Entity,e:Entry){
 function natural(w:World,t:Entity,e:Entry){
  const s=w.expedition.plague!,chain=s.heavy[e.source.id],boost=chain?.target===t.id&&chain.end>s.tick;
  let n=raw(e)*(1+(boost?param(s,'G08','nextTickBonus'):0)),beat:Fluid=e.depth?'recurrent':e.base,k=e.card;
- const candidate=Math.min(t.maxHp*param(s,'P01','targetMaxHp'),e.power*(boss(t)?.5:2))*e.scale;
- const armor=w.effectiveArmor(t),vital=t.hp+(t.shield??0);
- if(rank(s,'P01')&&ready(s,'black/'+t.id)&&Math.min(vital,Math.max(.5,candidate-armor))>Math.min(vital,Math.max(.5,n-armor))&&roll(w,'P01/beat',param(s,'P01','chance'))){n=candidate;beat='black-gold';k='P01';cool(s,'black/'+t.id,2);}
- else if(boost){chain.end=0;beat='sediment';k='G08';}
+ if(rank(s,'P01')&&ready(s,'black/'+t.id)){
+  const maxFromSource=e.power*param(s,'P01',boss(t)?'bossCapA':'normalCapA');
+  const candidate=Math.min(t.maxHp*param(s,'P01','targetMaxHp'),maxFromSource)*e.scale;
+  const armor=w.effectiveArmor(t),vital=t.hp+(t.shield??0);
+  const effective=(amount:number)=>Math.min(vital,Math.max(.5,amount-armor));
+  if(effective(candidate)>effective(n)&&roll(w,'P01/beat',param(s,'P01','chance'))){
+   n=candidate;beat='black-gold';k='P01';cool(s,'black/'+t.id,param(s,'P01','targetCd'));
+  }
+ }
+ if(beat!=='black-gold'&&boost){chain.end=0;beat='sediment';k='G08';}
  e.next+=60;const lost=dotPacket(w,t,e,n);emit(s,k,beat,t,t,'tick',lost,e.base);leech(w,body(w,e.source),t,lost,true);
  if(t.hp<=0||e.copy)return;
  if(e.card==='O03'){const larva=s.larvae[e.source.id];if(larva&&s.tick>=larva.spread){const options=[e,...list(s,t.id).filter(x=>x.member===e.member&&x.stat&&!x.copy)];const pick=options[larva.flip?1:0]??e;if(neighbors(w,t,4).some(n=>n!==t)){larva.spread=s.tick+120;if(spread(w,t,pick,'O03',4,1,.5,param(s,'O03','spreadChance')))larva.flip=!larva.flip;}}}
- if(rank(s,'B01')&&ready(s,'B01/'+e.member)&&spread(w,t,e,'B01',4,param(s,'B01','targets'),param(s,'B01','fraction'),param(s,'B01','chance')))cool(s,'B01/'+e.member,2);
+ if(rank(s,'B01')&&ready(s,'B01/'+e.member)&&spread(w,t,e,'B01',param(s,'B01','radius'),param(s,'B01','targets'),param(s,'B01','fraction'),param(s,'B01','chance')))cool(s,'B01/'+e.member,param(s,'B01','cd'));
 }
 export function blast(w:World,u:Entity,source:number,n:number,r:number,card:'P03'|'W06'|'P05',entries:Entry[]){
  const s=w.expedition.plague!,targets=neighbors(w,u,r);emit(s,card,card==='W06'?'ichor':card==='P03'?'mind':'sepsis',u,u,'burst',n,undefined,r);

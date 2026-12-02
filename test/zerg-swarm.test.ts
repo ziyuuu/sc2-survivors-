@@ -9,7 +9,7 @@ import {offerView,catalogueCards} from '../src/ui/presentation/intermission';
 import {cardPresentation} from '../src/ui/intermission-skin/presentation';
 import {armedNodeViews} from '../src/ui/presentation/armed-cards';
 import type {ExpeditionReward} from '../src/simulation/progression/expedition-drafts';
-import {SWARM_PERIODIC,type SwarmPeriodic} from '../src/data/zerg-swarm-rules';
+import {SWARM_COMBAT,SWARM_PERIODIC,type SwarmPeriodic} from '../src/data/zerg-swarm-rules';
 import {applySwarmCard,swarmOfferLegal} from '../src/simulation/progression/zerg-swarm-acquisition';
 import {pendingBuildChoice,prepareArmedChoices} from '../src/simulation/combat/armed-support';
 import {readArchive,writeArchive} from '../src/persistence/archive';
@@ -23,7 +23,7 @@ import {movementRadius} from '../src/simulation/movement/steering';
 import {swarmScenario} from '../preview/zerg-swarm-20261120/scenarios';
 import {drawSwarmCarriers} from '../src/render/units/zerg-swarm-carriers';
 import type {AnimatedBatch} from '../src/render/units/animated-batch';
-import {tickZergSwarm} from '../src/simulation/combat/zerg-swarm';
+import {swarmDirectFactor,tickZergSwarm} from '../src/simulation/combat/zerg-swarm';
 import {grantEquipment,cleanseEquipment} from '../src/simulation/starship/inventory';
 import {ATTRIBUTE_SLOTS,type EquipmentSlot} from '../src/simulation/starship/types';
 import {tickEquipmentLife} from '../src/simulation/starship/lifecycle';
@@ -428,7 +428,7 @@ test('one successful branch revival preserves the body identity, and its clone c
  w.hit(actor,1e6,[],1,'zerg');
  assert.equal(Object.keys(s.revivals).length,1);assert.equal(w.familySeatCount('roach'),1);
  w.time=3;tickZergSwarm(w);
- const back=w.entities.get(actor.id)!;assert.ok(back.hp>0);assert.equal(back.hp/back.maxHp,.7);
+ const back=w.entities.get(actor.id)!;assert.ok(back.hp>0);assert.ok(Math.abs(back.hp/back.maxHp-SWARM_COMBAT.revivalHealthPct[2]/100)<1e-8);
  assert.equal(back.specialReady,90);
  assert.equal(temps(w).length,2);
  const rng=s.rng.revival;
@@ -536,4 +536,25 @@ test('actual deliveries own the carrier, shell and parasite poses across snapsho
  const spores=swarmScenario({id:'ZSW-W03',rank:1,hero:'kerrigan',cargo:'delivery'}).world;
  advance(spores,.5);assert.ok(actors(spores).some(p=>p.model==='egg'&&p.action==='idle'));
  advance(spores,.6);assert.ok(actors(spores).some(p=>p.model==='egg'&&p.action==='dead'));
+});
+
+test('encirclement counts living reinforcements inside the tier radius, only for temporary attackers',()=>{
+ for(const tier of [1,2,3]){
+  const w=world();rank(w,'ZSW-W07',tier);rank(w,'ZSW-B07',tier);
+  const target=w.addUnit('roach','zerg',0,0),formal=w.addFamilyMember('zergling',{x:0,z:1});
+  const s=w.expedition.zergSwarm!,radius=SWARM_COMBAT.encircleRadius[tier-1];
+  const extra=(distance:number)=>{
+   const u=w.addUnit('hydralisk','terran',distance,0);
+   u.temporary=true;u.zergSwarm={origin:'G05',baseLife:18,expires:18,oneUse:false};return u;
+  };
+  const shot=extra(radius-.1);extra(radius+.1);extra(1).hp=0;
+  s.tags[target.id]=w.time+2;w.hash.rebuild(w.entities.values());
+  const marked=1+SWARM_COMBAT.markedBonusPct[tier-1]/100,step=SWARM_COMBAT.perAttackerPct[tier-1]/100;
+  assert.equal(swarmDirectFactor(w,formal,target),1);
+  assert.ok(Math.abs(swarmDirectFactor(w,shot,target)-marked-step)<1e-8);
+  for(let i=0;i<12;i++)extra(2);
+  w.time+=.26;w.hash.rebuild(w.entities.values());
+  assert.ok(Math.abs(swarmDirectFactor(w,shot,target)-marked-10*step)<1e-8);
+  w.time+=2;assert.ok(Math.abs(swarmDirectFactor(w,shot,target)-1-10*step)<1e-8);
+ }
 });

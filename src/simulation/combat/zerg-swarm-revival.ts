@@ -1,3 +1,4 @@
+import {SWARM_COMBAT} from '../../data/zerg-swarm-rules';
 import {swarmFormal,swarmRank,swarmRoll,tier} from './zerg-swarm-state';
 import {spawnSwarmEvent,swarmClonePart} from './zerg-swarm-spawn';
 import {pairFor} from '../zerg-brood';
@@ -15,9 +16,9 @@ export function swarmAfterFormalDeath(w:World,u:Entity){
  if(!g&&!n)return;
  const seat=seatKey(w,u),clock=s.seatClocks[seat]??={revive:0,split:0};
  if(clock.revive>w.time||Object.values(s.revivals).some(r=>r.seat===seat))return;
- const chance=Math.min(.75,(g?tier(g,[.2,.3,.4]):0)+(n?tier(n,[.15,.25,.35]):0));
+ const chance=Math.min(.75,(g?tier(g,SWARM_COMBAT.revivalChancePct)/100:0)+(n?tier(n,[.15,.25,.35]):0));
  if(swarmRoll(s,'revival')>=chance)return;
- s.revivals[u.id]={at:w.time+3,seat,health:Math.max(g?tier(g,[.4,.55,.7]):0,n?tier(n,[.5,.6,.7]):0),
+ s.revivals[u.id]={at:w.time+3,seat,health:Math.max(g?tier(g,SWARM_COMBAT.revivalHealthPct)/100:0,n?tier(n,[.5,.6,.7]):0),
   energy:u.energy,body:structuredClone(u)};
 }
 export function swarmReservedSeats(w:World,family:FamilyId){

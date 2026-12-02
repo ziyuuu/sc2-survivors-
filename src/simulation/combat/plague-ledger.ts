@@ -39,7 +39,8 @@ export function grant(w:World,u:Entity,t:Entity,card:PlagueShort,base:Fluid,stat
   if(items.filter(e=>!!e.stat===!!stat).length>=(stat?32:24)){
    const weak=items.filter(e=>(e.copy||e.card==='O03')&&(stat?e.stat===stat:e.base===base)&&e.amount*e.scale<amount).sort((a,b)=>a.amount*a.scale-b.amount*b.scale||a.id-b.id)[0];if(!weak||card==='O03')return;remove(s,weak);
   }
-  const id=++s.serial;e={id,line:id,source:ref(u),member:sourceKey,target:ref(t),card,base,stat,power:budget,amount,duration,end:s.tick+duration,next:stat?0:s.tick+60,scale:1,depth:0,step:0,copy:false,moved:false,extension:0,added:0};
+  const firstTick=card==='W02'||card==='W05'?Math.round(60*param(s,card,'firstTickS')):60;
+  const id=++s.serial;e={id,line:id,source:ref(u),member:sourceKey,target:ref(t),card,base,stat,power:budget,amount,duration,end:s.tick+duration,next:stat?0:s.tick+firstTick,scale:1,depth:0,step:0,copy:false,moved:false,extension:0,added:0};
   (s.hosts[t.id]??=[]).push(e);
  }else{
   const link=s.links.find(l=>l.end>s.tick&&(l.origin===t.id||l.dest===t.id)&&l.line===e!.line&&l.base===base&&l.member===sourceKey);
@@ -86,7 +87,8 @@ export function leech(w:World,u:Entity|undefined,t:Entity,n:number,dot:boolean){
  const s=w.expedition.plague!;if(!u||u.hp<=0||n<=0)return;
  const g=dot&&rank(s,'G01')?param(s,'G01','lifeSteal'):0,node=rank(s,'N03')?param(s,'N03',dot?'dot':'direct'):0;if(!g&&!node)return;
  const recent=(s.heals[u.id]??[]).filter(h=>h.at>s.tick-60);s.heals[u.id]=recent;
- const limit=Math.max(0,u.maxHp*.04-recent.reduce((v,h)=>v+h.n,0));
+ const cap=Math.max(rank(s,'G01')?param(s,'G01','personalCapHPerSecond'):0,node?param(s,'N03','personalCapHPerSecond'):0);
+ const limit=Math.max(0,u.maxHp*cap-recent.reduce((v,h)=>v+h.n,0));
  let unspent=0;const gain=restoreLife(w,u,n*(g+node)*equipmentRecoveryFactor(w,u),u,true,limit,left=>{unspent=left;});
  if(gain>0){recent.push({at:s.tick,n:gain});if(g)emit(s,'G01','heal-film',t,u,'heal',gain*g/(g+node));if(node)emit(s,'N03','leech',t,u,'heal',gain*node/(g+node));if(rank(s,'O01')&&swarmFormal(w,u)&&w.entities.get(s.queen??-1)?.hp)s.share+=gain;}
  const overflow=unspent*g/(g+node);
