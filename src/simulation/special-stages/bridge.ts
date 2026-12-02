@@ -89,6 +89,20 @@ export function parkNormalWorld(w:World,a:SpecialActive,members:Entity[]){
  }
  w.hash.rebuild([...w.entities.values()]);w.arrivalVersion++;w.changed();
 }
+function restoreParked(w:World,saved:Parked){
+ Object.assign(w,saved.fields);w.terrain=saved.terrain;w.obstacles=saved.obstacles;w.enemySpecials=saved.enemySpecials;w.starship=saved.starship;
+ (w as unknown as Record<string,unknown>).autoWaves=saved.autoWaves;
+ parked.delete(w);
+}
+/** A challenge that never started has no combat or reward state to merge. */
+export function abortSpecialPreparation(w:World,id:string){
+ const a=w.specialStages.active,saved=parked.get(w);
+ if(!a||a.id!==id||a.phase!=='loading'||!saved)return false;
+ restoreParked(w,saved);w.specialStages.active=null;
+ if(w.specialStages.portal)w.specialStages.portal.manual=true;
+ w.rebuildCombatIndex();w.arrivalVersion++;
+ w.announce('已返回原战场，可以重新进入挑战');return true;
+}
 export function resumeNormalWorld(w:World,result:NonNullable<SpecialActive['result']>){
  const a=w.specialStages.active,saved=parked.get(w);if(!a||!saved)return false;
  const ids=new Set(saved.positions.keys()),pairIds=new Set(a.pairs),bodies=[...w.entities.values(),...a.evacuated.values()].filter(u=>u.owner==='terran'&&!u.summonKind&&!u.temporary&&(ids.has(u.id)||u.pairId&&pairIds.has(u.pairId)));
@@ -99,8 +113,8 @@ export function resumeNormalWorld(w:World,result:NonNullable<SpecialActive['resu
  for(const [id,p] of Object.entries(child.account.locations))if(p.kind==='ground'){delete child.account.locations[id];delete child.account.items[id];}
  for(const [id,p] of Object.entries(saved.starship.account.locations))if(p.kind==='ground'){child.account.locations[id]=p;child.account.items[id]=saved.starship.account.items[id];}
  const state=w.specialStages;
- Object.assign(w,saved.fields);w.terrain=saved.terrain;w.obstacles=saved.obstacles;w.enemySpecials=saved.enemySpecials;w.starship=saved.starship;(w as unknown as Record<string,unknown>).autoWaves=saved.autoWaves;
- Object.assign(w.starship.account,child.account);w.specialStages=state;w.specialStages.active=null;w.specialStages.last={kind:a.kind,result,ranks:child.rankRows};parked.delete(w);
+ restoreParked(w,saved);
+ Object.assign(w.starship.account,child.account);w.specialStages=state;w.specialStages.active=null;w.specialStages.last={kind:a.kind,result,ranks:child.rankRows};
  w.wallet.minerals+=child.wallet.minerals-saved.wallet.minerals;w.wallet.gas+=child.wallet.gas-saved.wallet.gas;w.expedition.support.ammo+=child.ammo-oldAmmo;w.nextId=Math.max(w.nextId,child.nextId);
  if(a.kind!=='dodge')resumeSpecialCommands(w,commands,elapsed,new Set(a.participants));
  for(const key of Object.keys(w.stats) as (keyof World['stats'])[])w.stats[key]+=child.stats[key];

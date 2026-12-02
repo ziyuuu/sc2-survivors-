@@ -73,11 +73,24 @@ const html=await fs.readFile(path.join(packed,'index.html'),'utf8');
 const script=html.match(/<script type="module"[^>]*src="\.\/([^"]+\.js)"/);assert.ok(script);
 const launcher=await fs.readFile(inside(packed,script[1]),'utf8');
 const codeName=launcher.match(/sc2-entry\.[a-f0-9]+\.js\.gz/);assert.ok(codeName);
-assert.equal(sha256(await fs.readFile(inside(packed,'assets/'+codeName[0]))),packedRelease.compressedEntrySha256);
+const compressedEntry=await fs.readFile(inside(packed,'assets/'+codeName[0]));
+assert.equal(sha256(compressedEntry),packedRelease.compressedEntrySha256);
+const sourceHTML=await fs.readFile(inside(web,'index.html'),'utf8');
+const sourceScript=sourceHTML.match(/<script type="module"[^>]*src="\.\/([^"]+\.js)"/);assert.ok(sourceScript);
+const sourceCode=await fs.readFile(inside(web,sourceScript[1]),'utf8');
+const replacements=new Map(Object.entries(source.assets).filter(([id,a])=>a.mime==='model/gltf-binary'&&a.sha256!==manifest.assets[id].sha256)
+ .map(([id,a])=>[a.sha256,manifest.assets[id].sha256]));
+const expectedCode=sourceCode.replace(/[0-9a-f]{64}/g,digest=>replacements.get(digest)??digest);
+assert.equal(sha256(gunzipSync(compressedEntry)),sha256(expectedCode),'Live compressed game differs from the original application');
+for(const [file,release] of [[html,packedRelease],[sourceHTML,sourceRelease]]){
+ assert.ok(file.includes('name="sc2-app-build" content="'+release.appBuildId+'"'));
+ assert.ok(file.includes('name="sc2-asset-manifest" content="./'+release.manifest+'"'));
+}
+assert.ok(launcher.includes(packedRelease.packedWorker));
 let reused=null,added=null;
 if(baselineArg){
  const base=await read(path.join(path.resolve(baselineArg),PROVENANCE_FILE));
  for(const [id,row] of Object.entries(base.sources))assert.deepEqual(source.assets[id],row,id);
  reused=Object.keys(base.sources).length;added=Object.keys(source.assets).length-reused;
 }
-console.log(JSON.stringify({appBuildId:sourceRelease.appBuildId,sourceRelease:sourceRelease.release,packedRelease:packedRelease.release,assets:Object.keys(manifest.assets).length,verifiedPayloads:seen.size,verifiedGlbs:glbs,reused,added,protossAssets,protossVariants,ancientAssets,ancientModelVariants,checks:['source provenance','all quality variants and GPU textures','payload lengths and SHA256','GLB headers','family models','compressed entry and worker']}));
+console.log(JSON.stringify({appBuildId:sourceRelease.appBuildId,sourceRelease:sourceRelease.release,packedRelease:packedRelease.release,assets:Object.keys(manifest.assets).length,verifiedPayloads:seen.size,verifiedGlbs:glbs,reused,added,protossAssets,protossVariants,ancientAssets,ancientModelVariants,checks:['source provenance','all quality variants and GPU textures','payload lengths and SHA256','GLB headers','family models','page-linked application equivalence','compressed entry and worker']}));

@@ -11,19 +11,30 @@ import type {Body,Entity,Point} from '../types';
 type FieldCard=ArmedField['cardId'];
 export const armedFieldCard=(id:string):id is FieldCard=>['W06','W08','W09','G04','G09','B02','P03'].includes(id);
 const gap=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
-const enemies=(w:World)=>[...w.entities.values()].filter(u=>armedTargetAllowed(w,u)&&w.visibleTo(u,'terran')).sort((a,b)=>gap(a,w.anchor)-gap(b,w.anchor)||a.id-b.id);
+const enemies=(w:World)=>[...w.entities.values()].filter(u=>armedTargetAllowed(w,u)&&w.visibleTo(u,'terran'));
 const allies=(w:World)=>w.allies().filter(u=>!u.summonKind&&!u.fun&&!u.encounter&&!u.mission);
 const injured=(a:Body,b:Body)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id-b.id;
+function densest<T extends Point>(points:T[],radius:number,tie:(a:T,b:T)=>number){
+ const counts=new Uint32Array(points.length);
+ for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+  if(gap(points[i],points[j])<=radius){counts[i]++;counts[j]++;}
+ }
+ let best=0;
+ for(let i=1;i<points.length;i++)if(counts[i]>counts[best]||counts[i]===counts[best]&&tie(points[i],points[best])<0)best=i;
+ return points[best];
+}
 export function armedItemModifiers(w:World){const a=w.expedition.support.armed!,enhanced=armedRank(w.expedition.support,'N04')>0,reserve=enhanced&&(a.nodeReserves.N04??0)>0;return {enhanced,radius:reserve?C.N04.params.reserveRadius:1,commit(){if(reserve)a.nodeReserves.N04!--;}};}
 /** All fallible targeting precedes the caller's CD/cast receipt. */
 export function prepareArmedField(w:World,id:FieldCard,stageKey:string):ArmedField[]|null{
- const a=w.expedition.support.armed!,rank=armedRank(w.expedition.support,id),item=armedItemModifiers(w),foes=enemies(w),target=foes[0];
+ const a=w.expedition.support.armed!,rank=armedRank(w.expedition.support,id),item=armedItemModifiers(w),foes=id==='G09'||id==='W06'?[]:enemies(w);
+ let target:Entity|undefined,nearest=Infinity;
+ if(id!=='P03')for(const u of foes){const d=gap(u,w.anchor);if(d<nearest||d===nearest&&u.id<target!.id){target=u;nearest=d;}}
  if(a.fields?.some(f=>f.cardId===id&&w.tick<f.endTick)&&(id==='G09'||id==='B02'))return null;
  const make=(point:Point,active:number,life:number,radius:number,damage=0):ArmedField=>({id:0,cardId:id,stageKey,point:{x:point.x,z:point.z},createdTick:w.tick,activeTick:w.tick+active,endTick:w.tick+active+life,nextTick:w.tick+active,radius,damage,rank});
  let result:ArmedField[];
  if(id==='W06'){const p=C.W06.params;
   const patients=allies(w).filter(u=>u.attributes.includes('Biological')&&u.hp<u.maxHp&&gap(u,w.anchor)<=p.search);
-  if(!patients.length)return null;const point=patients.sort((a,b)=>patients.filter(u=>gap(u,b)<=p.radius*item.radius).length-patients.filter(u=>gap(u,a)<=p.radius*item.radius).length||injured(a,b))[0];
+  if(!patients.length)return null;const point=densest(patients,p.radius*item.radius,injured);
   result=[{...make(point,p.open,45,p.radius*item.radius),count:item.enhanced?C.N04.params.healCount:p.count}];
  }else if(id==='G09'){const p=C.G09.params;
   const patients:Body[]=[...allies(w).filter(u=>u.attributes.includes('Mechanical')),...[...w.fortifications.values()].filter(f=>f.supportUntil&&f.supportUntil>w.time)].filter(u=>u.hp>0&&u.hp<u.maxHp&&gap(u,w.anchor)<=p.range).sort(injured);
@@ -34,15 +45,18 @@ export function prepareArmedField(w:World,id:FieldCard,stageKey:string):ArmedFie
   const dx=w.anchor.x-old.point.x,dz=w.anchor.z-old.point.z,d=gap(w.anchor,old.point),tx=old.threat.x-old.point.x,tz=old.threat.z-old.point.z;
   if(d<p.move||-(dx*tx+dz*tz)/Math.max(.001,Math.hypot(tx,tz))<p.move)return null;result=[make(old.point,p.delay,1,p.radius,equipmentCardDamage(w,p.damage[rank-1]))];a.rear=undefined;
  }else{
-  if(!target&&id!=='W08')return null;const point=target??w.anchor;
+  if(!target&&id!=='W08'&&id!=='P03')return null;const point=target??w.anchor;
   if(id==='W08'){const p=C.W08.params;result=[make(point,p.arrive,p.lifetime*60,p.blast,equipmentCardDamage(w,p.damage[rank-1]))];}
   else if(id==='G04'){const p=C.G04.params;
    const dx=point.x-w.anchor.x,dz=point.z-w.anchor.z,length=Math.hypot(dx,dz)||1;
    result=[{...make(point,Math.ceil(p.full*60),p.lifetime*60,0,equipmentCardDamage(w,p.damage)),direction:{x:dx/length,z:dz/length},width:p.width,length:p.length,nextTick:w.tick+Math.ceil(p.full*60)+60}];
   }else if(id==='B02'){const p=C.B02.params;result=[{...make(point,Math.ceil(p.arrive*60),(item.enhanced?C.N04.params.root:p.duration)*60,(item.enhanced?C.N04.params.trapRadius:p.radius)*item.radius),rootTicks:(item.enhanced?C.N04.params.root:p.duration)*60,damage:p.damagePercent,nextTick:w.tick+Math.ceil(p.arrive*60)+p.interval*60}];}
   else {const p=C.P03.params;
-   const cluster=foes.filter(u=>!u.flying).sort((a,b)=>foes.filter(u=>!u.flying&&gap(u,b)<=p.radius*2).length-foes.filter(u=>!u.flying&&gap(u,a)<=p.radius*2).length||b.weaponDamage/b.attackPeriod-a.weaponDamage/a.attackPeriod||a.id-b.id)[0];if(!cluster)return null;
-   const picked=foes.filter(u=>!u.flying&&gap(u,cluster)<=p.radius*2).sort((a,b)=>gap(a,cluster)-gap(b,cluster)||a.id-b.id).slice(0,p.count);
+   const ground=foes.filter(u=>!u.flying);
+   if(!ground.length)return null;
+   const cluster=densest(ground,p.radius*2,(a,b)=>b.weaponDamage/b.attackPeriod-a.weaponDamage/a.attackPeriod||a.id-b.id);
+   const picked=ground.map(u=>({u,d:gap(u,cluster)})).filter(pick=>pick.d<=p.radius*2)
+    .sort((a,b)=>a.d-b.d||a.u.id-b.u.id).slice(0,p.count).map(pick=>pick.u);
    result=picked.map(t=>({...make(t,Math.ceil(p.oil*60),p.oilLife*60,p.radius,equipmentCardDamage(w,p.oilDamage)),target:{id:t.id,generation:t.bornAt},attachTick:w.tick+Math.ceil(p.attach*60),attachEndTick:w.tick+Math.ceil((p.attach+p.attachLife)*60),nextAttachTick:w.tick+Math.ceil(p.attach*60)+60,nextTick:w.tick+Math.ceil(p.oil*60)+60}));
   }
  }

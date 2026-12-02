@@ -17,7 +17,12 @@ export interface FieldEvents {
  pickups:FieldPickup[];attackUntil:number;armorUntil:number;roots:Map<number,number>;rootGenerations:Map<number,number>;rootPositions:Map<number,Point>;
  horde:ReplacementHorde|null;lastHorde:ReplacementHorde|null;
 }
-export const newFieldEvents=():FieldEvents=>({pacing:newEventPacing(),stage:0,nextPickup:20,nextHorde:30,hordeTried:false,pickups:[],attackUntil:0,armorUntil:0,roots:new Map(),rootGenerations:new Map(),rootPositions:new Map(),horde:null,lastHorde:null});
+export const PICKUP_INTERVAL=20;
+export function validPickupSchedule(next:number,elapsed:number){
+ return Number.isSafeInteger(next)&&next>=PICKUP_INTERVAL&&next%PICKUP_INTERVAL===0&&
+  Number.isFinite(elapsed)&&elapsed>=0&&elapsed<Number.MAX_SAFE_INTEGER/60;
+}
+export const newFieldEvents=():FieldEvents=>({pacing:newEventPacing(),stage:0,nextPickup:PICKUP_INTERVAL,nextHorde:30,hordeTried:false,pickups:[],attackUntil:0,armorUntil:0,roots:new Map(),rootGenerations:new Map(),rootPositions:new Map(),horde:null,lastHorde:null});
 export function validateEventPacing(p:EventPacing){
  if(!p||![p.stage,p.next,p.restUntil].every(n=>Number.isFinite(n)&&n>=0)||!['rolled','pending','started','pressure'].every(k=>typeof p[k as keyof EventPacing]==='boolean')||typeof p.lastKey!=='string'||!Array.isArray(p.observed)||p.observed.length>8||p.observed.some(k=>typeof k!=='string')||!Array.isArray(p.baitElites)||p.baitElites.length>2||p.baitElites.some(id=>!Number.isSafeInteger(id))||p.choice&&(!['mission','encounter','horde'].includes(p.choice.category)||typeof p.choice.kind!=='string')||p.started&&p.pending)throw Error('主事件节奏状态无效');
 }

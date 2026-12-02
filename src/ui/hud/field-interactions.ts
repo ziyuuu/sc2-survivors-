@@ -2,11 +2,14 @@ import {Vector3} from 'three';
 import type {World} from '../../simulation/world';
 import type {Point} from '../../simulation/types';
 import type {BattleRenderer} from '../../render/scene/battle-renderer';
-type Interaction={key:string;action:'fun-attack';kind?:string;name:string;point:Point;height:number};
+type Interaction={key:string;action:'fun-attack'|'special-enter';kind?:string;name:string;point:Point;height:number};
 /** Gameplay still validates the action. This only locates the existing action at its subject. */
 export function fieldInteractionEntries(w:World):Interaction[]{
  if(w.phase!=='battle'||w.paused||w.requiresPlayerDecision||w.specialStages.active)return [];
  const entries:Interaction[]=[];
+ const {ticket,portal}=w.specialStages;
+ if(ticket?.claimed&&ticket.stage===w.stage)entries.push({key:'ticket:'+w.stage,action:'special-enter',name:'使用挑战门票',point:w.anchor,height:2.5});
+ else if(portal?.manual&&w.time<portal.until&&Math.hypot(w.anchor.x-portal.point.x,w.anchor.z-portal.point.z)<=3)entries.push({key:'portal:'+w.stage,action:'special-enter',name:'进入传送门',point:portal.point,height:2.5});
  for(const m of [w.encounters.expanded.short,w.encounters.expanded.queen]){
   if(m?.corrupt&&!m.attackRequested&&Math.hypot(m.point.x-w.anchor.x,m.point.z-w.anchor.z)<=14){entries.push({key:m.id,action:'fun-attack',kind:m.kind,name:'攻击守军',point:m.point,height:3.6});continue;}
   if(!m||m.attackRequested||!(m.kind==='cruelQueen'&&m.kills>=300||m.kind==='infectedTerrans'&&w.expedition.race==='terran'))continue;

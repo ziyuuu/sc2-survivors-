@@ -48,6 +48,7 @@ export class AssetReadinessCoordinator {
   this.memory={encodedBytes,atlasBytes,textureEstimate,pcmBytes,trackedBytes,peakTrackedBytes:Math.max(trackedBytes,this.memory.peakTrackedBytes),pressure};
  }
  get blocking(){return this.state.kind!==null&&this.state.phase!=='ready'&&this.state.phase!=='error';}
+ get preparingTutorialExit(){return this.state.kind==='reinforcement'&&this.last?.request.tutorialExit===true;}
  get readyToken(){return this.state.kind&&this.state.phase==='ready'?`${this.state.kind}:${this.generation}`:null;}
  /** Quiet idle maintenance shares the entrance lock; a new entrance wins if
   * it starts while an older optional decode is still draining. */
