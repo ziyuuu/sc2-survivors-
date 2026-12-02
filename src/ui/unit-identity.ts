@@ -7,6 +7,7 @@ import type {World} from '../simulation/world';
 import type {Entity,Reward} from '../simulation/types';
 export const rankLabel=(rank:number)=>['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ'][Math.max(0,Math.min(6,rank-1))];
 export function specialUnitName(u:Entity){
+ if(u.temporaryKind==='doomsday-gundam')return '高达';
  if(u.arcSphere)return {red:'红球',blue:'执政官',purple:'紫球'}[u.arcSphere.kind];
  if(u.arcIndependent)return u.arcIndependent==='fort'?'旧日堡垒':'旧日航母';
  const refit=u.arcForm&&ARC_FORMS.find(f=>f.id===u.arcForm)?.name;if(refit)return u.eliteId?refit+' · '+ELITES[u.eliteId].name:refit;

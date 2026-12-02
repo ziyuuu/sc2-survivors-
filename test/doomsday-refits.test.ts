@@ -38,5 +38,5 @@ test('light module follows a single live ground host and leaves no detection fie
  const w=make(),host=w.addUnit('hellion','terran',0,0);w.expedition.doomsday!.ranks['M-G07']=1;acquireDoomsdayBlueprint(w,'M-G07');assert.ok(doomsdayDetection(w,{x:0,z:4,unitRadius:0},'terran'));host.z=-1;assert.equal(doomsdayDetection(w,{x:0,z:4,unitRadius:0},'terran'),false);host.hp=0;assert.equal(doomsdayDetection(w,{x:0,z:-1,unitRadius:0},'terran'),false);assert.equal(w.expedition.detectionFields.length,0);
 });
 test('new orange work and mechanical work use mutually exclusive time factors and cultivation keeps its clock',()=>{
- const w=make();w.expedition.build!.main='doomsday';w.expedition.doomsday!.ranks['M-O02']=1;acquireDoomsdayBlueprint(w,'M-O02');assert.equal(doomsdayOrderFactor(w,'thor','body',0),1.5);assert.equal(doomsdayOrderFactor(w,'thor','body',1),1.25);assert.equal(doomsdayOrderFactor(w,'thor','rankTraining'),1);
+ const w=make();w.expedition.build!.main='doomsday';w.expedition.doomsday!.ranks['M-O03']=1;acquireDoomsdayBlueprint(w,'M-O03');assert.equal(doomsdayOrderFactor(w,'tank','body',0),1.5);assert.equal(doomsdayOrderFactor(w,'thor','body',1),1.25);assert.equal(doomsdayOrderFactor(w,'thor','rankTraining'),1);
 });

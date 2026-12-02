@@ -126,6 +126,11 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
  for(const e of [...mechanical?.areas??[],...mechanical?.slashes??[]]){if(e.id>=data.nextId||areaIds.has(e.id))throw Error('机械攻击编号重复');areaIds.add(e.id);}
  for(const [id,b] of Object.entries(mechanical?.blueprints??{})){const u=b?.host&&data.entities.get(b.host.entityId);if(u&&(u.bornAt!==b!.host!.bornAt||u.unitType!==b!.family||u.team!=='player'||u.heroId||u.temporary||specialFamilies[id]&&u.doomsday?.special!==id))throw Error('机械宿主归属无效');}
  for(const u of data.entities.values())if(u.doomsday?.special&&u.unitType!==specialFamilies[u.doomsday.special])throw Error('机械特装身份无效');
+ if(!data.specialStages.active) {
+  const grant=mechanical?.gundam;
+  const live=[...data.entities.values()].filter(u=>u.temporaryKind==='doomsday-gundam'&&u.hp>0);
+  if(live.length!==(grant?.member?1:0)||live.some(u=>u.id!==grant?.member?.entityId||u.bornAt!==grant?.member?.bornAt||u.unitType!=='thor'||!u.temporary||u.heroId||u.team!=='player'||u.doomsday?.special!=='M-O02'))throw Error('独立高达实体与授予记录不符');
+ }
  for(const wave of data.waves)for(const member of wave.members??[])validateEndlessStamp(member.stamp);
  for(const member of data.endless?.pacing?.previousWave?.members??[])validateEndlessStamp(member.stamp);
  for(const member of data.ambientBacklog)validateEndlessStamp(member.stamp);

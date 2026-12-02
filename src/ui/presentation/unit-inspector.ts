@@ -1,5 +1,6 @@
 import {hudDecimal,hudInterval} from '../native-hud/numbers';
 import {heroAbilityCopy} from './ability-copy';
+import {DOOMSDAY_DETAIL} from '../../data/terran-doomsday-copy';
 import type {World} from '../../simulation/world';
 import type {Entity} from '../../simulation/types';
 import type {FamilyId} from '../../data/races';
@@ -20,6 +21,7 @@ const health=(label:string,v:number,max:number,cls='')=>`<div class="ui12-vital 
 export function inspectorStats(w:World,u:Entity){const data=unitData(u),medical=!u.heroId&&['medivac','science_vessel'].includes(u.unitType),children=[...w.entities.values()].filter(c=>c.summonOwnerId===u.id&&c.hp>0),period=u.shotInterval>0&&u.lastShotAt>=u.bornAt?u.shotInterval:u.attackPeriod;return {medical,children,damage:u.weaponDamage,attacks:data.attacks,period,basePeriod:u.attackPeriod,healing:u.healRate,targets:u.healTargets??(u.healTarget?[u.healTarget]:[]),range:u.attackRange,target:data.targetType,move:u.moveSpeed,armor:u.armor,shieldArmor:u.shieldArmor??0};}
 function rows(w:World,s:UnitSeat){const u=s.unit,id=s.hero??u?.heroId,result:{id:string;name:string;body:string;tag:string;meta?:string}[]=[];
  if(id){const h=HEROES[id],state=w.heroes.get(id),left=Math.max(0,(state?.skillReady??w.time)-w.time),casting=w.heroCasts.some(c=>c.hero===id&&c.phase!=='dot'),copy=heroAbilityCopy(id);result.push({id:'active',name:h.skill,body:copy.active,tag:'主动',meta:!u?'未部署':casting?'施放中':left>0?`冷却 ${Math.ceil(left)} 秒`:'就绪'},{id:'passive',name:HERO_PASSIVES[id]??'固有能力',body:copy.passive,tag:'被动'});}
+ if(s.key==='doomsday-gundam')result.push({id:'gundam',name:'高达武装',body:DOOMSDAY_DETAIL['M-O02'],tag:'独立单位'});
  if(u?.eliteId)result.push({id:'elite',name:ELITES[u.eliteId].name,body:ELITES[u.eliteId].description,tag:'精英'});
  if(!id&&s.family){const base=NATIVE_ABILITIES[s.family]??[WEAPON_NAMES[s.family],'自动打击射程内的敌人。'];result.push({id:'native',name:base[0],body:base[1],tag:'能力'});}
  if(u?.maxEnergy)result.push({id:'energy',name:'能量恢复',body:`每秒恢复 ${n(u.energyRegen)} 能量。施法等待 ${Math.max(0,Math.ceil((u.abilityReady??w.time)-w.time))} 秒。`,tag:'能源'});

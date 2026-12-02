@@ -10,8 +10,8 @@ import type {Entity} from '../types';
 
 /** A card enters the real shelf only after its executor and regression are connected. */
 const implemented=new Set<DoomsdayId>(DOOMSDAY_CARDS.map(c=>c.id));
-export function doomsdayGun(u:Entity,w?:World){return (formalDoomsdayMember(u)||!!u.doomsday?.heroArmor)&&(u.unitType==='ghost'&&!!w&&mechanicalMember(w,u)||u.unitType==='battlecruiser'||u.unitType==='liberator'&&u.nativeMode==='liberator_ag'||['marine','reaper'].includes(u.unitType)||u.unitType==='thor'&&!['JavelinMissileLaunchers','ThorHighImpactPayload'].includes(u.activeWeapon??'')||u.unitType==='viking'&&u.nativeMode==='viking_assault');}
-export function doomsdayGunner(u:Entity,w?:World){return (formalDoomsdayMember(u)||!!u.doomsday?.heroArmor)&&(u.unitType==='ghost'&&!!w&&mechanicalMember(w,u)||['marine','reaper','marauder','tank','thor','viking','banshee','widow_mine','cyclone','liberator','battlecruiser'].includes(u.unitType));}
+export function doomsdayGun(u:Entity,w?:World){return (u.temporaryKind==='doomsday-gundam'||formalDoomsdayMember(u)||!!u.doomsday?.heroArmor)&&(u.unitType==='ghost'&&!!w&&mechanicalMember(w,u)||u.unitType==='battlecruiser'||u.unitType==='liberator'&&u.nativeMode==='liberator_ag'||['marine','reaper'].includes(u.unitType)||u.unitType==='thor'&&!['JavelinMissileLaunchers','ThorHighImpactPayload'].includes(u.activeWeapon??'')||u.unitType==='viking'&&u.nativeMode==='viking_assault');}
+export function doomsdayGunner(u:Entity,w?:World){return (u.temporaryKind==='doomsday-gundam'||formalDoomsdayMember(u)||!!u.doomsday?.heroArmor)&&(u.unitType==='ghost'&&!!w&&mechanicalMember(w,u)||['marine','reaper','marauder','tank','thor','viking','banshee','widow_mine','cyclone','liberator','battlecruiser'].includes(u.unitType));}
 export function doomsdayRuntimeReady(w:World,id:DoomsdayId){
  return w.expedition.race==='terran'&&implemented.has(id);
 }

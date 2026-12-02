@@ -69,6 +69,15 @@ test('the third purple claim is mandatory before the final three purchases and f
  buy(w,'M-G03');const orange=pendingBuildChoice(w)!;
  assert.deepEqual(orange.offers,['M-O01','M-O02','M-O03']);
  const copy=restore(w),rev=copy.expedition.shopRevision;copy.wallet={minerals:0,gas:0};
+ const alternative=restore(w);alternative.wallet={minerals:0,gas:0};
+ for(const thor of alternative.familyBodies('thor'))alternative.entities.delete(thor.id);
+ for(const group of alternative.expedition.building!.groups)group.enabled=false;
+ const orders=alternative.expedition.ledger.length;
+ assert.ok(alternative.claimBuildChoice(orange.id,alternative.expedition.shopRevision,'M-O02'));
+ assert.equal(alternative.familySeatCount('thor'),0);
+ assert.equal(alternative.allies().filter(u=>u.temporaryKind==='doomsday-gundam').length,1);
+ assert.equal(alternative.expedition.ledger.length,orders);assert.deepEqual(alternative.wallet,{minerals:0,gas:0});
+ assert.equal(alternative.claimBuildChoice(orange.id,rev,'M-O02'),false);
  assert.ok(copy.claimBuildChoice(orange.id,rev,'M-O01')); // Can be collected before its hero.
  assert.equal(copy.claimBuildChoice(orange.id,rev,'M-O02'),false);
  assert.deepEqual(copy.wallet,{minerals:0,gas:0});

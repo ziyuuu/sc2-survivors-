@@ -53,7 +53,7 @@ export const DOOMSDAY_CARDS=[
  card('M-N08','空地夹击','node',{duration:180,damage:.4,cooldown:480}),
  card('M-N09','共振引信','node',{range:4,delay:30,damage:.45,width:.8,enhancedWidth:1.6,cooldown:360}),
  card('M-O01','英雄装甲','orange',{shield:.25,scale:1.2}),
- card('M-O02','高达','orange',{damage:2.2,health:2.5,period:60,rounds:9,barrage:.5,cannon:.3,nuke:.2,reset:180,nukeDelay:24,nukeRadius:2.5,scale:2.15,swordRange:2.5,swordArc:120,swordHitPhase:.4,swordDuration:.9}),
+ card('M-O02','高达','orange',{damage:2.2,health:2.5,period:60,rounds:9,barrage:.5,cannon:.3,nuke:.2,reset:180,nukeDelay:24,nukeRadius:2.5,returnSeconds:60,scale:2.15,swordRange:2.5,swordArc:120,swordHitPhase:.4,swordDuration:.9}),
  card('M-O03','绝望堡垒','orange',{damage:2.2,health:2.5,rows:3,columns:5,spacing:1.8,radius:.6,rowDelay:4,scale:1.85}),
 ] as const;
 export type DoomsdayCard = typeof DOOMSDAY_CARDS[number];

@@ -39,6 +39,7 @@ import {dualViking,tickDoomsdayDual} from './combat/doomsday-dual';
 import {mechanicalCapBonus,mechanicalGrowth,mechanicalMemberCap,reconcileMechanicalRecruits} from './combat/doomsday-growth';
 import {doomsdayFuryFraction,tickDoomsdayNodes} from './combat/doomsday-nodes';
 import {resolveMechanicalTank,scheduleDoomsdayWeapon,tickDoomsdayTurrets,doomsdaySlow,chargeDoomsdayCapacitor} from './combat/doomsday-weapons';
+import {reconcileGundam,recordGundamDeath} from './combat/doomsday-gundam';
 import {reconcileDoomsdayRefits} from './combat/doomsday-refits';
 import {movementRadius} from './movement/steering';
 import {doomsdayIncoming,doomsdayAfterDamage,doomsdayTowMovement,doomsdayDeath,interceptDoomsdayFlight,tickDoomsdayDefense} from './combat/doomsday-defense';
@@ -390,6 +391,7 @@ export class World extends RunState {
   }
   if(equipment)this.starship={...equipment,battleView:this.starship.battleView};
   restoreSwarmRecoveryReservations(this);
+
   if(migratedBranch&&build?.main==='doomsday')reconcileMechanicalSeats(this,true,{...this.expedition.doomsday?.ranks});
   for(const fort of this.fortifications.values())if(fort.supportOrigin?.cardId==='P05')fort.kind='supply_depot';
   restoreDevelopmentOffers(this);
@@ -413,6 +415,8 @@ export class World extends RunState {
    }
   }
   this.spawnCells=connectedSpawnCells(this.terrain,this.anchor,this.mapHalf,this.obstacles);
+  const mechanical=this.expedition.doomsday;
+  if(mechanical?.ranks['M-O02']&&!mechanical.gundam)reconcileGundam(this);
   const bodies:Body[]=[...this.entities.values(),...this.pods.filter(p=>p.status==='active'||p.status==='opening'),...[...this.economicTargets.values()].filter(e=>e.status==='active'),...this.expansionHives.values(),...this.fortifications.values(),...missionBodies(this),...[...(this.specialStages.active?.resources.values()??[])].filter(b=>b.hp>0)];if(this.hive&&this.hive.hp>0)bodies.push(this.hive);this.hash.rebuild(bodies);
   if(psiNav)restorePsiNavigation(this,psiNav);
   const ancient=this.expedition.archaeology;
@@ -674,8 +678,8 @@ export class World extends RunState {
  allies(){const allies:Entity[]=[];for(const u of this.entities.values())if(u.owner==='terran'&&u.hp>0&&!u.heldBy&&!u.summonKind&&u.temporaryKind!=='shop-nydus'&&(!this.missions.scope||u.mission?.holdout&&u.mission.taskId===this.missions.scope))allies.push(u);return allies;}
  enemyCount(){let n=0;for(const u of this.entities.values())if(u.owner==='zerg'&&u.hp>0)n++;return n;}
  private enemyStamp(stage=this.stage,elapsed=this.stageElapsed):EnemySpawnStamp {return this.endless?endlessSpawnStamp(this.endless,this.endlessElapsed):{stage,progress:campaignProgress(stage,stage===this.stage?elapsed:0,campaign18StageConfig(stage,this.difficulty).durationSeconds),density:1};}
- addUnit(unitType:CombatUnitType,owner:'terran'|'zerg',x:number,z:number,rank=1,origin:EnemyOrigin='regular',spawnStage=this.stage,stamp:EnemySpawnStamp=this.enemyStamp(spawnStage),scope?:'zerg-swarm'){
-  const d=SC2_UNITS[unitType];const occupied=new Set(owner==='terran'?this.allies().filter(a=>a.unitType===unitType).map(a=>a.slot):[]);let slot=0;while(occupied.has(slot)||owner==='terran'&&!scope&&swarmReservesSlot(this,unitType,slot))slot++;
+ addUnit(unitType:CombatUnitType,owner:'terran'|'zerg',x:number,z:number,rank=1,origin:EnemyOrigin='regular',spawnStage=this.stage,stamp:EnemySpawnStamp=this.enemyStamp(spawnStage),scope?:'zerg-swarm'|'doomsday-gundam'){
+  const d=SC2_UNITS[unitType];const occupied=new Set(owner==='terran'?this.allies().filter(a=>a.unitType===unitType&&a.temporaryKind!=='doomsday-gundam').map(a=>a.slot):[]);let slot=0;while(occupied.has(slot)||owner==='terran'&&!scope&&swarmReservesSlot(this,unitType,slot))slot++;
   const u:Entity={id:this.nextId++,unitType,owner,race:combatRace(unitType),team:owner==='terran'?'player':'enemy',x,z,prev:{x,z},
    hp:d.maxHp,maxHp:d.maxHp,armor:d.armor,moveSpeed:d.movementSpeed,attackRange:d.attackRange,weaponDamage:d.attackDamage,weaponCooldown:0,attackPeriod:d.attackPeriod,attackFacing:Math.PI/2,
    attackTarget:null,facing:Math.PI/2,velocity:{x:0,z:0},unitRadius:d.unitRadius*TUNING.unitScale,rank,attributes:[...d.attributes],flying:d.flying,
@@ -1027,7 +1031,7 @@ export class World extends RunState {
     b.traitShield=shield*friendly.maxHp;b.cooldowns.traitShieldEnd=this.time+3;b.cooldowns.aberrationShield=this.time+20-2*((state.ranks[state.digestion.find(d=>d.family==='aberration')?.source==='N04'?'EVO-N04':'EVO-N01']??1)-1);this.visual('barrier-start',friendly);
    }
   }
-  if(target.owner!==sourceOwner&&!forced&&!transferred&&'velocity' in target)recordZergSixHit(this,target as Entity,settledLife);armedFortDamage(this,target,settledLife);if(settledLife>0&&'unitType'in target)recordArmedDamageProc(this,target as Entity);this.stats.damage+=settledLife;preventDiagnosticDeath(this,target,before,total);if(!shared)settledLife=Math.max(0,before-target.hp);observeDamage(this,target,sourceOwner,sourceId,settledLife,beforeShield-('shield' in target?Number(target.shield??0):0));const burnExecute=sourceOwner==='terran'&&target.owner==='zerg'&&armorPenetration>=1&&!forced&&equipmentTrueDamageReceived(this,target,settledLife);if(sourceOwner!==target.owner)zergEffectiveDamage(this,sourceId,Math.max(0,settledLife));
+  if(target.owner!==sourceOwner&&!forced&&!transferred&&'velocity' in target)recordZergSixHit(this,target as Entity,settledLife);armedFortDamage(this,target,settledLife);if(settledLife>0&&'unitType'in target)recordArmedDamageProc(this,target as Entity);this.stats.damage+=settledLife;preventDiagnosticDeath(this,target,before,total);if(!shared)settledLife=Math.max(0,before-target.hp);observeDamage(this,target,sourceOwner,sourceId,settledLife,beforeShield-('shield' in target?Number(target.shield??0):0),Math.max(0,total-before));const burnExecute=sourceOwner==='terran'&&target.owner==='zerg'&&armorPenetration>=1&&!forced&&equipmentTrueDamageReceived(this,target,settledLife);if(sourceOwner!==target.owner)zergEffectiveDamage(this,sourceId,Math.max(0,settledLife));
   if(sourceOwner!==target.owner&&attacker&&(settledLife>0||beforeShield>('shield'in target?Number(target.shield??0):0)))this.starship.numbers.set('last-dealt:'+attacker.id,this.time);if(ordinaryWeapon&&attacker&&sourceOwner!==target.owner){teamWeaponLeech(this,attacker,Math.max(0,settledLife));equipmentWeaponLeech(this,attacker,Math.max(0,settledLife));}if(friendly&&!forced)equipmentDamageTaken(this,friendly,Math.max(0,settledLife)+Math.max(0,beforeShield-('shield'in target?Number(target.shield??0):0)));
   if(friendly&&!forced&&!transferred)protossEliteAfterDamage(this,friendly,beforeShield);
   if(friendly)zergEliteAfterDamage(this,friendly,attacker,Math.max(0,settledLife),forced,transferred);
@@ -1087,6 +1091,7 @@ export class World extends RunState {
   if(this.expedition.archaeology&&!forced)saveChamber(this,e,sourceId);
   if(e.owner==='zerg'&&isExperience(e)){this.commitExperienceDeath(e,true);return;}
   e.deadAt=this.time;
+  if(e.temporaryKind==='doomsday-gundam')recordGundamDeath(this,e);
   if(e.temporaryKind==='unity-echo'){endEcho(this,e);e.action='dead';e.velocity={x:0,z:0};this.statuses.removeTarget(e.id);this.visual('death',e);return;}
   if(this.expedition.archaeology&&!forced)ancientDeath(this,e);
   if(this.expedition.unity)unityDeath(this,e,sourceId);
