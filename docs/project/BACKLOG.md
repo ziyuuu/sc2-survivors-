@@ -1,6 +1,6 @@
-# 1.0 MVP 任务看板
+# MVP 1.0 历史任务表（M0–M7）
 
-由 `status.json` 维护；`node tools/check-mvp-plan.mjs --write-board` 更新本表。M0 r6设计已获用户确认；运行实施仍按依赖、素材和验收逐项推进。
+本表保存 M0–M7 与当期反馈任务的原始状态。当前版本进度见[项目看板](PERFORMANCE_BOARD.html)，资料入口见[项目目录](README.md)。本表由 `status.json` 生成。
 
 | 任务 | 阶段 | 工作 | 状态 | 责任 | 依赖 | 需求 | 验收 |
 | --- | --- | --- | --- | --- | --- | --- | --- |

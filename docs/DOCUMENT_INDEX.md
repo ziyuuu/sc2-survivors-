@@ -1,5 +1,7 @@
 # 完整文档索引
 
+[现行项目目录](project/README.md) · [项目文件分类目录](project/PROJECT_FILE_INDEX.md) · [版本看板](project/PERFORMANCE_BOARD.html)
+
 2026-10-21 [D04原开局批次预热补完](project/PERFORMANCE_D04_COMPLETE_20261021.md)：已测三族在前三关完成模型／GPU准备，严重长帧65→7但峰值仍在；缓存即时清理，52项完成46、下一项V01。此前“批次尚未完整”的记录保留其历史含义。
 
 2026-10-21 [D04后磁盘清理与加载范围澄清](project/DISK_CLEANUP_D04_20261021.md)：删除闲置测试缓存和重复整包，旧版本按SHA可还原；原开局批次第三关全部就绪的目标当前尚未满足。

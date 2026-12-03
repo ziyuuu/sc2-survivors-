@@ -1,3 +1,5 @@
+[1.0 项目目录](docs/project/README.md) · [版本与验收看板](docs/project/PERFORMANCE_BOARD.html) · [开发路线图](docs/project/V1X_ROADMAP_20261104.md)
+
 > **2026-11-16 产物与入口更新：** 旧 Current、V04 和 T01 本地产物已按用户要求删除；已结束且可重新构建的产物今后均不保留。当前源码与任务入口见[项目导航](docs/project/README.md)，生成和清理遵循[产物保留规则](docs/project/ARTIFACT_RETENTION.md)。下方旧版本的 HTML／ZIP 路径仅为历史交付记录，不能据此判断文件仍存在。
 
 2026-11-19 [人族六单位主线接回](docs/project/TERRAN_SIX_MAIN_INTEGRATION_20261119.md)：幽灵、寡妇雷、飓风、渡鸦、解放者和普通战巡接入本地 main 工作区；保留五家族与三分支规则，主线独立修复五项技能／生命周期与协同边界。[实际验证及交付状态](reports/qa/terran-six-main-20261119.md)。
