@@ -56,7 +56,11 @@ export function fireWeaponPattern(w:World,u:Entity,target:Body,bonuses:Bonus[],a
  }
  return false;
 }
-export function tickWeaponAreas(w:World){const s=w.expedition;if(!s)return;const targets=bodies(w);for(const area of s.weaponAreas){while(area.next<=w.time+1e-8&&area.nextIndex<area.points.length){const point=area.points[area.nextIndex++];const source=w.entities.get(area.source),frozen=w.starship.attackSources.get(area);if(frozen)equipmentCluster(w,frozen,point,area.radius/equipmentAreaRadius(w,frozen,1),area.damage/equipmentAreaFactor(w,frozen),area.bonuses.map(b=>({...b,amount:b.amount/equipmentAreaFactor(w,frozen)})),1,area.primaryCrit??1,'ground',1);if(source)w.visual('weapon-area',source,point,area.id);for(const target of targets){if(target.hp<=0||target.owner===area.owner||target.flying||area.hits.includes(target.id)||distance(point,target)>area.radius+target.unitRadius)continue;area.hits.push(target.id);if(area.arc!==undefined){const a=s.evolution?.arcs?.find(a=>a.source===area.source&&a.seq===area.arc);if(a&&!a.native.includes(target.id))a.native.push(target.id);}
+export function tickWeaponAreas(w:World){const s=w.expedition;if(!s?.weaponAreas.length)return;
+ let targets:Body[]|undefined;
+ for(const area of s.weaponAreas){while(area.next<=w.time+1e-8&&area.nextIndex<area.points.length){
+  targets??=bodies(w);
+  const point=area.points[area.nextIndex++];const source=w.entities.get(area.source),frozen=w.starship.attackSources.get(area);if(frozen)equipmentCluster(w,frozen,point,area.radius/equipmentAreaRadius(w,frozen,1),area.damage/equipmentAreaFactor(w,frozen),area.bonuses.map(b=>({...b,amount:b.amount/equipmentAreaFactor(w,frozen)})),1,area.primaryCrit??1,'ground',1);if(source)w.visual('weapon-area',source,point,area.id);for(const target of targets){if(target.hp<=0||target.owner===area.owner||target.flying||area.hits.includes(target.id)||distance(point,target)>area.radius+target.unitRadius)continue;area.hits.push(target.id);if(area.arc!==undefined){const a=s.evolution?.arcs?.find(a=>a.source===area.source&&a.seq===area.arc);if(a&&!a.native.includes(target.id))a.native.push(target.id);}
    const direct=target.id===area.primaryTargetId&&w.visibleTo(target,area.owner),crit=direct?area.primaryCrit??1:1;
    const factor=area.swarmTemporary?swarmDirectFactor(w,undefined,target,true):1;
    const before=target.hp,shield=w.entities.get(target.id)?.shield??0;

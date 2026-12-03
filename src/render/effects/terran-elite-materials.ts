@@ -1,3 +1,4 @@
+import {drawGunRibbon,gunDepthBias,faceCameraSprite,drawOverlayInstance} from './overlay-instances';
 import * as THREE from 'three';
 import type {BattleEffects} from './battle-effects';
 import {commitInstances,uploadActive} from '../units/instance-updates';
@@ -5,7 +6,7 @@ import type {Point3} from '../../simulation/combat/hero-attack-upgrades';
 import {createFlameFanGeometry,KNIGHT_FLAME_ARC} from './terran-flame-fan';
 
 type Batch={mesh:THREE.InstancedMesh;data:THREE.InstancedBufferAttribute;count:number;cells:number};
-const object=new THREE.Object3D(),along=new THREE.Vector3(),across=new THREE.Vector3(),normal=new THREE.Vector3(),observedAlong=new THREE.Vector3(),basis=new THREE.Matrix4(),color=new THREE.Color();
+const object=new THREE.Object3D(),color=new THREE.Color();
 const sources={trace:'fx.hero-basic.kenney-trace_05',arc:'fx.hero-basic.energyplane3',warmTrail:'fx.hero-basic.emergytrailorange',glow:'fx.hero-basic.flare2b',fireTrail:'fx.hero-basic.firestreak7',fire:'fx.hero-basic.fireanim_x4',smoke:'fx.hero-upgrade.smoke_wispy11',smokeLit:'fx.hero-upgrade.newsmoke01',electric:'fx.hero-basic.emergytrailcyan',plasma:'fx.hero-skill.nebulacloudsalphaparticle_purple',spark:'fx.hero-basic.sparks4'} as const;
 export type UpgradeMaterial=keyof typeof sources;
 
@@ -14,7 +15,7 @@ export class TerranEliteMaterials {
  private batches=new Map<UpgradeMaterial,Batch>();
  private thermal?:THREE.ShaderMaterial;
  private fan?:{mesh:THREE.InstancedMesh;data:THREE.InstancedBufferAttribute;count:number;maxRadius:number};
- private ribbonCount=0;private minimumAlignment=1;
+ private readonly orientation={count:0,minimumAlignment:1};
  constructor(private scene:THREE.Scene,private camera:THREE.Camera,private host:BattleEffects){}
  prepare(){for(const [name,id] of Object.entries(sources)){
   const source=this.host.batches.get(id);if(!source)throw Error('Missing upgrade material '+id);
@@ -55,17 +56,16 @@ export class TerranEliteMaterials {
  const fanMesh=new THREE.InstancedMesh(fanGeometry,fanMaterial,128);fanMesh.count=0;fanMesh.frustumCulled=false;fanMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fanMesh.renderOrder=3;this.scene.add(fanMesh);this.fan={mesh:fanMesh,data:fanData,count:0,maxRadius:0};
  }
  burningCore(time:number){if(!this.thermal)throw Error('Burning surface not prepared');this.thermal.uniforms.time.value=time;return this.thermal;}
- begin(time=0){for(const b of this.batches.values())b.count=0;this.ribbonCount=0;this.minimumAlignment=1;if(this.fan){this.fan.count=0;this.fan.maxRadius=0;(this.fan.mesh.material as THREE.ShaderMaterial).uniforms.time.value=time;}}
+ begin(time=0){for(const b of this.batches.values())b.count=0;this.orientation.count=0;this.orientation.minimumAlignment=1;if(this.fan){this.fan.count=0;this.fan.maxRadius=0;(this.fan.mesh.material as THREE.ShaderMaterial).uniforms.time.value=time;}}
  flameFan(origin:Point3,facing:number,radius:number,opacity:number,phase=0){const fan=this.fan;if(!fan||fan.count>=128||radius<=0||opacity<=.001)return;object.position.set(origin.x,origin.y,origin.z);object.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),facing);object.scale.set(radius,1,radius);object.updateMatrix();fan.mesh.setMatrixAt(fan.count,object.matrix);fan.data.setXYZW(fan.count++,opacity,phase,0,0);fan.maxRadius=Math.max(fan.maxRadius,radius);}
  ribbon(key:UpgradeMaterial,tail:Point3,head:Point3,width:number,tint:number,opacity=1,frame=0,neutralize=true,intensity=1){
-  along.set(head.x-tail.x,head.y-tail.y,head.z-tail.z);const length=along.length();if(length<.001)return;along.divideScalar(length);object.position.set((tail.x+head.x)/2,(tail.y+head.y)/2,(tail.z+head.z)/2);
-  normal.copy(this.camera.position).sub(object.position).normalize();across.crossVectors(along,normal).normalize();normal.crossVectors(across,along).normalize();basis.makeBasis(across,along,normal);object.quaternion.setFromRotationMatrix(basis);object.scale.set(width,length,1);observedAlong.set(0,1,0).applyQuaternion(object.quaternion);this.minimumAlignment=Math.min(this.minimumAlignment,observedAlong.dot(along));this.ribbonCount++;this.draw(key,tint,opacity,frame,neutralize,intensity);
+  drawGunRibbon(object,this.camera,this.batches.get(key),key,this.orientation,tail,head,width,tint,opacity,frame,neutralize,intensity);
  }
- sprite(key:UpgradeMaterial,p:Point3,size:number,tint:number,opacity=1,frame=0,angle=0,neutralize=false,intensity=1){object.position.set(p.x,p.y,p.z);object.quaternion.copy(this.camera.quaternion);object.rotateZ(angle);object.scale.set(size,size,1);this.draw(key,tint,opacity,frame,neutralize,intensity);}
+ sprite(key:UpgradeMaterial,p:Point3,size:number,tint:number,opacity=1,frame=0,angle=0,neutralize=false,intensity=1){faceCameraSprite(object,this.camera,p,size,angle);this.draw(key,tint,opacity,frame,neutralize,intensity);}
  private draw(key:UpgradeMaterial,tint:number,opacity:number,frame:number,neutralize:boolean,intensity:number){
-  const b=this.batches.get(key);if(!b||b.count>=b.mesh.instanceMatrix.count||opacity<=.001)return;if(key==='fire'||key==='fireTrail'||key==='arc'){normal.copy(this.camera.position).sub(object.position).normalize();object.position.addScaledVector(normal,key==='arc'?.06:.12);}object.updateMatrix();b.mesh.setMatrixAt(b.count,object.matrix);b.mesh.setColorAt(b.count,color.set(tint));b.data.setXYZW(b.count++,Math.max(0,Math.min(b.cells-1,Math.floor(frame))),opacity,neutralize?1:0,intensity);
+  drawOverlayInstance(this.batches.get(key),object,this.camera,tint,opacity,frame,neutralize,intensity,gunDepthBias(key));
  }
  end(){for(const b of this.batches.values()){commitInstances(b.mesh,b.count);uploadActive(b.data,b.count);}if(this.fan){commitInstances(this.fan.mesh,this.fan.count);uploadActive(this.fan.data,this.fan.count);}}
  reset(){this.begin();this.end();}
- report(){return {style:'elite-original-texture-feathered-overlays',burningTexture:'fx.hero-upgrade.firetile4',flameFan:{layers:this.fan?.count??0,arcDegrees:KNIGHT_FLAME_ARC,maxRadius:this.fan?.maxRadius??0,filled:true,texture:'fx.hero-upgrade.firetile4'},ribbonOrientation:{count:this.ribbonCount,minimumAlignment:this.minimumAlignment},batches:[...this.batches].map(([key,b])=>({key,count:b.count,capacity:b.mesh.instanceMatrix.count,geometry:b.mesh.geometry.type,textured:!!(b.mesh.material as THREE.ShaderMaterial).uniforms.map.value})),materials:Object.values(sources)};}
+ report(){return {style:'elite-original-texture-feathered-overlays',burningTexture:'fx.hero-upgrade.firetile4',flameFan:{layers:this.fan?.count??0,arcDegrees:KNIGHT_FLAME_ARC,maxRadius:this.fan?.maxRadius??0,filled:true,texture:'fx.hero-upgrade.firetile4'},ribbonOrientation:{...this.orientation},batches:[...this.batches].map(([key,b])=>({key,count:b.count,capacity:b.mesh.instanceMatrix.count,geometry:b.mesh.geometry.type,textured:!!(b.mesh.material as THREE.ShaderMaterial).uniforms.map.value})),materials:Object.values(sources)};}
 }

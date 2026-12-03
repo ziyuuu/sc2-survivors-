@@ -99,7 +99,7 @@ export class RunSession {
   if(this.memoryOnly)throw Error('舰装入口暂不读取正式存档');
   const {bundle}=readArchive(raw);
   if(this.checkpointMode&&!bundle.equipment)throw Error('此档案不含旗舰装备，请保留并使用对应版本');
-  if(bundle.run)this.world.restoreRun(bundle.run,true);
+  if(bundle.run)this.world.checkArchivedRun(bundle.run);
   return {kind:'current',bundle};
  }
  prepareNewRun(race:Race,difficulty:Difficulty,preset:PresetSlot,hero:HeroId|null,map?:CampaignMapRecipe):NewRunPreview{
@@ -145,7 +145,7 @@ export class RunSession {
   const candidate=raw===undefined?{kind:'current' as const,bundle:{profile:this.world.permanentProfile.exportJSON(),run:this.pending,shopProgress:this.pendingProgress,...(this.checkpointMode?{equipment:this.pending?.starship?.runtime.account??this.world.starship.account,management:this.management}:{})}}:this.inspectSave(raw);
   const {bundle}=candidate;
   if(!PermanentProfile.parseJSON(bundle.profile))throw Error('永久档案无效');
-  if(bundle.run)this.world.restoreRun(bundle.run,true);
+  if(source==='local'&&bundle.run)this.world.restoreRun(bundle.run,true);
   const state=bundle.run?.state;
   const decision=state?.expedition.pendingReceipt?'待决定换兵':state?.expedition.eliteRescueRights.length?'待领取精英救援':state?.pendingElites.length?'待决定精英编入':state?.expedition.pendingTalentLoot?'待领取特殊强化':state?.phase==='reward'?'待选择关间强化':state?.phase==='won'?'待选择撤离或无尽':state?.phase==='endless-ready'?'无尽整备已完成':state?.phase==='battle'&&state.paused?'战斗已暂停':'';
   const summary=state?`${RACE_NAMES[state.runConfig!.race]}／${({easy:'简单',normal:'普通',hard:'困难',hell:'地狱'}[state.difficulty])} · ${state.endless?'无尽第'+state.endless.round+'轮':'第'+state.stage+'关'}${decision?' · '+decision:''}`:'仅永久档案';

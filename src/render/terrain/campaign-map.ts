@@ -1,3 +1,4 @@
+import {terrainSurface} from './pick-surfaces';
 import * as THREE from 'three';
 import {ManagedTextureLoader} from '../loaders/managed-textures';
 import {assetUrl} from '../../assets/manifest';
@@ -135,6 +136,6 @@ async function createLessonMap(scene:THREE.Scene,terrain:RadialTerrain):Promise<
  const source=assetUrl('terrain.char');if(!source)throw Error('缺少训练场地表贴图');
  const texture=await new ManagedTextureLoader().loadAsync(source);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(16,16);texture.anisotropy=4;
  const material=new THREE.MeshStandardMaterial({map:texture,roughness:.96}),geometry=new THREE.PlaneGeometry(terrain.definition.width,terrain.definition.height),ground=new THREE.Mesh(geometry,material),root=new THREE.Group();
- root.name=terrain.definition.source.sha256;root.visible=false;ground.rotation.x=-Math.PI/2;ground.position.y=-.018;ground.receiveShadow=true;root.add(ground);scene.add(root);
+ root.name=terrain.definition.source.sha256;root.visible=false;ground.name=terrainSurface.campaign;ground.rotation.x=-Math.PI/2;ground.position.y=-.018;ground.receiveShadow=true;root.add(ground);scene.add(root);
  return {update:()=>{},setVisible:visible=>{root.visible=visible;},dispose:()=>{root.removeFromParent();geometry.dispose();material.dispose();texture.dispose();},report:()=>({name:'基础训练场',models:0,placements:0,visibleInstances:0,visibleMeshes:root.visible?1:0,area:terrain.definition.width,scale:1,sourceSha256:root.name})};
 }

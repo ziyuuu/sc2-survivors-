@@ -1,3 +1,4 @@
+import {terrainSurface} from './pick-surfaces';
 import {ManagedTextureLoader} from '../loaders/managed-textures';
 import * as THREE from 'three';
 import {assetUrl} from '../../assets/manifest';
@@ -103,6 +104,6 @@ export async function createCampaignGround(terrain:RadialTerrain,resources:Lands
  const positions=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
  for(let i=0;i<positions.count;i++){const x=positions.getX(i),z=positions.getZ(i);positions.setY(i,terrain.height({x,z})-.018);uv.setXY(i,(x+size/2)/size,(size/2-z)/size);}
  geometry.computeVertexNormals();geometry.computeBoundingSphere();geometries.push(geometry);
- const ground=new THREE.Mesh(geometry,material);ground.name='campaign-traversable-ground';
+ const ground=new THREE.Mesh(geometry,material);ground.name=terrainSurface.campaign;
  return {ground,stage,updateStage,setLighting:(active:{shadow:boolean;contact:boolean})=>{shadowActive.value=Number(active.shadow);contactActive.value=Number(active.contact);}};
 }

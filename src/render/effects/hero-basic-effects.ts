@@ -8,14 +8,16 @@ import {AIR_HEIGHT} from '../../data/terrain';
 import {commitInstances} from '../units/instance-updates';
 
 type Vec={x:number;y:number;z:number};
-export type VisualFlight={attackId:string;source:{heroId:HeroId;flying:boolean;unitType:'marauder'};from:Point;point:Point;lastSeen:Point;target:number;lost:boolean;start:number;end:number;mount:Vec};
+export type GunSegment={tip:Vec;tail:Vec;diameter:number;length:number;hero:HeroId;rank:number;red:boolean};
+export type VisualFlight={rank?:number;attackId:string;source:{heroId:HeroId;flying:boolean;unitType:'marauder'};from:Point;point:Point;lastSeen:Point;target:number;lost:boolean;start:number;end:number;mount:Vec};
 type Shell={point:Vec;velocity:Vec;at:number;angle:number};
 const object=new THREE.Object3D(),direction=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),white=new THREE.Color();
 const fx=(name:string)=>'fx.hero-basic.'+name;
 /** Approved shooting-range visuals driven only by real game flights and impact events. */
 export class HeroBasicEffects {
- private cores:THREE.InstancedMesh;private shellMesh:THREE.InstancedMesh;
- private shells:Shell[]=[];private visualFlights:VisualFlight[]=[];private sampled=new Map<string,number>();
+ protected readonly segments?:Map<string,GunSegment>;
+ protected cores:THREE.InstancedMesh;private shellMesh:THREE.InstancedMesh;
+ private shells:Shell[]=[];protected visualFlights:VisualFlight[]=[];private sampled=new Map<string,number>();
  stats={flights:0,impacts:0,casings:0};
  constructor(scene:THREE.Scene,private host:BattleEffects){
   this.cores=new THREE.InstancedMesh(new THREE.CylinderGeometry(.035,.035,1,6),new THREE.MeshBasicMaterial({color:0xffffff}),256);
@@ -69,6 +71,7 @@ export class HeroBasicEffects {
   else {this.sprite(point,'sparks4',size*1.3,e.time,.12,color);this.sparks(point,e.time,id==='tychus'?6:9,color,e.serial);this.smoke(point,e.time,.28);}
  }
  render(w:World,visible:(p:Point)=>boolean,mounts:ReadonlyMap<string,Vec>){
+  this.segments?.clear();
   let count=0;const ids=new Set<string>();
   this.visualFlights=this.visualFlights.filter(p=>w.time<p.end);
   for(const p of this.visualFlights){const t=Math.max(0,Math.min(1,(w.time-p.start)/(p.end-p.start)));p.point.x=p.from.x+(p.lastSeen.x-p.from.x)*t;p.point.z=p.from.z+(p.lastSeen.z-p.from.z)*t;}
@@ -82,15 +85,17 @@ export class HeroBasicEffects {
    // Sizes are presentation only: wider Raynor, longer Nova, wide and long ship cannon.
    const width=id==='raynor'?2.6:id==='nova'?1.35:id==='yamato_battlecruiser'?5:id==='tosh'?1.8:1.2;
    const length=id==='nova'?2.6:id==='yamato_battlecruiser'?1.9:id==='raynor'?1.15:id==='tychus'?.65:.4;
-   object.position.set(head.x,head.y,head.z);object.quaternion.setFromUnitVectors(up,direction);object.scale.set(width,length,width);object.updateMatrix();this.cores.setMatrixAt(count,object.matrix);this.cores.setColorAt(count++,white.set(id==='nova'?0xd9faff:id==='tosh'?0xffb0db:0xffecc9));
+   const rank='rank' in p?(p.rank??1):1,red=!!this.segments&&id==='raynor'&&rank>=3;
+   object.position.set(head.x,head.y,head.z);object.quaternion.setFromUnitVectors(up,direction);object.scale.set(width,length,width);object.updateMatrix();this.cores.setMatrixAt(count,object.matrix);this.cores.setColorAt(count++,white.set(red?0xff2834:id==='nova'?0xd9faff:id==='tosh'?0xffb0db:0xffecc9));
+   this.segments?.set(key,{hero:id,rank,red,diameter:.07*width,length,tip:{x:head.x+direction.x*length*.5,y:head.y+direction.y*length*.5,z:head.z+direction.z*length*.5},tail:{x:head.x-direction.x*length*.5,y:head.y-direction.y*length*.5,z:head.z-direction.z*length*.5}});
    if(w.time-(this.sampled.get(key)??-100)<1/60)continue;this.sampled.set(key,w.time);
    const tail={x:head.x-direction.x*Math.min(length,traveled+.15),y:head.y-direction.y*Math.min(length,traveled+.15),z:head.z-direction.z*Math.min(length,traveled+.15)};
    if(id==='nova'){this.ribbon(head,tail,'emergytrailcyan',.18,w.time,0xa5efff,.13);this.ribbon(head,tail,'energyplane3',.25,w.time,0xc2eeff,.085);}
    else if(id==='yamato_battlecruiser'){this.ribbon(head,tail,'emergytrailorange',.45,w.time,0xffc478,.12);this.ribbon(head,tail,'firestreak7',.36,w.time,0xffe7b3,.07);}
    else if(id==='tosh'){this.ribbon(head,tail,'emergytrailorange',.2,w.time,0xff99c5,.1);const a=w.time*32;this.sprite({x:head.x,y:head.y+Math.sin(a)*.15,z:head.z+Math.cos(a)*.15},'energyplane3_red',.22,w.time,.11,0xff6cb6);}
    else if(id==='swann')this.sprite(head,'fireball_10',.3,w.time,.06,0xffd19b);
-   else this.ribbon(head,tail,'kenney-trace_05',id==='raynor'?.19:.095,w.time,0xffdf9c,.06);
-   this.sprite(head,'flare2b',id==='yamato_battlecruiser'?.48:id==='raynor'?.2:.16,w.time,.04,id==='nova'?0xb2efff:0xffd89b,'core');
+   else this.ribbon(head,tail,'kenney-trace_05',id==='raynor'?.19:.095,w.time,red?0xff3a41:0xffdf9c,.06);
+   this.sprite(head,'flare2b',id==='yamato_battlecruiser'?.48:id==='raynor'?.2:.16,w.time,.04,red?0xff3a41:id==='nova'?0xb2efff:0xffd89b,'core');
   }
   for(const id of this.sampled.keys())if(!ids.has(id))this.sampled.delete(id);
   commitInstances(this.cores,count);this.stats.flights=count;

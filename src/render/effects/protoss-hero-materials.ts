@@ -1,3 +1,4 @@
+import {faceCameraSprite,drawOverlayInstance} from './overlay-instances';
 import * as THREE from 'three';
 import type {BattleEffects} from './battle-effects';
 import type {Point3} from '../../simulation/combat/hero-attack-upgrades';
@@ -37,8 +38,10 @@ export class ProtossHeroMaterials {
  ribbon(key:Layer,tail:Point3,head:Point3,width:number,tint:number,opacity=1,frame=0,_neutralize=true,intensity=1){
   along.set(head.x-tail.x,head.y-tail.y,head.z-tail.z);const length=along.length();if(length<.001||width<=0)return;along.divideScalar(length);object.position.set((tail.x+head.x)/2,(tail.y+head.y)/2,(tail.z+head.z)/2);normal.copy(this.camera.position).sub(object.position).normalize();across.crossVectors(along,normal);if(across.lengthSq()<1e-8)across.crossVectors(along,new THREE.Vector3(0,1,0));if(across.lengthSq()<1e-8)across.set(1,0,0);across.normalize();normal.crossVectors(across,along).normalize();basis.makeBasis(across,along,normal);object.quaternion.setFromRotationMatrix(basis);object.scale.set(width,length,1);observed.set(0,1,0).applyQuaternion(object.quaternion);this.minimumAlignment=Math.min(this.minimumAlignment,observed.dot(along));this.ribbons++;this.draw(key,tint,opacity,frame,true,intensity);
  }
- sprite(key:Layer,p:Point3,size:number,tint:number,opacity=1,frame=0,angle=0,neutralize=true,intensity=1){object.position.set(p.x,p.y,p.z);object.quaternion.copy(this.camera.quaternion);object.rotateZ(angle);object.scale.set(size,size,1);this.draw(key,tint,opacity,frame,neutralize,intensity);}
- private draw(key:Layer,tint:number,opacity:number,frame:number,neutralize:boolean,intensity:number){const b=this.batches.get(key);if(!b||b.count>=b.mesh.instanceMatrix.count||opacity<=.001)return;object.updateMatrix();b.mesh.setMatrixAt(b.count,object.matrix);b.mesh.setColorAt(b.count,color.set(tint));b.data.setXYZW(b.count++,Math.max(0,Math.min(b.cells-1,Math.floor(frame))),opacity,neutralize?1:0,intensity);}
+ sprite(key:Layer,p:Point3,size:number,tint:number,opacity=1,frame=0,angle=0,neutralize=true,intensity=1){faceCameraSprite(object,this.camera,p,size,angle);this.draw(key,tint,opacity,frame,neutralize,intensity);}
+ private draw(key:Layer,tint:number,opacity:number,frame:number,neutralize:boolean,intensity:number){
+  drawOverlayInstance(this.batches.get(key),object,this.camera,tint,opacity,frame,neutralize,intensity);
+ }
  end(){for(const b of this.batches.values()){commitInstances(b.mesh,b.count);uploadActive(b.data,b.count);}if(this.sheet){for(const name of ['position','uv','strokeColor','psionicParams'])uploadActive(this.sheet.geometry.getAttribute(name) as THREE.BufferAttribute,this.sheetVertices);uploadActive(this.sheet.geometry.index!,this.sheetIndices);this.sheet.geometry.setDrawRange(0,this.sheetIndices);}}
  reset(){this.begin(0);this.end();}
  report(){return {style:'original-textured-wide-psionic-sheets',curvedSheets:this.sheetCount,sheetVertices:this.sheetVertices,ribbonOrientation:{count:this.ribbons,minimumAlignment:this.minimumAlignment},batches:[...this.batches].map(([key,b])=>({key,count:b.count,capacity:b.mesh.instanceMatrix.count,textured:true})),materials:Object.values(textures)};}

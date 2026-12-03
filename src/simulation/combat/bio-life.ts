@@ -142,10 +142,27 @@ export function reconcileBio(w:World){
   if(!state.jungleSettled){
    state.jungleSettled=true;state.jungleLegacyBodies=w.expedition.ledger.flatMap(j=>['marine','reaper','marauder','ghost'].includes(j.family)?j.passengers.flatMap((p,index)=>p.status==='waiting'&&p.purpose==='body'?[`${j.id}:${index}`]:[]):[]);
   }
-  for(const family of ['marine','reaper','marauder','ghost']){
-   const priority=(u:Entity)=>u.eliteId==='reaper.3'?4:u.eliteId?2:1;
-   const [keep,...others]=w.allies().filter(u=>bioFormal(u)&&u.unitType===family).sort((a,b)=>priority(b)-priority(a)||b.rank-a.rank||a.id-b.id);
-   if(!keep)continue;for(const u of others){for(const member of w.allies())if(member.bio?.host===u.id)w.entities.delete(member.id);w.entities.delete(u.id);}
+  const families=['marine','reaper','marauder','ghost'] as const;
+  const squads=new Map<string,Entity[]>(),attachments=new Map<number,Entity[]>();
+  for(const family of families)squads.set(family,[]);
+  for(const unit of w.allies()){
+   if(bioFormal(unit))squads.get(unit.unitType)?.push(unit);
+   const host=unit.bio?.host;
+   if(host!==undefined){
+    const group=attachments.get(host);
+    if(group)group.push(unit);else attachments.set(host,[unit]);
+   }
+  }
+  const priority=(u:Entity)=>u.eliteId==='reaper.3'?4:u.eliteId?2:1;
+  for(const squad of squads.values()){
+   if(!squad.length)continue;
+   if(squad.length>1)squad.sort((a,b)=>priority(b)-priority(a)||b.rank-a.rank||a.id-b.id);
+   const keep=squad[0];
+   for(let i=1;i<squad.length;i++){
+    const removed=squad[i];
+    for(const member of attachments.get(removed.id)??[])w.entities.delete(member.id);
+    w.entities.delete(removed.id);
+   }
    if(!keep.bio?.seated||keep.rank<25){
     const healthFraction=keep.hp/keep.maxHp;
     bioBody(keep).seated=true;keep.rank=Math.max(25,keep.rank);w.refreshStats(keep);

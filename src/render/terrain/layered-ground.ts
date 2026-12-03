@@ -1,3 +1,4 @@
+import {terrainSurface} from './pick-surfaces';
 import * as THREE from 'three';
 import {CAMPAIGN_MAP_SIZE,type RadialTerrain} from '../../data/campaign-map';
 import type {TerrainQuery,MapPlacement} from '../../data/map-definition';
@@ -56,7 +57,7 @@ if(visualW[${i}]>0.0){float visualMix${i}=(.24+visualD.a*.76)*${number(l.macro)}
  material.customProgramCacheKey=()=>`original-ground-v2-zero-weight:${theme}:${JSON.stringify(p.layers)}`;
  const geometry=new THREE.PlaneGeometry(size,size,terrain.definition?size:1,terrain.definition?size:1);geometry.rotateX(-Math.PI/2);const positions=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
  for(let i=0;i<positions.count;i++){const x=positions.getX(i),z=positions.getZ(i);positions.setY(i,(options.height?.(x,z)??terrain.height({x,z}))-.018);uv.setXY(i,(x+size/2)/size,(size/2-z)/size);}geometry.computeVertexNormals();geometry.computeBoundingSphere();geometries.push(geometry);
- const ground=new THREE.Mesh(geometry,material);ground.name=terrain.definition?'campaign-traversable-ground':'endless-traversable-ground';
+ const ground=new THREE.Mesh(geometry,material);ground.name=terrain.definition?terrainSurface.campaign:terrainSurface.endless;
  return {ground,stage,updateStage,setBases:(active:boolean)=>{bases.value=Number(active);},setLighting:(_active:{shadow:boolean;contact:boolean})=>{},report:()=>({profile:theme,layers:p.layers.map(l=>({...l})),bases:!!bases.value,independentMipmaps:true,sourceAlphaUsed:false})};
 }
 export const createCampaignGround=(terrain:RadialTerrain,resources:LandscapeResources,options:VisualGroundOptions={})=>createVisualGround(terrain,terrain.recipe.theme,terrain.recipe.seed,resources,options);

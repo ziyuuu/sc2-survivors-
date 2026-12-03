@@ -71,6 +71,10 @@ export function advanceEndlessPacing(state:EndlessState,difficulty:Difficulty,el
 export function endlessSpawnStamp(state:EndlessState,elapsed:number):EnemySpawnStamp {
  const pacing=state.pacing;return {stage:18,progress:1,density:1,endlessSeconds:Math.max(0,elapsed),...pacing?{endlessRound:state.round,endlessGrowthSeconds:60*(state.round-1+Math.max(0,Math.min(1,(elapsed-pacing.roundStart)/pacing.duration)))}:{}};
 }
+export function completedEndlessMinutes(elapsed:number){return Math.floor((elapsed+1e-8)/60);}
+export function validEndlessAwardCursor(cursor:number,minutes:number){
+ return Number.isSafeInteger(minutes)&&minutes>=0&&Number.isSafeInteger(cursor)&&cursor>=0&&cursor<=minutes;
+}
 export function validateEndlessState(state:EndlessState|null){
  if(!state)return;
  if(!Number.isSafeInteger(state.round)||state.round<1||!Number.isFinite(state.startedAt)||state.startedAt<0||![state.elites,state.bosses].every(n=>Number.isSafeInteger(n)&&n>=0)||!state.progress||!state.retry||!['wave','elite','boss'].every(k=>Number.isFinite(state.progress[k as EndlessSource])&&state.progress[k as EndlessSource]>=0&&state.progress[k as EndlessSource]<=1)||!['elite','boss'].every(k=>Number.isFinite(state.retry[k as 'elite'|'boss'])))throw Error('无尽轮次状态无效');

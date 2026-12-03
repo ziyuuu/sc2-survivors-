@@ -60,3 +60,15 @@ test('source upgrades retain per-weapon base/bonus increments and mode research 
  close(SOURCE_RESEARCH_EFFECTS.lurker_deploy.burrowSecondsSubtract,1.5/1.4);close(SOURCE_RESEARCH_EFFECTS.charge.speedAdd,1.125*1.4);
  assert.equal(SOURCE_WEAPON_PATTERNS.hellbat.arcDegrees,45);assert.equal(SOURCE_WEAPON_PATTERNS.thorExplosive.shots,4);
 });
+
+test('empty and future weapon areas do no candidate scans, and all due pulses use one snapshot',()=>{
+ const w=world(),empty=w.expedition.weaponAreas,original=w.entities.values.bind(w.entities);
+ let scans=0;
+ w.entities.values=()=>{scans++;return original();};
+ for(let i=0;i<3600;i++)tickWeaponAreas(w);
+ assert.equal(scans,0);assert.equal(w.expedition.weaponAreas,empty);
+ for(const id of [100,101])empty.push({id,source:0,owner:'terran',points:[{x:2,z:2}],nextIndex:0,next:2,period:1,radius:.2,hits:[],damage:1,bonuses:[]});
+ tickWeaponAreas(w);assert.equal(scans,0);
+ w.time=2;tickWeaponAreas(w);
+ assert.equal(scans,1);assert.equal(w.expedition.weaponAreas.length,0);
+});

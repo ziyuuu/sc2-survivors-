@@ -45,3 +45,17 @@ test('refreshing a source replaces its tick schedule and independent sources ret
  const s=new CombatStatuses(),attach=(source:number,now:number)=>{const status=s.apply(1,source,'corruption',.2,4,now);status.periodic={damage:1,owner:'zerg',interval:1,nextTick:now+1};};attach(2,0);const hits:number[]=[];s.tick(1,t=>hits.push(t.source));attach(2,1);attach(3,1);s.tick(5,t=>hits.push(t.source));assert.equal(hits.filter(id=>id===2).length,5);assert.equal(hits.filter(id=>id===3).length,4);assert.equal(s.count,0);
 });
 test('malformed periodic corrosion is rejected during atomic World restore',()=>{const f=fixture();impact(f);const before=f.w.captureRun();for(const bad of [NaN,-1,Infinity]){const forged=structuredClone(before);forged.statuses.entries[0].periodic!.damage=bad;assert.throws(()=>f.w.restoreRun(forged),/持续腐蚀/);assert.deepEqual(f.w.captureRun(),before);}});
+
+test('periodic recovery validates the saved battle clock before replacing active status and bounds catch-up',()=>{
+ const s=new CombatStatuses(),active=s.apply(1,2,'corruption',.2,4,12);
+ active.periodic={damage:3,owner:'zerg',interval:1,nextTick:13};
+ const good=s.snapshot(),bad=structuredClone(good);bad.entries[0].periodic!.nextTick=11;
+ assert.throws(()=>s.restore(bad,12),/持续腐蚀/);
+ assert.throws(()=>s.restore(good,11),/持续腐蚀/);
+ assert.equal(s.count,1);
+ s.restore(structuredClone(good),12);let damage=0;s.tick(80,(_s,n)=>{damage+=n;});
+ assert.equal(damage,12);assert.equal(s.count,0);
+ const refreshed=s.apply(3,2,'corruption',.2,4,20);refreshed.startsAt=1;
+ refreshed.periodic={damage:2,owner:'zerg',interval:1,nextTick:20};
+ s.restore(structuredClone(s.snapshot()),20);s.tick(24,(_s,n)=>{damage+=n;});assert.equal(damage,22);
+});

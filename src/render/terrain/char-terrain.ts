@@ -1,3 +1,4 @@
+import {terrainSurface} from './pick-surfaces';
 import {ManagedTextureLoader,ManagedGLTFLoader} from '../loaders/managed-textures';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -35,7 +36,7 @@ export async function createTerrain(scene:THREE.Scene,w:World){
    float edge=max(abs(terrainXZ.x),abs(terrainXZ.y));float locked=smoothstep(openHalf-.2,openHalf+.25,edge);
    diffuseColor.rgb*=mix(1.0,0.13,locked);diffuseColor.rgb+=vec3(.2,.08,.015)*(1.0-smoothstep(.04,.18,abs(edge-openHalf)));`);
  };
- const geometry=charGeometry(),ground=new THREE.Mesh(geometry.floor,material);ground.position.y=-.018;scene.add(ground);ground.name='char-traversable-ground';const cliffs=new THREE.Mesh(geometry.cliffs,new THREE.MeshStandardMaterial({map:cliff,normalMap:cliffNormal,emissiveMap:cliffEmissive,emissive:0x6f2410,emissiveIntensity:.25,roughness:.96,side:THREE.DoubleSide,color:0x887b6f,vertexColors:true}));cliffs.name='char-solid-cliff-faces';scene.add(cliffs);
+ const geometry=charGeometry(),ground=new THREE.Mesh(geometry.floor,material);ground.position.y=-.018;scene.add(ground);ground.name=terrainSurface.char;const cliffs=new THREE.Mesh(geometry.cliffs,new THREE.MeshStandardMaterial({map:cliff,normalMap:cliffNormal,emissiveMap:cliffEmissive,emissive:0x6f2410,emissiveIntensity:.25,roughness:.96,side:THREE.DoubleSide,color:0x887b6f,vertexColors:true}));cliffs.name=terrainSurface.cliff;scene.add(cliffs);
  const loader=new ManagedGLTFLoader(),props:THREE.Object3D[]=[];
  for(const [id,placements] of [['model.terrain.rock',w.obstacles.flatMap((o,index)=>{const count=Math.ceil(Math.max(o.w,o.h)/3.2);return Array.from({length:count},(_,i)=>({x:o.x+(o.w>o.h?(i/(count-1)-.5)*(o.w-2):0),z:o.z+(o.h>o.w?(i/(count-1)-.5)*(o.h-2):0),width:3.9,height:1.4+(i%3)*.35,angle:(i+index)*2.399}));})],['model.terrain.wreck',[{x:33,z:14,width:7,height:3,angle:.5}]]] as const){
   const url=assetUrl(id);if(!url)continue;const g=await restoreSc2Materials(await loader.loadAsync(url)),mixer=new THREE.AnimationMixer(g.scene),stand=g.animations.find(c=>/^stand$/i.test(c.name));if(stand){mixer.clipAction(stand).play();mixer.setTime(0);}g.scene.updateMatrixWorld(true);

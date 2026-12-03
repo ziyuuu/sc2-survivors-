@@ -1,13 +1,42 @@
 export type StatusKind='bleed'|'corruption'|'acidArmor'|'neural'|'bloodlust';
 export interface CombatStatus {id:number;target:number;source:number;kind:StatusKind;value:number;startsAt:number;until:number;periodic?:{damage:number;owner:'terran'|'zerg';nextTick:number;interval:1}}
 
+type StatusSnapshot={serial:number;entries:CombatStatus[]};
+const corruptionSeconds=4,epsilon=1e-8;
+// Refresh can keep the current due tick as well as the four ticks in the new window.
+const maximumDueTicks=corruptionSeconds+1;
+const usableSecond=(time:number)=>time>=0&&Number.isSafeInteger(Math.ceil(time));
+
+export function validateCombatStatuses(snapshot:StatusSnapshot,now?:number){
+ if(!snapshot||!Number.isSafeInteger(snapshot.serial)||!Array.isArray(snapshot.entries))throw Error('状态存档无效');
+ for(const status of snapshot.entries){
+  if(!status||!['bleed','corruption','acidArmor','neural','bloodlust'].includes(status.kind)||!Number.isFinite(status.until)||!Number.isFinite(status.value))throw Error('状态存档无效');
+  const p=status.periodic;
+  if(!p)continue;
+  if(status.kind!=='corruption'||p.interval!==1||!Number.isFinite(p.damage)||p.damage<0||!['terran','zerg'].includes(p.owner)||
+     ![status.startsAt,p.nextTick,status.until].every(usableSecond)||status.until<status.startsAt||
+     p.nextTick<status.startsAt+1-epsilon||p.nextTick>status.until+1+epsilon||status.until-p.nextTick>corruptionSeconds+epsilon||
+     (now!==undefined&&(status.startsAt>now+epsilon||p.nextTick>now+1+epsilon||status.until>now+corruptionSeconds+epsilon)))throw Error('持续腐蚀存档无效');
+ }
+}
+
 /** Simulation-time statuses. Refreshing one source does not stack it with itself. */
 export class CombatStatuses {
  private byTarget=new Map<number,Map<string,CombatStatus>>();
  private expiry:{id:number;target:number;until:number;key:string}[]=[];
  private serial=0;
  snapshot(){return {serial:this.serial,entries:[...this.byTarget.values()].flatMap(entries=>[...entries.values()])};}
- restore(snapshot:{serial:number;entries:CombatStatus[]}){if(!snapshot||!Number.isSafeInteger(snapshot.serial)||!Array.isArray(snapshot.entries))throw Error('状态存档无效');this.byTarget.clear();this.expiry=[];this.serial=snapshot.serial;for(const status of snapshot.entries){if(!['bleed','corruption','acidArmor','neural','bloodlust'].includes(status.kind)||!Number.isFinite(status.until)||!Number.isFinite(status.value))throw Error('状态存档无效');const p=status.periodic;if(p&&(status.kind!=='corruption'||![p.damage,p.nextTick,status.startsAt].every(Number.isFinite)||p.damage<0||p.interval!==1||!['terran','zerg'].includes(p.owner)||p.nextTick<status.startsAt+1-1e-8||p.nextTick>status.until+1+1e-8))throw Error('持续腐蚀存档无效');let entries=this.byTarget.get(status.target);if(!entries)this.byTarget.set(status.target,entries=new Map());const key=this.key(status.kind,status.source);entries.set(key,status);this.push({id:status.id,target:status.target,until:status.until,key});}}
+ restore(snapshot:StatusSnapshot,now?:number){
+  validateCombatStatuses(snapshot,now);
+  this.byTarget.clear();this.expiry=[];this.serial=snapshot.serial;
+  for(const status of snapshot.entries){
+   let entries=this.byTarget.get(status.target);
+   if(!entries)this.byTarget.set(status.target,entries=new Map());
+   const key=this.key(status.kind,status.source);
+   entries.set(key,status);
+   this.push({id:status.id,target:status.target,until:status.until,key});
+  }
+ }
  get count(){let n=0;for(const entries of this.byTarget.values())n+=entries.size;return n;}
  private key(kind:StatusKind,source:number){return kind+':'+source;}
  apply(target:number,source:number,kind:StatusKind,value:number,seconds:number,now:number){
@@ -19,7 +48,19 @@ export class CombatStatuses {
  list(target:number,now:number){return [...(this.byTarget.get(target)?.values()??[])].filter(s=>s.until>now);}
  removeTarget(target:number){this.byTarget.delete(target);}
  tick(now:number,damage?:(status:CombatStatus,amount:number,owner:'terran'|'zerg')=>void){
-  if(damage)for(const entries of this.byTarget.values())for(const status of entries.values()){const p=status.periodic;if(p)while(p.nextTick<=Math.min(now,status.until)+1e-8){p.nextTick+=p.interval;damage(status,p.damage,p.owner);}}
+  if(damage)for(const entries of this.byTarget.values())for(const status of entries.values()){
+   const p=status.periodic;
+   if(!p)continue;
+   const dueThrough=Math.min(now,status.until)+epsilon;
+   if(p.nextTick>dueThrough)continue;
+   if(p.interval!==1||!usableSecond(p.nextTick)||Math.min(now,status.until)-p.nextTick>corruptionSeconds+epsilon){
+    delete status.periodic;continue;
+   }
+   for(let i=0;i<maximumDueTicks&&p.nextTick<=dueThrough;i++){
+    p.nextTick+=1;
+    damage(status,p.damage,p.owner);
+   }
+  }
   while(this.expiry.length&&this.expiry[0].until<=now){const top=this.pop()!,entries=this.byTarget.get(top.target);if(!entries)continue;const status=entries.get(top.key);if(status?.id===top.id&&status.until<=now)entries.delete(top.key);if(!entries.size)this.byTarget.delete(top.target);}
  }
  private push(item:{id:number;target:number;until:number;key:string}){const a=this.expiry;let i=a.length;a.push(item);while(i>0){const p=(i-1)>>1;if(a[p].until<=item.until)break;a[i]=a[p];i=p;}a[i]=item;}

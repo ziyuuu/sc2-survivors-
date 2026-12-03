@@ -8,7 +8,7 @@ import {validContentPlan} from '../progression/run-content';
 import {validateDoomsdayCombat} from '../combat/doomsday-state';
 import {ARMED_CARD_BY_ID} from '../../data/terran-armed-support';
 import {validateFunShop} from '../fun-shop/state';
-import {validateEndlessState} from '../../data/endless';
+import {completedEndlessMinutes,validEndlessAwardCursor,validateEndlessState} from '../../data/endless';
 import {validateEndlessStamp} from '../../data/enemy-tuning';
 import {validateTutorialRun} from '../tutorial/types';
 import {validateEventPacing,HORDE_RULES,PICKUP_INTERVAL,validPickupSchedule} from '../field-events/state';
@@ -115,6 +115,8 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
   if(a instanceof Map?!(b instanceof Map):a instanceof Set?!(b instanceof Set):Array.isArray(a)?!Array.isArray(b):a!==null&&a!==undefined&&typeof a!==typeof b)throw Error('续局字段类型错误：'+key);
  }
  validateEndlessState(data.endless);
+ const elapsed=data.endless?data.time-data.endless.startedAt:0;
+ if(elapsed<0||!validEndlessAwardCursor(data.endlessAwardedMinutes,completedEndlessMinutes(elapsed)))throw Error('无尽分钟奖励记录无效');
  if(data.endless?.pacing?.nextWaveIndex!==undefined&&(data.endless.pacing.nextWaveIndex<data.waves.length||!Number.isSafeInteger(data.stageWave)||data.stageWave<0||data.stageWave>data.waves.length))throw Error('无尽波次窗口无效');
  if(!data.specialStages.active)for(const [id,b] of Object.entries(data.expedition.doomsday?.blueprints??{})){if(!b?.order)continue;const j=data.expedition.ledger.find(j=>j.id===b.order!.jobId);if(!j||j.family!==b.family||(b.order.kind==='incoming'?!j.passengers[b.order.passengerIndex]||j.passengers[b.order.passengerIndex].purpose!=='body':j.refit?.cardId!==id||j.refit.target.entityId!==b.order.target.entityId||j.refit.target.bornAt!==b.order.target.bornAt))throw Error('机械图纸工序归属无效');}
  for(const unit of data.entities.values()){validateEndlessStamp(unit.enemySpawn);validateDoomsdayCombat(unit.doomsday);}

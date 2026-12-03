@@ -1,7 +1,8 @@
+import {PROTOSS_SIX} from '../../tools/backend/family-roster.mjs';
 import design from '../../docs/project/protoss-six-units-20261126.json';
 import type {UnitData} from './sc2-units';
 
-export const PROTOSS_SIX=['dark_templar','supplicant','reaver','disruptor','tempest','mothership'] as const;
+export {PROTOSS_SIX} from '../../tools/backend/family-roster.mjs';
 export type ProtossSix=typeof PROTOSS_SIX[number];
 export const protossSix=(id:string):id is ProtossSix=>(PROTOSS_SIX as readonly string[]).includes(id);
 export const protossProfiles=Object.fromEntries(design.units.map(u=>[u.id,u])) as Record<ProtossSix,typeof design.units[number]>;

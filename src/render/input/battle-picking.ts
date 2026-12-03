@@ -1,3 +1,4 @@
+import {pickSurfaces,terrainSurface} from '../terrain/pick-surfaces';
 import * as THREE from 'three';
 import type {World} from '../../simulation/world';
 import type {Body,Point} from '../../simulation/types';
@@ -7,7 +8,7 @@ import {worldUnitsPerPixel} from './pixel-scale';
 export function pickMovement(clientX:number,clientY:number,canvas:HTMLCanvasElement,camera:THREE.Camera,scene:THREE.Scene,world:World):{point:Point}|null {
  const rect=canvas.getBoundingClientRect();if(clientX<rect.left||clientY<rect.top||clientX>rect.right||clientY>rect.bottom)return null;
  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),camera);
- const floors:THREE.Object3D[]=[];scene.traverseVisible(o=>{if(['char-traversable-ground','endless-traversable-ground'].includes(o.name))floors.push(o);});
+ const floors=pickSurfaces(scene,false);
  const hit=ray.intersectObjects(floors,true)[0]?.point??ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
  if(!hit)return null;const point={x:hit.x,z:hit.z};
  return Math.abs(point.x)<world.mapHalf&&Math.abs(point.z)<world.mapHalf&&(!world.terrain?.isOpen||world.terrain.isOpen(point))?{point}:null;
@@ -17,7 +18,7 @@ export function pickMovement(clientX:number,clientY:number,canvas:HTMLCanvasElem
 export function pickBattle(clientX:number,clientY:number,touch:boolean,canvas:HTMLCanvasElement,camera:THREE.Camera,scene:THREE.Scene,world:World):{point:Point;targetId?:number}|null {
  const rect=canvas.getBoundingClientRect();if(clientX<rect.left||clientY<rect.top||clientX>rect.right||clientY>rect.bottom)return null;
  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),camera);
- const terrain:THREE.Object3D[]=[];scene.traverseVisible(object=>{if(['char-traversable-ground','endless-traversable-ground','char-solid-cliff-faces'].includes(object.name))terrain.push(object);});
+ const terrain=pickSurfaces(scene,true);
  const hit=ray.intersectObjects(terrain,true)[0];if(!hit)return null;
  const v=new THREE.Vector3(),box=new THREE.Box3();let best:Body|undefined,depth=Infinity;
  const candidates:Body[]=[...[...(world.specialStages.active?.resources.values()??[])].filter(b=>b.hp>0),...[...world.missions.bodies.values()].filter(b=>!b.resolved&&!b.invulnerable),...world.entities.values(),...[...world.economicTargets.values()].filter(e=>e.status==='active')];if(world.hive)candidates.push(world.hive);
@@ -29,7 +30,7 @@ export function pickBattle(clientX:number,clientY:number,touch:boolean,canvas:HT
  }
  if(best)return {point:{x:best.x,z:best.z},targetId:best.id};
  // A vertical cliff face is not a walkable floor. Do not click through it.
- return hit.object.name==='char-solid-cliff-faces'?null:{point:{x:hit.point.x,z:hit.point.z}};
+ return hit.object.name===terrainSurface.cliff?null:{point:{x:hit.point.x,z:hit.point.z}};
 }
 
 export function pickCarrier(x:number,y:number,canvas:HTMLCanvasElement,camera:THREE.Camera,world:World):number|null {
