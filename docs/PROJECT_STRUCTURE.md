@@ -1,6 +1,6 @@
 # 项目目录与修改边界
 
-核对于 2026-10-27。当前状态见 [完整交接](project/MVP_1_0_HANDOFF_20261029.md)，操作命令见 [根 README](../README.md)。保留既有路径，不为统一模板搬动代码、资源和日期型工具。
+2026-12-03 整理。按工作查[项目目录](project/README.md)，按版本查[看板](project/PERFORMANCE_BOARD.html)，按文件名查[项目文件分类目录](project/PROJECT_FILE_INDEX.md)。运行与构建命令见[根 README](../README.md)。
 
 ~~~text
 星际/
@@ -21,17 +21,17 @@
   tools/                构建、资源流水线、后台及定向复现
   assets/               清单、原始/转换资源；private 不可随意清理
   public/               静态入口资源；assets 为运行时恢复/生成目标
-  deploy/               既有应用基线与 hash 资源；区别当前 V04 分发包
-  sites/                Sites 衍生交付与压缩工具
-    size-optimized-site/ 主仓库跟踪的完整站点/资源快照
-    v04-private-test/   活跃独立站点 Git 仓库；不含于上项的历史
+  deploy/               按渠道保存部署输入、后台契约和带哈希的运行资源
+  sites/                体积优化分支的 Sites 交付与压缩工具
+    size-optimized-site/ 体积优化分支跟踪的正式压缩入口与运行资源
+    v04-private-test/   历史独立站点工作区（如有本地检出）
   preview/              原型源码、源图、受控展示及构建描述混合区
   docs/                 通用资料、生成参考和导航
-    project/            当前交接、看板及日期记录
+    project/            项目首页、分类文件目录、版本看板、设计与交接记录
   reports/
     qa/                 长期简要结论与验证边界
     local/              正在进行的检查/交付和必需输入（Git 忽略）
-  dist/                 当前本地 Web、命名离线版及交付包（Git 忽略）
+  dist/                 可重建的本地 Web、离线版及打包输出（Git 忽略）
   .cache/               提取工具/数据与临时文件，分类核对后清理
   .github/              现有 CI
   dev/                  既有开发辅助；用途见目录 README
@@ -53,12 +53,12 @@
 
 ## 必须区分的文件
 
-- 根 package.json 的开发包版本、deploy/coze 旧基线版本、V04 的应用版本分别有用途；最新交付身份查 V04/V05 的内容哈希。
-- Sites及“体积优化版”分支另有源码/资源身份，当前见[第13版发布记录](project/SITES_QUALITY_DEPLOY_20261028.md)。sites/v04-private-test有独立Git历史，sites/size-optimized-site为跟踪快照；delivery保存资源白名单/交付模式，lib/packed-asset-storage.mjs通过原BUCKET隔离前缀提供资源，原数据库和存档保持。不按目录名删除，不从GitHub推送推断云端更新。
+- 根包版本、应用构建标识与各渠道发布记录分别维护。1.4 两版应用标识和入口见[本地验收](../reports/qa/v14-static-code-fixes-20261203.md)，线上历史和开放验收见[项目看板](project/PERFORMANCE_BOARD.html)。
+- Sites及“体积优化版”分支另有源码/资源身份，该批次见[第13版发布记录](project/SITES_QUALITY_DEPLOY_20261028.md)。sites/v04-private-test有独立Git历史，sites/size-optimized-site为跟踪快照；delivery保存资源白名单/交付模式，lib/packed-asset-storage.mjs通过原BUCKET隔离前缀提供资源，原数据库和存档保持。不按目录名删除，不从GitHub推送推断云端更新。
 - performance-board.json 是任务状态源；HTML/计划表为生成结果。其历史 baseline/scenes 文字不用于覆盖 tasks 的后续事实。
 - src/assets/runtime.generated.ts 和 public/assets 是恢复/生成结果。原始来源可能在 assets/private、assets/generated、preview 的源图目录或 Git LFS，不以扩展名或未跟踪状态判定可删。
 - preview 含真实源码和图稿；tools 中旧脚本是复现方法。整理采用目录说明和索引，保留其引用路径。
-- docs/project 中日期文件是历史证据；旧导航已由本轮短入口替代，整理前全文可从 Git 恢复。
+- 日期文档保留当批决定和证据。两版原导航的文字可在[导航历史](project/PROJECT_NAVIGATION_HISTORY.md)查阅。
 - reports/local 与 dist 的部分文件在历史中曾被跟踪；忽略规则不自动解除跟踪，也不能用一次批量提交处理它们。
 
 ## 清理和验证
