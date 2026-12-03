@@ -52,7 +52,7 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
  let acceptedWorld:World|undefined;
  const saved=isolated?{repository:null,profile:new PermanentProfile(),notice:'',run:null,savedAt:0,equipment:undefined,management:undefined}:await openSaveProfile(factory,(bundle,profile)=>{
   const candidate=makeWorld(profile,bundle.equipment);
-  if(bundle.run)candidate.restoreRun(bundle.run,true);
+  if(bundle.run)candidate.checkArchivedRun(bundle.run);
   acceptedWorld=candidate;
  });
  openingProgress(50);const world=acceptedWorld??makeWorld(saved.profile,saved.equipment);if('tutorialEligible' in saved&&saved.tutorialEligible)world.starship.account.tutorial={status:'eligible',version:3};const session=new RunSession(world,saved.repository,{...saved,memoryOnly:isolated,validatedWorld:acceptedWorld});const controls=new ControlSettings(storage);const view=new BattleRenderer(canvas,world),hud=new HUD(world,view,controls,new HudSettings(storage),!!(options.equipmentAccount&&options.starship)),audio=new AudioEffects(),background=new BackgroundPreparation(),readiness=new AssetReadinessCoordinator(world,view,audio,background);bindBattleView(world,()=>captureBattleView(canvas,view.camera));hud.session=session;hud.readiness=readiness;hud.audio=audio;audio.music.setPhase(world.phase);bindBackgroundMusic(audio.music);bindInterfaceAudio(hud.root,audio);bindInterfaceAudio(document.body,audio,hud.root);hud.downloads.holdOptional=()=>background.suspendOptional();readiness.onChange=()=>hud.update();

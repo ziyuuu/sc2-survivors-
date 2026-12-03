@@ -41,7 +41,7 @@ test('fallback selects a fully restorable map before adopting profile, and prese
  const repo=new SaveRepository({read:async()=>[bad,good,null],commit:async(_raw,expected,options)=>{
   assert.equal(expected,bad);assert.equal(options?.recovering,true);
  }});
- const loaded=await repo.load(b=>{if(b.run)w.restoreRun(b.run,true);});
+ const loaded=await repo.load(b=>{if(b.run)w.checkArchivedRun(b.run);});
  assert.equal(loaded.raw,good);assert.match(loaded.notice,/备份/);
  await repo.commit(good);
 });
@@ -104,4 +104,42 @@ test('P03 target ordering matches original density, weapon DPS and ID, with at m
   finally{Math.hypot=hypot;}
   assert.ok(calls<=n*(n-1)/2+3*n);console.log('P03 '+n+' enemies: '+calls+' distance calls');
  }
+});
+
+test('archive-only startup checks the real map and special state without copying the decoded run',t=>{
+ const w=field(),snapshot=w.captureRun(),profile=w.permanentProfile.exportJSON();
+ const run=readArchive(writeArchive({profile,run:snapshot})).bundle.run!;
+ const clone=t.mock.method(globalThis,'structuredClone');
+ w.checkArchivedRun(run);assert.ok(clone.mock.calls.every(call=>call.arguments[0]!==run));
+ assert.throws(()=>w.checkArchivedRun({...run,map:'old-map'}),/地图/);
+ assert.throws(()=>w.checkArchivedRun({...run,specials:{...run.specials,serial:.5}}),/技能/);
+ assert.equal(w.tick,0);
+});
+
+test('render counters include contact and all postprocessing passes, retaining the last displayed frame during warmup',()=>{
+ const stats={calls:0,triangles:0};
+ const info={autoReset:true,render:stats,reset(){stats.calls=0;stats.triangles=0;}};
+ function draw(faces:number){if(info.autoReset)info.reset();stats.calls++;stats.triangles+=faces;}
+ const view={renderer:{info,getPixelRatio:()=>1},displayedFrame:{calls:0,triangles:0},world:{},sceneShadows:{prepare(){}},preparePresentationSize(){},
+  contact:{render(){draw(10);}},heroComposer:{render(){draw(20);draw(2);}}};
+ const render=(BattleRenderer.prototype as any).renderScene.bind(view);
+ render();assert.deepEqual(view.displayedFrame,{calls:3,triangles:32});assert.equal(info.autoReset,true);
+ view.heroComposer.render=()=>draw(1);
+ render(false);assert.deepEqual(view.displayedFrame,{calls:3,triangles:32});
+ render();assert.deepEqual(view.displayedFrame,{calls:2,triangles:11});
+ view.heroComposer.render=()=>{throw Error('frame aborted');};
+ assert.throws(()=>render(),/frame aborted/);assert.equal(info.autoReset,true);assert.deepEqual(view.displayedFrame,{calls:2,triangles:11});
+});
+
+test('corrupt periodic time is rejected by the archive reader before selecting a healthy backup',async()=>{
+ const w=field(),a=w.allies()[0],status=w.statuses.apply(a.id,a.id,'corruption',.2,4,w.time);
+ status.periodic={damage:2,owner:'zerg',interval:1,nextTick:w.time+1};
+ const run=w.captureRun(),profile=w.permanentProfile.exportJSON(),good=writeArchive({run,profile});
+ const periodic=run.statuses.entries[0];
+ periodic.startsAt+=8;periodic.until+=8;periodic.periodic!.nextTick+=8;
+ const bad=writeArchive({run,profile});
+ assert.throws(()=>readArchive(bad),/持续腐蚀/);
+ const repo=new SaveRepository({read:async()=>[bad,good,null],commit:async()=>{}});
+ const result=await repo.load(bundle=>{if(bundle.run)w.checkArchivedRun(bundle.run);});
+ assert.equal(result.raw,good);assert.match(result.notice,/备份/);
 });

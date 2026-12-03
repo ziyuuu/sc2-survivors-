@@ -1,3 +1,4 @@
+import {PerspectiveCamera,Vector3} from 'three';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -9,15 +10,27 @@ import {readArchive,writeArchive} from '../src/persistence/archive';
 import {formed} from './qa-nine-branches.mts';
 import {startQaReleaseServer} from './qa-release-server.mjs';
 
-function orangeShelf(){
+function highlandParty(w:World){
+ const terrain=w.terrain!;
+ terrain.setStage?.(w.stage);
+ for(let x=-38;x<=38;x++)for(let z=-38;z<=38;z++){
+  if(terrain.height({x,z})<1||!terrain.canOccupy({x,z},2))continue;
+  if(![[-3,0],[3,0],[0,-3],[0,3]].every(([dx,dz])=>terrain.height({x:x+dx,z:z+dz})>.8&&terrain.canOccupy({x:x+dx,z:z+dz},1)))continue;
+  Object.assign(w.anchor,{x,z});w.trail=[{x,z}];
+  for(const u of w.allies()){u.x=x;u.z=z;u.prev={x,z};}
+  return;
+ }
+ throw Error('No traversable elevated site for release check');
+}
+function orangeShelf(highland=false){
  const seed=17,w=new World({seed,waves:false,terrain:campaignTerrain(chooseCampaignMap(seed)),equipmentAccount:newEquipmentAccount(seed)});
  assert.ok(w.start());
  const claim=w.claimBuildChoice.bind(w);let shelf='';
  w.claimBuildChoice=(id,revision,card,hero)=>{
-  if(card==='M-O02')shelf=writeArchive({profile:w.permanentProfile.exportJSON(),run:w.captureRun(),equipment:w.starship.account});
+  if(card==='M-O02'){if(highland)highlandParty(w);shelf=writeArchive({profile:w.permanentProfile.exportJSON(),run:w.captureRun(),equipment:w.starship.account});}
   return claim(id,revision,card,hero);
  };
- formed(w,'doomsday',1,12,{stage:2,families:['marine','reaper','hellion','tank','viking'],seats:[1,0,1,0,0],memberRank:1,heroRank:1,exactOrange:'M-O02'});
+ formed(w,'doomsday',1,12,{stage:highland?14:2,families:['marine','reaper','hellion','tank','viking'],seats:[1,0,1,0,0],memberRank:1,heroRank:1,exactOrange:'M-O02'});
  const snap=readArchive(shelf).bundle.run!;w.restoreRun(snap,true);
  assert.equal(snap.state.expedition.build?.orange,null);
  assert.ok(snap.state.expedition.build?.milestones.some(m=>!m.claimed&&m.offers.includes('M-O02')));
@@ -63,7 +76,45 @@ async function exportAtReward(p:Page){
  const download=p.waitForEvent('download');await action(p,'save-export').click();
  const file=await(await download).path();assert.ok(file);return fs.readFile(file,'utf8');
 }
-async function runEdition(root:string,raw:string,claim:boolean,advance:boolean,label:string,shotDir?:string){
+async function clickHighland(page:Page,raw:string){
+ const run=readArchive(raw).bundle.run!,anchor=run.state.anchor,terrain=campaignTerrain(run.config.campaignMap!);
+ terrain.setStage(run.state.stage+1);
+ await page.waitForFunction(({x,z})=>{
+  const report=(window as any).__SC2_REPORT__(),p=report.camera.target;
+  return Math.hypot(p[0]-x,p[2]-z)<.12 && document.body.dataset.battleActionsReady!=='false' && report.drawCalls>1;
+ },anchor,{timeout:90000});
+ const {rect,pose}=await page.evaluate(()=>{
+  const canvas=document.querySelector<HTMLCanvasElement>('#battle')!;
+  return {rect:canvas.getBoundingClientRect().toJSON(),pose:(window as any).__SC2_REPORT__().camera};
+ });
+ const camera=new PerspectiveCamera(pose.fieldOfViewDegrees,rect.width/rect.height,.1,180);
+ const center=new Vector3(...pose.target),pitch=pose.pitchDegrees*Math.PI/180;
+ camera.position.copy(center).addScaledVector(new Vector3(0,Math.sin(pitch),Math.cos(pitch)),pose.distance);
+ camera.lookAt(center);camera.updateMatrixWorld();
+ const b=pose.bounds;
+ camera.projectionMatrix.elements[8]=1+2*b.left/(b.right-b.left);
+ camera.projectionMatrix.elements[9]=2*b.top/(b.top-b.bottom)-1;
+ for(const [dx,dz] of [[3,0],[-3,0],[0,-3],[0,3]]){
+  const point={x:anchor.x+dx,z:anchor.z+dz},height=terrain.height(point)-.018;
+  const screen=new Vector3(point.x,height,point.z).project(camera);
+  const x=rect.left+(screen.x+1)*rect.width/2,y=rect.top+(1-screen.y)*rect.height/2;
+  if(!await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id==='battle',{x,y}))continue;
+  await page.evaluate(()=>window.addEventListener('pointerdown',()=>{
+   const report=(window as any).__SC2_REPORT__();
+   (window as any).__groundClick={order:report.order,calls:report.drawCalls,triangles:report.triangles};
+  },{once:true}));
+  await page.mouse.click(x,y,{button:'right'});
+  const hit=await page.evaluate(()=>(window as any).__groundClick);
+  assert.ok(hit?.order?.point,'expected a move order from the live battlefield');
+  const error=Math.hypot(hit.order.point.x-point.x,hit.order.point.z-point.z);
+  assert.ok(error<.25,JSON.stringify({point,height,actual:hit.order.point,error}));
+  assert.ok(hit.calls>1&&hit.triangles>2);
+  console.log('Highland click',JSON.stringify({height,error,drawCalls:hit.calls,triangles:hit.triangles}));
+  return;
+ }
+ throw Error('HUD covers all four test points');
+}
+async function runEdition(root:string,raw:string,claim:boolean,advance:boolean,label:string,shotDir?:string,highland=false){
  const release=JSON.parse(await fs.readFile(path.join(root,'web-release.json'),'utf8'));
  const server=await startQaReleaseServer(root);let browser;
  try{
@@ -85,6 +136,7 @@ async function runEdition(root:string,raw:string,claim:boolean,advance:boolean,l
     await action(p,'skip').click();await ready(p,false);
     await p.waitForFunction(({stage,tick})=>{const r=(window as any).__SC2_REPORT__();return r.phase==='battle'&&r.stage===stage+1&&r.time>tick/60+.030;},grant,{timeout:180000});
     const battle=await report(p);assert.deepEqual(battle?.errors,[]);console.log(label,'next battle',JSON.stringify({stage:battle?.stage,time:battle?.time,trackedBytes:battle?.bytes}));
+    if(highland)await clickHighland(p,own);
     if(shotDir)await p.screenshot({path:path.join(shotDir,label+'.png'),timeout:60000});
     await title();await action(p,'menu-new').waitFor();
     await p.evaluate(()=>new Promise<void>(ok=>setTimeout(()=>requestAnimationFrame(()=>ok()),2200)));
@@ -94,7 +146,11 @@ async function runEdition(root:string,raw:string,claim:boolean,advance:boolean,l
   }catch(e){console.error(label,await report(p).catch(()=>null),(await p.locator('body').innerText().catch(()=>'')).slice(-700));throw e;}
  }finally{await browser?.close();await server.close();}
 }
-if(process.argv[2]==='fixture'){console.log('Validated pre-claim archive:',Buffer.byteLength(orangeShelf()));}
+if(process.argv[2]==='highland'){
+ const [, , ,root,label,shots]=process.argv;assert.ok(root&&label);
+ if(shots)await fs.mkdir(shots,{recursive:true});
+ await runEdition(root,orangeShelf(true),true,true,label,shots,true);
+}else if(process.argv[2]==='fixture'){console.log('Validated pre-claim archive:',Buffer.byteLength(orangeShelf()));}
 else{
  const [original,packed,shots]=process.argv.slice(2);assert.ok(original&&packed,'Supply original Web and packed public directories');
  if(shots)await fs.mkdir(shots,{recursive:true});

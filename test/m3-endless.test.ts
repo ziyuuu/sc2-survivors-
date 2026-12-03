@@ -49,3 +49,21 @@ test('unsupported endless snapshots are rejected without remapping',async()=>{
  const raw=writeArchive({profile:w.permanentProfile.exportJSON(),run});assert.throws(()=>readArchive(raw),/版本不兼容/);
  const backend:SaveBackend={read:async()=>[raw,null,null],commit:async()=>{}};const loaded=await new SaveRepository(backend).load();assert.equal(loaded.bundle,null);assert.match(loaded.notice,/当前版本/);
 });
+
+test('minute rewards reject invalid cursors and pay a legitimate backlog once across reload',()=>{
+ const w=prepared();enter(w);
+ const profile=w.permanentProfile.exportJSON(),initial=w.captureRun(),principal=w.permanentProfile.balance;
+ for(const cursor of [-1,.5,1]){
+  initial.state.endlessAwardedMinutes=cursor;
+  assert.throws(()=>readArchive(writeArchive({profile,run:initial})),/无尽分钟奖励/);
+  assert.throws(()=>w.restoreRun(initial),/无尽分钟奖励/);
+ }
+ w.time+=12*60;w.tick=Math.round(w.time*60);w.step();
+ assert.equal(w.endlessAwardedMinutes,8);
+ assert.equal(w.permanentProfile.balance,principal+8);
+ const saved=readArchive(writeArchive({profile:w.permanentProfile.exportJSON(),run:w.captureRun()})).bundle;
+ w.restoreRun(saved.run!);w.paused=false;w.step();w.step();
+ assert.equal(w.endlessAwardedMinutes,12);assert.equal(w.permanentProfile.balance,principal+12);
+ w.endlessAwardedMinutes=-1;w.step();
+ assert.equal(w.endlessAwardedMinutes,12);assert.equal(w.permanentProfile.balance,principal+12);
+});

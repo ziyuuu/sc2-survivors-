@@ -1,3 +1,4 @@
+import {placePooledSprite} from './overlay-instances';
 import {ManagedTextureLoader} from '../loaders/managed-textures';
 import * as THREE from 'three';
 import {assetUrl} from '../../assets/manifest';
@@ -27,7 +28,8 @@ export class EliteSupportEffects {
   let links=0,shells=0,clouds=0,nodes=0;this.fogCount=0;this.fogMaterial.uniforms.clock.value=w.time;
  this.bioFog.uniforms.clock.value=w.time;
  for(const field of w.expedition?.bio?.fields??[])if(field.kind==='cloud'&&visible(field)){this.fogCount++;for(let i=0;i<3;i++){let mesh=this.fogs[clouds++];if(!mesh){mesh=new THREE.Mesh(this.plane,this.bioFog);this.group.add(mesh);this.fogs.push(mesh);}mesh.material=this.bioFog;mesh.position.set(field.x,(w.terrain?.height(field)??0)+.28+i*.25,field.z);mesh.quaternion.copy(camera.quaternion);mesh.scale.set(field.radius*2-i*.25,field.radius-i*.17,1);mesh.renderOrder=3;mesh.visible=true;}}
- const sprite=(p:THREE.Vector3,size:number,medical=false)=>{let m=this.nodes[nodes++];if(!m){m=new THREE.Sprite(this.flareMaterial);this.group.add(m);this.nodes.push(m);}m.material=medical?this.healMaterial:this.flareMaterial;m.position.copy(p);m.scale.setScalar(size);m.visible=true;};
+ const sprite=(p:THREE.Vector3,size:number,medical=false)=>
+  placePooledSprite(this.group,this.nodes,nodes++,medical?this.healMaterial:this.flareMaterial,p,size);
   for(const u of w.entities.values())if(u.hp>0&&visible(u)&&u.owner==='terran'&&!!u.eliteId&&['medivac','science_vessel'].includes(u.unitType)&&!u.heroId)for(const id of u.healTargets??[]){const target=w.entities.get(id);if(!target?.hp||!visible(target))continue;if(u.unitType==='science_vessel'){this.fogCount++;const height=target.flying?AIR_HEIGHT:.15;for(let i=0;i<3;i++){let fog=this.fogs[clouds++];if(!fog){fog=new THREE.Mesh(this.plane,this.fogMaterial);this.group.add(fog);this.fogs.push(fog);}fog.material=this.fogMaterial;fog.position.set(target.x+Math.sin(w.time*.4+i)*.12,height+.35+i*.35,target.z+Math.cos(w.time*.3+i)*.12);fog.quaternion.copy(camera.quaternion);fog.scale.set(2.6-i*.35,1.8-i*.15,1);fog.renderOrder=3;fog.visible=true;}for(let i=0;i<(this.quality==='low'?2:6);i++){const angle=i*2.399+w.time*.7,r=.25+(i%3)*.18;sprite(new THREE.Vector3(target.x+Math.sin(angle)*r,height+.25+((w.time*.35+i*.19)%1.2),target.z+Math.cos(angle)*r),.09);}continue;}
  // The original Medivac effect owns this actual recipient link.
   }

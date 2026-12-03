@@ -28,7 +28,7 @@ import {statLoss as plagueLoss,bonus as plagueBonus} from './combat/plague-ledge
 import {evolutionCue,noteEvolutionInjury} from './combat/evolution-presentation';
 import {traitValue} from './combat/evolution-traits';
 import {alienAttack,alienDeath,spawnAlien,sharedHit} from './combat/evolution-orange';
-import {chargeEvolutionRound,recordArcHit,captureArc,observeArc,submitArc,evolutionShot,tickEvolution,bufferHit,combatCredit,evolutionDeath} from './combat/evolution-combat';
+import {chargeEvolutionRound,recordArcHit,captureArc,observeArc,submitArc,evolutionShot,tickEvolution,bufferHit,combatCredit,evolutionDeath,recordRepair} from './combat/evolution-combat';
 import {eligible as evoMember} from './combat/evolution-members';
 import {value as evoValue,evoBody} from './combat/evolution-state';
 import {swarmCanCross,swarmContactScale,swarmContactSpan,swarmIgnoresPair,swarmSize} from './combat/zerg-swarm-density';
@@ -37,7 +37,7 @@ import {doomsdayShotStyle,doomsdayRefitStyle,phaseArmorOrigin} from './combat/do
 import {giantFireBlocked,fireDoomsdayOrange,tickDoomsdayGiants} from './combat/doomsday-orange';
 import {dualViking,tickDoomsdayDual} from './combat/doomsday-dual';
 import {mechanicalCapBonus,mechanicalGrowth,mechanicalMemberCap,reconcileMechanicalRecruits} from './combat/doomsday-growth';
-import {doomsdayFuryFraction,tickDoomsdayNodes} from './combat/doomsday-nodes';
+import {doomsdayFuryFraction,tickDoomsdayNodes,doomsdayRepaired} from './combat/doomsday-nodes';
 import {resolveMechanicalTank,scheduleDoomsdayWeapon,tickDoomsdayTurrets,doomsdaySlow,chargeDoomsdayCapacitor} from './combat/doomsday-weapons';
 import {reconcileGundam,recordGundamDeath} from './combat/doomsday-gundam';
 import {reconcileDoomsdayRefits} from './combat/doomsday-refits';
@@ -105,7 +105,7 @@ import {equipmentPhase} from './starship/phase';
 import {quickEquip} from './starship/quick-equip';
 import {refreshEquippedBodies} from './starship/runtime';
 import {equipmentValue,equipmentRosterMember,equipmentWorkerRescue,equipmentPickupFactor,equipmentStageReward,beginEquipmentWindow,equipmentRefreshPrice} from './starship/modules';
-import {rememberObservationSource,observeDamage,observeAmount,observeRecovery} from './observation';
+import {rememberObservationSource,observeDamageAmount,observeAmount} from './observation';
 import {revisedProtossElite,protossEliteMainFactor,protossEliteAfterHit,fireProtossElite,tickProtossElite,tickProtossEliteState,protossEliteDebuff,protossEliteDefense,protossEliteAfterDamage} from './combat/protoss-elite-runtime';
 import {compositeHeroDebuff,compositeEliteDebuff,teamWeaponLeech,tickTeamAuras,observeTeamAuraSource} from './combat/team-auras';
 import {revisedZergElite,zergEliteMainFactor,zergEliteAfterHit,zergEliteCanFire,fireZergElite,tickZergElite,tickZergEliteState,zergEliteDebuff,zergEliteDefense,zergEliteRedirect,zergEliteAfterDamage,zergEliteDeath,zergEliteBile,pruneZergEliteState} from './combat/zerg-elite-runtime';
@@ -138,7 +138,7 @@ import {absorbSwarmShells,expireSwarmBody,onSwarmFormalDeath,rebaseSwarmStage,sw
 import {captureSwarmAttack,onSwarmEnemyDeath,onSwarmResolvedHit,type SwarmAttackOrigin} from './combat/zerg-swarm-spores';
 import {createPair,joinPair,pairFor,rosterMembers,syncPair,notePairDeath,tickBroods,tickQueenInjection} from './zerg-brood';
 import {canReceiveRecovery} from './combat/support-targets';
-import {nextEndlessExpansion} from '../data/endless';
+import {completedEndlessMinutes,validEndlessAwardCursor,nextEndlessExpansion} from '../data/endless';
 import {RESCUE_PRESENTATION} from '../data/economy';
 import {dropBossLoot,collectBossLoot,recoverBossLoot,settlePendingLoot,clearUnitArrivals,planFirstBossLoot} from './boss-loot';
 import {tickMainHive} from './combat/main-hive';
@@ -204,7 +204,7 @@ import {spend} from './rules.mjs';
 import {distance,angleDelta,turn,translate,locomote,steerGoal,clearLine,blocked} from './movement/steering';
 import {tickCliffTraversal,tickZealotCharge} from './movement/native-traversal';
 import {bioBody,bioStimCost,bioStimFactor,bioArmorFactor,bioDamageFactor} from './combat/bio-runtime';
-import {bioNativeFactor,bioNativeHit,bioTickCombat,bioAfterDamage,bioOnEnemyDeath} from './combat/bio-combat';
+import {bioNativeFactor,bioNativeHit,bioTickCombat,bioAfterDamage,bioOnEnemyDeath,bioActivity,bioRecovered} from './combat/bio-combat';
 import {bioLifeTick,bioSpecialAction,bioDeath,bioLethal,bioFollowerStats,bioDodge,bioEnemySpeed,bioJungleGrowth} from './combat/bio-life';
 import {hasCombatPotential} from './combat/combat-presence';
 import {incomeFactor,type Difficulty} from '../data/stages';
@@ -335,13 +335,13 @@ export class World extends RunState {
   this.terrain=this.initialTerrain;this.obstacles=[...this.initialObstacles];this.difficulty=difficulty;this.rngState=this.seed;this.autoWaves=this.configuredWaves;
   this.enemySpecials=new EnemySpecials(this);this.initializeRun();this.changed();
  }
- private mapIdentity(terrain=this.terrain){return terrain instanceof FlatTerrain?FlatTerrain.id:terrain?.definition?terrain.definition.source.sha256:terrain?'builtin-char-v1':'none';}
+ private mapIdentity(terrain:TerrainQuery|undefined){return terrain instanceof FlatTerrain?FlatTerrain.id:terrain?.definition?terrain.definition.source.sha256:terrain?'builtin-char-v1':'none';}
  get diagnosticRun(){return this.sandbox||!this.autoWaves;}
  captureRun():RunSnapshot {
   if(this.specialStages.active)throw Error('特殊关使用进入前的关间检查点，返回后在下一次关间保存');
   if(!this.runId||this.phase==='menu')throw Error('尚未开始战局');
   if(!this.runConfig)throw Error('战局配置缺失');
-  const state=selectRunData(this);const snap:RunSnapshot=structuredClone({schema:RUN_SCHEMA,rules:RUN_RULES,config:this.runConfig,map:this.mapIdentity(),seed:this.runConfig.seed,autoWaves:this.autoWaves,sandbox:this.sandbox,state,statuses:this.statuses.snapshot(),specials:this.enemySpecials.snapshot(),...(this.starship.enabled?{starship:captureStarship(this.starship,state,this.terrain)}:{})});
+  const state=selectRunData(this);const snap:RunSnapshot=structuredClone({schema:RUN_SCHEMA,rules:RUN_RULES,config:this.runConfig,map:this.mapIdentity(this.terrain),seed:this.runConfig.seed,autoWaves:this.autoWaves,sandbox:this.sandbox,state,statuses:this.statuses.snapshot(),specials:this.enemySpecials.snapshot(),...(this.starship.enabled?{starship:captureStarship(this.starship,state,this.terrain)}:{})});
   if(snap.state.expedition.archaeology){snap.state.expedition.archaeology.log=[];snap.state.expedition.archaeology.navigation=capturePsiNavigation(this);}
   if(snap.state.expedition.unity){const unity=snap.state.expedition.unity;unity.log=[];
    if(unity.echoes.length||unity.spirits.length||unity.beam)unity.navigation=capturePsiNavigation(this);else delete unity.navigation;
@@ -349,25 +349,37 @@ export class World extends RunState {
   if(snap.state.expedition.psionic?.ranks['PSI-O01'])snap.state.expedition.psionic.navigation=capturePsiNavigation(this);
   return snap;
  }
- /** Validate detached state before touching the live World or its listeners. */
- restoreRun(snapshot:RunSnapshot,validateOnly=false){
-  if(this.starship.enabled&&!snapshot?.starship)throw Error('此存档不含旗舰装备；请保留原档并使用对应版本');
-  snapshot=migrateRun(snapshot);
-  if(snapshot?.schema!==RUN_SCHEMA||snapshot.rules!==RUN_RULES)throw Error('续局版本不兼容；请使用对应版本或保留导出档案');
+ private resolveRunTerrain(snapshot:RunSnapshot){
+  if(this.starship.enabled&&!snapshot.starship)throw Error('此存档不含旗舰装备；请保留原档并使用对应版本');
   const campaign=snapshot.config?.mapId===CAMPAIGN_MAP_ID?campaignTerrain(snapshot.config.campaignMap!):this.initialTerrain;
   if(!Number.isSafeInteger(snapshot.seed)||snapshot.config?.seed!==snapshot.seed||snapshot.config.rulesId!==RUN_RULES||snapshot.config.campaignId!=='campaign-18'||!['campaign-kairos-v1',CAMPAIGN_MAP_ID].includes(snapshot.config.mapId)||snapshot.config.mapHash!==this.mapIdentity(campaign)||snapshot.sandbox!==this.sandbox||typeof snapshot.autoWaves!=='boolean')throw Error('续局运行配置不兼容');
-  const fresh=new RunState();validateRunData(snapshot.state,fresh,snapshot.starship);
   if(!snapshot.state.runConfig||JSON.stringify(snapshot.config)!==JSON.stringify(snapshot.state.runConfig)||snapshot.config.difficulty!==snapshot.state.difficulty||snapshot.config.race!==snapshot.state.expedition.race)throw Error('续局配置与状态不一致');
   const terrain=snapshot.state.battlefield.mode==='endless'?this.endlessTerrain:campaign;
   if((!terrain&&!this.sandbox)||snapshot.map!==this.mapIdentity(terrain)||snapshot.state.battlefield.mapHash!==snapshot.map)throw Error('续局地图版本不匹配');
-  const data=structuredClone(snapshot),statuses=new CombatStatuses(),specials=new EnemySpecials(this);
-  restoreArmedShieldRecords(data.state.expedition.support.armed,data.state.tick);
+  const expedition=snapshot.state.expedition;
+  const navigation=expedition.archaeology?.navigation??expedition.unity?.navigation??expedition.psionic?.navigation;
+  if(navigation!==undefined&&!validPsiNavigation(navigation))throw Error('量子小队接敌路线无效');
+  return {campaign,terrain};
+ }
+ /** Called synchronously on a freshly decoded readArchive result, before selecting a save slot. */
+ checkArchivedRun(snapshot:RunSnapshot){
+  this.resolveRunTerrain(snapshot);
+  new EnemySpecials(this).restore(snapshot.specials);
+ }
+ /** Validate detached state before touching the live World or its listeners. */
+ restoreRun(snapshot:RunSnapshot,validateOnly=false){
+  snapshot=migrateRun(snapshot);
+  if(snapshot?.schema!==RUN_SCHEMA||snapshot.rules!==RUN_RULES)throw Error('续局版本不兼容；请使用对应版本或保留导出档案');
+  const fresh=new RunState();validateRunData(snapshot.state,fresh,snapshot.starship);
+  const {campaign,terrain}=this.resolveRunTerrain(snapshot);
+  // A validation-only call never mutates the snapshot or installs a runtime in the World.
+  const data=validateOnly?snapshot:structuredClone(snapshot),statuses=new CombatStatuses(),specials=new EnemySpecials(this);
   const equipment=data.starship?restoreStarship(data.starship,terrain):undefined;
   if(equipment&&(equipment.account.run?.id!==data.state.runId||equipment.account.run.race!==data.config.race))throw Error('装备与战局身份不一致');
+  statuses.restore(data.statuses,data.state.time);specials.restore(data.specials);if(validateOnly)return;
+  restoreArmedShieldRecords(data.state.expedition.support.armed,data.state.tick);
   const psiNav=data.state.expedition.archaeology?.navigation??data.state.expedition.unity?.navigation??data.state.expedition.psionic?.navigation;
-  if(psiNav!==undefined&&!validPsiNavigation(psiNav))throw Error('量子小队接敌路线无效');
   if(data.state.expedition.psionic)delete data.state.expedition.psionic.navigation;
-  statuses.restore(data.statuses);specials.restore(data.specials);if(validateOnly)return;
   // Earlier swarm strikes saved a visual as a second bile attack with no caster.
   if(data.config.race==='zerg')data.state.effects=data.state.effects.filter(fx=>fx.kind!=='bile'||fx.source!==0||fx.owner!=='terran');
   const swarm=data.state.expedition.zergSwarm;
@@ -640,7 +652,7 @@ export class World extends RunState {
    if(fort.kind==='bunker'){let target:Body|undefined,closest=Infinity;this.hash.query(fort,12,b=>{if(b.owner!=='zerg'||b.hp<=0)return;const d=distance(fort,b);if(d>10+b.unitRadius||d>=closest||this.terrain&&!this.terrain.lineOfFire(fort,b,false,b.flying))return;target=b;closest=d;},'zerg');
     fort.nextActionAt=this.time+.8;if(target){this.hit(target,18,[],1,'terran');this.effect('shot',fort,target,.1,.16);this.stats.shots++;}
    }else {const damaged:Body[]=[...this.fortifications.values(),...this.allies().filter(u=>canReceiveRecovery(u)&&u.attributes.includes('Mechanical'))].filter(b=>b.id!==fort.id&&b.hp>0&&b.hp<b.maxHp&&distance(fort,b)<=6+b.unitRadius&&(!this.terrain||this.terrain.lineOfFire(fort,b)));
-    damaged.sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id-b.id);const patient=damaged[0];fort.nextActionAt=this.time+.2;if(patient){const healed=Math.min(patient.maxHp-patient.hp,2.4);patient.hp+=healed;this.stats.healed+=healed;observeRecovery(this,undefined,patient,healed);this.effect('heal',fort,patient,.1,.2);}
+    damaged.sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id-b.id);const patient=damaged[0];fort.nextActionAt=this.time+.2;if(patient){const healed=Math.min(patient.maxHp-patient.hp,2.4);patient.hp+=healed;this.stats.healed+=healed;this.recordCombatRecovery(undefined,patient,healed);this.effect('heal',fort,patient,.1,.2);}
    }
   }
  }
@@ -966,6 +978,22 @@ export class World extends RunState {
  hitOverTime(target:Body,damage:number,bonuses:{attribute:string;amount:number}[],hits:number,owner:Body['owner'],minimum:number,penetration:number,source?:number){
   this.hit(target,damage,bonuses,hits,owner,minimum,penetration,source,false,false,0,false,false,false,{dot:true});
  }
+ recordCombatDamage(target:Body,owner:string,sourceId:number|undefined,life:number,shield:number,overkill=0){
+  if(owner!=='terran'||target.owner!=='zerg'||this.economicTargets.has(target.id))return;
+  if(this.expedition.evolution)combatCredit(this,sourceId===undefined?undefined:this.entities.get(sourceId),target,life+shield);
+  const amount=Math.max(0,life)+Math.max(0,shield);
+  bioActivity(this,sourceId,target,amount);
+  observeDamageAmount(this,sourceId,amount,target,overkill);
+ }
+ recordCombatRecovery(source:Entity|number|string|undefined,target:Body,life:number,shield=0,pulse=false){
+  if(target.owner!=='terran')return;
+  if(this.expedition.evolution&&'unitType' in target)recordRepair(this,target as Entity,source,life);
+  bioActivity(this,source,target,life,true);
+  if(this.expedition.bio&&'unitType' in target)bioRecovered(this,target as Entity,life,pulse);
+  doomsdayRepaired(this,source,target,life);
+  observeAmount(this,source,'healed',life);
+  observeAmount(this,source,'shieldRestored',shield);
+ }
  hit(target:Body,damage:number,bonuses:{attribute:string;amount:number}[]=[],hits=1,sourceOwner:'terran'|'zerg'='terran',minimum=.5,armorPenetration=0,sourceId?:number,forced=false,transferred=false,shieldBonus=0,ordinaryWeapon=false,shieldOnly=false,banelingExplosion=false,impact?:{areaRoot?:string;direct?:boolean;outer?:boolean;dot?:boolean;trueDamage?:boolean;ignoreMitigation?:boolean;derived?:boolean;swarmOrigin?:SwarmAttackOrigin;infestation?:NonNullable<ZergSixState['infections']>[number]}){
   if((target as Entity).temporaryKind==='shop-nydus'||(target as Entity).zergSix?.temp?.kind==='converted')return;
   if(target.owner!==sourceOwner&&!forced&&!transferred){
@@ -1037,7 +1065,7 @@ export class World extends RunState {
     b.traitShield=shield*friendly.maxHp;b.cooldowns.traitShieldEnd=this.time+3;b.cooldowns.aberrationShield=this.time+20-2*((state.ranks[state.digestion.find(d=>d.family==='aberration')?.source==='N04'?'EVO-N04':'EVO-N01']??1)-1);this.visual('barrier-start',friendly);
    }
   }
-  if(target.owner!==sourceOwner&&!forced&&!transferred&&'velocity' in target)recordZergSixHit(this,target as Entity,settledLife);armedFortDamage(this,target,settledLife);if(settledLife>0&&'unitType'in target)recordArmedDamageProc(this,target as Entity);this.stats.damage+=settledLife;preventDiagnosticDeath(this,target,before,total);if(!shared)settledLife=Math.max(0,before-target.hp);observeDamage(this,target,sourceOwner,sourceId,settledLife,beforeShield-('shield' in target?Number(target.shield??0):0),Math.max(0,total-before));const burnExecute=sourceOwner==='terran'&&target.owner==='zerg'&&armorPenetration>=1&&!forced&&equipmentTrueDamageReceived(this,target,settledLife);if(sourceOwner!==target.owner)zergEffectiveDamage(this,sourceId,Math.max(0,settledLife));
+  if(target.owner!==sourceOwner&&!forced&&!transferred&&'velocity' in target)recordZergSixHit(this,target as Entity,settledLife);armedFortDamage(this,target,settledLife);if(settledLife>0&&'unitType'in target)recordArmedDamageProc(this,target as Entity);this.stats.damage+=settledLife;preventDiagnosticDeath(this,target,before,total);if(!shared)settledLife=Math.max(0,before-target.hp);this.recordCombatDamage(target,sourceOwner,sourceId,settledLife,beforeShield-('shield' in target?Number(target.shield??0):0),Math.max(0,total-before));const burnExecute=sourceOwner==='terran'&&target.owner==='zerg'&&armorPenetration>=1&&!forced&&equipmentTrueDamageReceived(this,target,settledLife);if(sourceOwner!==target.owner)zergEffectiveDamage(this,sourceId,Math.max(0,settledLife));
   if(sourceOwner!==target.owner&&attacker&&(settledLife>0||beforeShield>('shield'in target?Number(target.shield??0):0)))this.starship.numbers.set('last-dealt:'+attacker.id,this.time);if(ordinaryWeapon&&attacker&&sourceOwner!==target.owner){teamWeaponLeech(this,attacker,Math.max(0,settledLife));equipmentWeaponLeech(this,attacker,Math.max(0,settledLife));}if(friendly&&!forced)equipmentDamageTaken(this,friendly,Math.max(0,settledLife)+Math.max(0,beforeShield-('shield'in target?Number(target.shield??0):0)));
   if(friendly&&!forced&&!transferred)protossEliteAfterDamage(this,friendly,beforeShield);
   if(friendly)zergEliteAfterDamage(this,friendly,attacker,Math.max(0,settledLife),forced,transferred);
@@ -1052,7 +1080,7 @@ export class World extends RunState {
    else if(!friendly.heroId&&!friendly.eliteId&&friendly.lastStandStage!==this.stage&&this.talent('last_stand')){friendly.lastStandStage=this.stage;friendly.lastStandUntil=this.time+(this.talent('last_stand')===1?10:18);friendly.hp=1;}
   }
   if(friendly&&!forced)equipmentProtect(this,friendly);
-  if(friendly&&this.expedition.archaeology&&!forced&&!transferred){if(friendly.hp<=0)shrineSave(this,friendly);ancientDamaged(this,friendly,before,beforeShield,!impact?.dot&&!impact?.derived);}if(burnExecute&&target.hp>0){const executed=target.hp;target.hp=0;this.stats.damage+=executed;observeDamage(this,target,sourceOwner,sourceId,executed,0);}
+  if(friendly&&this.expedition.archaeology&&!forced&&!transferred){if(friendly.hp<=0)shrineSave(this,friendly);ancientDamaged(this,friendly,before,beforeShield,!impact?.dot&&!impact?.derived);}if(burnExecute&&target.hp>0){const executed=target.hp;target.hp=0;this.stats.damage+=executed;this.recordCombatDamage(target,sourceOwner,sourceId,executed,0);}
   if(friendly&&!forced&&!transferred){doomsdayAfterDamage(this,friendly,Math.max(0,before-target.hp));chargeDoomsdayCapacitor(this,friendly,Math.max(0,before-target.hp));}
   if(friendly&&!forced&&!transferred){bioLethal(this,friendly);bioAfterDamage(this,friendly,attacker,Math.max(0,before-friendly.hp),impact?.direct??ordinaryWeapon);}
   if(this.expedition.plague&&'unitType' in target&&!forced){
@@ -1520,7 +1548,17 @@ export class World extends RunState {
  airlift(){if(specialMovementOnly(this))return false;return prepareTransfer(this,defaultTalentTransferTarget(this));}
  step(){if(this.phase!=='battle'||this.paused||this.requiresPlayerDecision)return;if(specialBeforeStep(this))return;if(this.expedition.bossLootQueue.length)this.atomicMutation(()=>settlePendingLoot(this));const dt=TUNING.step;this.tick++;this.time=this.tick*dt;this.stageElapsed+=dt;this.statuses.tick(this.time,(status,amount,owner)=>{const target=this.entities.get(status.target);if(target&&target.hp>0&&!target.heldBy&&(funRelation(this,this.entities.get(status.source),target,owner,status.source)??target.owner!==owner))this.hit(target,amount,[],1,owner,0,1,status.source,false,false,0,false,false,false,{dot:true});});
   if(this.talentTransferPlan&&this.time+1e-8>=this.talentTransferPlan.readyAt)finishTransfer(this);
-  if(this.endless&&this.runId){const minutes=Math.floor((this.endlessElapsed+1e-8)/60);while(this.endlessAwardedMinutes<minutes){this.endlessAwardedMinutes++;this.awardPermanentResource(this.runId+':endless:'+this.endlessAwardedMinutes,talentPointsForEndlessMinute(this.difficulty));}}
+  if(this.endless&&this.runId){
+   const minutes=completedEndlessMinutes(this.endlessElapsed);
+   if(Number.isSafeInteger(minutes)&&minutes>=0){
+    if(!validEndlessAwardCursor(this.endlessAwardedMinutes,minutes))this.endlessAwardedMinutes=minutes;
+    const due=Math.min(8,minutes-this.endlessAwardedMinutes);
+    for(let i=0;i<due;i++){
+     this.endlessAwardedMinutes++;
+     this.awardPermanentResource(this.runId+':endless:'+this.endlessAwardedMinutes,talentPointsForEndlessMinute(this.difficulty));
+    }
+   }
+  }
   if(this.scheduledStage!==this.stage)this.prepareStage();const direction=this.updateCommand(dt),mag=Math.hypot(direction.x,direction.z);this.marchDirection={x:direction.x/Math.max(1,mag),z:direction.z/Math.max(1,mag)};if(mag>.01){this.anchorMovingFor+=dt;this.anchorStoppedFor=0;}else {this.anchorStoppedFor+=dt;this.anchorMovingFor=0;}if(mag>.01){const speed=TUNING.anchorSpeed*(this.time<this.dashUntil?1.65:1);this.anchor.facing=turn(this.anchor.facing,Math.atan2(direction.x,direction.z),5*dt);const delta={x:direction.x/Math.max(1,mag)*speed*dt,z:direction.z/Math.max(1,mag)*speed*dt},half=this.sandbox&&!this.specialStages.active?TUNING.worldHalf:this.mapHalf;if(Math.hypot(this.input.x,this.input.z)>.01)translateControlAnchor(this.anchor,delta,half,this.terrain);else translate(this.anchor,delta,.8,false,this.obstacles,half,this.terrain);}
   constrainSpecialAnchor(this);
   if(distance(this.anchor,this.trail.at(-1)!)>.8)this.trail.push({x:this.anchor.x,z:this.anchor.z});

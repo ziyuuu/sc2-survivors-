@@ -1,8 +1,9 @@
+import {ZERG_SIX} from '../../tools/backend/family-roster.mjs';
 import config from '../../docs/project/zerg-six-design-20261120.json';
 import type {UnitData} from './sc2-units';
 
 /** Ordinary campaign families and their temporary combat bodies. */
-export const ZERG_SIX = ['aberration','devourer','infestor','swarm_host','viper','brood_lord'] as const;
+export {ZERG_SIX} from '../../tools/backend/family-roster.mjs';
 export type ZergSixFamily = typeof ZERG_SIX[number];
 export type ZergSixChild = 'zerg_locust' | 'zerg_broodling';
 export type ZergSixBody = ZergSixFamily | ZergSixChild;

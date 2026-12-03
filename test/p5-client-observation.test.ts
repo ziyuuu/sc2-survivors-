@@ -1,3 +1,6 @@
+import {ALL_FAMILIES,EVOLVED_FAMILIES} from '../src/data/races';
+import {IDENTITIES,validateSummary} from '../tools/backend/contracts.mjs';
+import {validateSummary as validateDeployedSummary} from '../deploy/coze/backend/contracts.mjs';
 import {initializeCarrierSubsystem,ownedInterceptors} from '../src/simulation/combat/carriers';
 import {test} from 'node:test';import assert from 'node:assert/strict';import {randomUUID,randomBytes} from 'node:crypto';import {TelemetryClient,TELEMETRY_KEYS} from '../src/services/telemetry-client';import {GameObserver} from '../src/services/game-observer';import {World} from '../src/simulation/world';import {observeWorld,observeRecovery,hitFrom,rememberObservationSource} from '../src/simulation/observation';import {HEROES} from '../src/data/heroes';import {ELITES} from '../src/data/elites';import {tickShopSupport} from '../src/simulation/combat/shop-support';import {validateEvent,CONSENT_VERSION} from '../tools/backend/contracts.mjs';
 class MemoryStorage implements Storage{map=new Map<string,string>();get length(){return this.map.size;}clear(){this.map.clear();}getItem(k:string){return this.map.get(k)??null;}key(n:number){return [...this.map.keys()][n]??null;}removeItem(k:string){this.map.delete(k);}setItem(k:string,v:string){this.map.set(k,String(v));}}
@@ -16,3 +19,22 @@ test('P5 records real capped life+native-shield damage, no armor fiction and no 
 test('P5 actual card mine damage is attributed once; carrier child output belongs to mother but loss does not invent a hero death',()=>{const w=combatWorld(),rows:any[]=[];observeWorld(w,(id,kind,amount)=>rows.push({id,kind,amount}));const u=w.allies()[0],victim=w.addUnit('roach','zerg',u.x+2,u.z,1);hitFrom(w,'terran.mines',victim,20,[],1,'terran',0,1);assert.equal(rows.filter(r=>r.kind==='damage')[0].id,'terran.mines');const mother=w.addUnit('carrier','terran',0,0,1);mother.heroId='purifier_flagship';initializeCarrierSubsystem(w);const child=ownedInterceptors(w,mother.id)[0];rememberObservationSource(w,mother);w.hit(victim,10,[],1,'terran',0,1,child.id);assert.equal(rows.at(-1).id,'purifier_flagship');w.hit(child,1e6,[],1,'zerg',0,1);assert.equal(rows.filter(r=>r.id==='purifier_flagship'&&r.kind==='deaths').length,0);});
 test('P5 approved18heroes/90elites preserve distinct identities in real damage observations',()=>{const w=combatWorld(),seen=new Set<string>();observeWorld(w,(id,kind)=>{if(kind==='damage')seen.add(id);});const target=w.addUnit('roach','zerg',3,0,1);target.maxHp=target.hp=1e9;target.armor=0;for(const [id,h]of Object.entries(HEROES)){const u=w.addUnit(h.baseFamily,'terran',0,0,1);u.heroId=id as keyof typeof HEROES;w.hit(target,2,[],1,'terran',0,1,u.id);}for(const [id,e]of Object.entries(ELITES)){const u=w.addUnit(e.family,'terran',0,0,1);u.eliteId=id as keyof typeof ELITES;w.hit(target,2,[],1,'terran',0,1,u.id);}assert.equal(Object.keys(HEROES).length,18);assert.equal(Object.keys(ELITES).length,90);assert.equal(seen.size,108);});
 test('P5 stage summaries and run ends have different stableIDs; restored run does not restart',async()=>{const f=await fixture(),w=combatWorld();await f.client.allow();const observer=new GameObserver(w,f.client,env);observer.syncConsent();assert.equal(f.client.queue.filter(e=>e.kind==='run_start').length,1);const u=w.allies()[0],e=w.addUnit('roach','zerg',u.x+2,u.z,1);w.hit(e,20,[],1,'terran',0,1,u.id);observeRecovery(w,u,u,3,2);w.time=60;observer.frame(16.7,.01,true);observer.leaving();for(const e of f.client.queue)validateEvent(e);assert.equal(observer.summary().damage,20);assert.equal(observer.summary().healed,3);assert.equal(observer.summary().shieldRestored,2);assert.equal(observer.summary().seconds,60);const snap=w.captureRun();observer.persist();w.restoreRun(snap);observer.changed();assert.equal(f.client.queue.filter(e=>e.kind==='run_start').length,1);w.phase='lost';w.changed();const ended=f.client.queue.find(e=>e.kind==='run_end'),stage=f.client.queue.find(e=>e.kind==='stage_summary'&&e.data.status==='failed');assert.ok(ended&&stage);assert.notEqual(ended.id,stage.id);for(const e of f.client.queue)validateEvent(e);});
+
+test('all 48 playable families keep their own damage and rank through client summary and server validation',async()=>{
+ const f=await fixture(),w=combatWorld();await f.client.allow();w.entities.clear();
+ assert.equal(new Set(ALL_FAMILIES).size,48);
+ const eliteIds=[...IDENTITIES].filter(id=>/\.[1-3]$/.test(id));
+ assert.deepEqual(new Set(eliteIds),new Set(Object.keys(ELITES)));
+ const team=[...ALL_FAMILIES,...EVOLVED_FAMILIES].map(id=>w.addUnit(id,'terran',0,0));
+ team.find(u=>u.unitType==='ghost')!.rank=25;
+ const enemy=w.addUnit('roach','zerg',5,0);enemy.hp=enemy.maxHp=100000;enemy.shield=0;
+ const observer=new GameObserver(w,f.client,env);observer.syncConsent();
+ for(const u of team)w.hit(enemy,10,[],1,'terran',0,1,u.id);
+ observer.changed();
+ for(const validate of [validateSummary,validateDeployedSummary]){
+  const summary=validate(observer.summary());
+  assert.equal(summary.roster.length,50);assert.equal(summary.contributions.length,50);
+  assert.ok(team.every(u=>summary.roster.some(r=>r.id===u.unitType&&r.rank===u.rank)));
+  assert.ok(team.every(u=>summary.contributions.some(r=>r.id===u.unitType&&r.damage>0)));
+ }
+});

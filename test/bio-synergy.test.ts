@@ -6,7 +6,7 @@ import {World} from '../src/simulation/world';
 import {bioScenario,startBioScene} from '../preview/bio-synergy-20261118/scenarios';
 import {applyBioPurchase} from '../src/simulation/combat/bio-acquisition';
 import {pendingBuildChoice,prepareArmedChoices} from '../src/simulation/combat/armed-support';
-import {bioLifeTick} from '../src/simulation/combat/bio-life';
+import {bioLifeTick,reconcileBio} from '../src/simulation/combat/bio-life';
 import {bioAfterDamage,bioOnEnemyDeath,bioTickCombat,stableDps} from '../src/simulation/combat/bio-combat';
 import {newBioState} from '../src/simulation/combat/bio-state';
 import {draftContext} from '../src/simulation/expedition-economy';
@@ -108,4 +108,15 @@ test('the twin receives its share of the queen aura once and the jungle preserve
  assert.ok(Math.abs(twin.weaponDamage/base.damage-1.375)<1e-6);
  host.hp=host.maxHp*.35;s.ranks['BIO-O03']=1;bioLifeTick(w,1/60);
  assert.ok(Math.abs(host.hp/host.maxHp-.35)<1e-6);assert.equal(host.bio!.twin,twin.id);
+});
+
+test('stable O03 reconciles all four families in one scan, without losing rank or changing wounds',()=>{
+ const w=blank();
+ const members=(['marine','reaper','marauder','ghost'] as const).map(f=>w.addUnit(f,'terran',0,0));
+ w.expedition.bio!.ranks['BIO-O03']=1;reconcileBio(w);
+ const hp=members.map(u=>u.hp*=.6),allies=w.allies.bind(w);
+ let scans=0;w.allies=()=>{scans++;return allies();};
+ reconcileBio(w);
+ assert.equal(scans,1);assert.deepEqual(members.map(u=>u.hp),hp);
+ assert.ok(members.every(u=>u.rank===25&&w.entities.has(u.id)));
 });

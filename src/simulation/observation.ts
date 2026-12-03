@@ -1,5 +1,3 @@
-import {recordRepair,combatCredit} from './combat/evolution-combat';
-import {doomsdayRepaired} from './combat/doomsday-nodes';
 import type {World} from './world';import type {Body,Entity} from './types';
 export type ContributionKind='damage'|'healed'|'shieldRestored'|'deaths'|'revivals';
 export type ObservationSink=(identity:string,kind:ContributionKind,amount:number,target?:Body,overkill?:number)=>void;
@@ -9,7 +7,10 @@ export function observationIdentity(w:World,u:Entity):string {if(u.summonKind&&u
 export function rememberObservationSource(w:World,u:Entity){if(!sinks.has(w)||u.owner!=='terran')return;const map=sources.get(w)!;if(map.size>2048)map.delete(map.keys().next().value!);map.set(u.id,observationIdentity(w,u));}
 function source(w:World,id:Entity|number|string|undefined){if(typeof id==='string')return id;if(typeof id==='object')return observationIdentity(w,id);const u=id===undefined?undefined:w.entities.get(id);return u?observationIdentity(w,u):id===undefined?'unattributed':sources.get(w)?.get(id)??'unattributed';}
 export function observeAmount(w:World,id:Entity|number|string|undefined,kind:ContributionKind,amount:number,target?:Body,overkill?:number){const sink=sinks.get(w);if(!sink||!Number.isFinite(amount)||amount<=0)return;try{sink(source(w,id),kind,amount,target,overkill);}catch{/* Observation can never abort a combat transaction. */}}
-export function observeDamage(w:World,target:Body,owner:string,sourceId:number|undefined,life:number,shield:number,overkill=0){if(owner!=='terran'||target.owner!=='zerg'||w.economicTargets.has(target.id))return;if(w.expedition?.evolution)combatCredit(w,sourceId===undefined?undefined:w.entities.get(sourceId),target,life+shield);bioActivity(w,sourceId,target,Math.max(0,life)+Math.max(0,shield));observeAmount(w,contexts.get(w)??sourceId,'damage',Math.max(0,life)+Math.max(0,shield),target,overkill);}
-import {bioActivity,bioRecovered} from './combat/bio-combat';
-export function observeRecovery(w:World,sourceId:Entity|number|string|undefined,target:Body,life:number,shield=0,pulse=false){if(target.owner!=='terran')return;if(w.expedition?.evolution&&'unitType'in target)recordRepair(w,target as Entity,sourceId,life);bioActivity(w,sourceId,target,life,true);if(w.expedition?.bio&&'unitType' in target)bioRecovered(w,target as Entity,life,pulse);doomsdayRepaired(w,sourceId,target,life);observeAmount(w,sourceId,'healed',life);observeAmount(w,sourceId,'shieldRestored',shield);}
+export function observeDamageAmount(w:World,sourceId:number|undefined,amount:number,target:Body,overkill:number){
+ observeAmount(w,contexts.get(w)??sourceId,'damage',amount,target,overkill);
+}
+// Existing combat callers forward to the World even when there is no statistics sink.
+export function observeDamage(w:World,...args:Parameters<World['recordCombatDamage']>){w.recordCombatDamage(...args);}
+export function observeRecovery(w:World,...args:Parameters<World['recordCombatRecovery']>){w.recordCombatRecovery(...args);}
 export function hitFrom(w:World,id:string,...args:Parameters<World['hit']>){if(!sinks.has(w)){w.hit(...args);return;}const prior=contexts.get(w);contexts.set(w,id);try{w.hit(...args);}finally{if(prior)contexts.set(w,prior);else contexts.delete(w);}}
