@@ -88,6 +88,7 @@ import {ConfirmedHeroEffects} from '../effects/confirmed-hero/controller';
 import {MeshoptSimplifier} from 'meshoptimizer';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {verifyShaderLink,waitForShaderLinks} from './shader-preparation';
+import {WarmedEffectMeshes} from './warmed-effect-meshes';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl,ASSETS,icon} from '../../assets/manifest';
 import {prepareEmbeddedAssetIds} from '../../assets/offline-pack';
@@ -452,7 +453,7 @@ export class BattleRenderer {
   this.viewportWidth=w;this.viewportHeight=h;this.cameraController.resize(w,h,coarse,insets);
  }
  private preparedCommon=new Set<string>();
- private commonWarmed=new Set<THREE.InstancedMesh>();
+ private commonWarmed=new WarmedEffectMeshes();
  private backgroundModels=new Set<string>();
  private backgroundDesired=new Set<string>();
  private retainedRequired=new Set<string>();private unitUseSerial=0;private unitLastUsed=new Map<string,number>();
