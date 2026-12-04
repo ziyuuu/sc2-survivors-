@@ -4,7 +4,38 @@ import type {MapDefinition,TerrainQuery} from '../../data/map-definition';
 import {AIR_HEIGHT} from '../../data/terrain';
 const FOOTPRINT=[[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[-.707,.707],[.707,-.707],[-.707,-.707]] as const;
 const NEIGHBOURS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]] as const;
+const UNDIRECTED_NEIGHBOURS=[[0,1],[2,3],[4,7],[5,6]] as const;
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
+
+/** Each traversable edge is symmetric, including the two diagonal corner checks.
+ * Write both directions while keeping the original direction bits and BFS order. */
+export function buildMovementGraph(d:Pick<MapDefinition,'walkWidth'|'walkHeight'|'cellSize'>,valid:Uint8Array,heights:Float64Array){
+ const W=d.walkWidth,N=valid.length,edges=new Uint8Array(N),components=new Int32Array(N);
+ const limits=UNDIRECTED_NEIGHBOURS.map(([k])=>Math.hypot(...NEIGHBOURS[k])*d.cellSize*1.15+.035);
+ for(let i=0;i<N;i++){
+  if(!valid[i])continue;
+  const x=i%W,y=Math.floor(i/W);
+  for(let dir=0;dir<UNDIRECTED_NEIGHBOURS.length;dir++){
+   const [k,reverse]=UNDIRECTED_NEIGHBOURS[dir],[dx,dy]=NEIGHBOURS[k],nx=x+dx,ny=y+dy,j=ny*W+nx;
+   if(nx>=W||ny<0||ny>=d.walkHeight||!valid[j]||Math.abs(heights[i]-heights[j])>limits[dir]||dx&&dy&&(!valid[y*W+nx]||!valid[ny*W+x]))continue;
+   edges[i]|=1<<k;
+   edges[j]|=1<<reverse;
+  }
+ }
+ const queue=new Int32Array(N);let component=0;
+ for(let i=0;i<N;i++){
+  if(!valid[i]||components[i])continue;
+  component++;let head=0,tail=1;queue[0]=i;components[i]=component;
+  while(head<tail){
+   const current=queue[head++],mask=edges[current];
+   for(let k=0;k<NEIGHBOURS.length;k++)if(mask&(1<<k)){
+    const [dx,dy]=NEIGHBOURS[k],j=current+dy*W+dx;
+    if(!components[j]){components[j]=component;queue[tail++]=j;}
+   }
+  }
+ }
+ return {edges,components};
+}
 /** Original map coordinates and collision data, shared with rendering. Cached routes are simulation data. */
 export class MapTerrain implements TerrainQuery {
  stage=1;readonly routes=new Map<string,Point[]>();private grids=new Map<number,Uint8Array>();private maxRoutes=512;private failedRoutes=new Set<string>();private graphs=new Map<number,{edges:Uint8Array;components:Int32Array}>();private cellHeights:Float64Array|undefined;
@@ -131,17 +162,7 @@ export class MapTerrain implements TerrainQuery {
  /** Cache the static radius-aware graph once per opened map. This also rejects disconnected
   * destinations without repeatedly flooding the whole map as bodies change start cells. */
  private graph(r:number){let graph=this.graphs.get(r);if(graph)return graph;
-  const d=this.definition,W=d.walkWidth,valid=this.valid(r),N=valid.length,edges=new Uint8Array(N),components=new Int32Array(N);
-  const heights=this.centerHeights();
-  for(let i=0;i<N;i++){if(!valid[i])continue;const x=i%W,y=Math.floor(i/W);
-   for(let k=0;k<NEIGHBOURS.length;k++){const [dx,dy]=NEIGHBOURS[k],nx=x+dx,ny=y+dy,j=ny*W+nx;
-    if(nx<0||ny<0||nx>=W||ny>=d.walkHeight||!valid[j]||Math.abs(heights[i]-heights[j])>Math.hypot(dx,dy)*d.cellSize*1.15+.035||dx&&dy&&(!valid[y*W+nx]||!valid[ny*W+x]))continue;edges[i]|=1<<k;}
-  }
-  const queue=new Int32Array(N);let component=0;
-  for(let i=0;i<N;i++){if(!valid[i]||components[i])continue;component++;let head=0,tail=1;queue[0]=i;components[i]=component;
-   while(head<tail){const current=queue[head++],mask=edges[current];for(let k=0;k<NEIGHBOURS.length;k++)if(mask&(1<<k)){const [dx,dy]=NEIGHBOURS[k],j=current+dy*W+dx;if(!components[j]){components[j]=component;queue[tail++]=j;}}}
-  }
-  graph={edges,components};this.graphs.set(r,graph);return graph;
+  graph=buildMovementGraph(this.definition,this.valid(r),this.centerHeights());this.graphs.set(r,graph);return graph;
  }
  private path(start:number,end:number,r:number):Point[]{const d=this.definition,W=d.walkWidth,N=d.walk.length;
   const prev=this.searchPrev??=new Int32Array(N),g=this.searchCost??=new Float64Array(N),seen=this.searchSeen??=new Uint32Array(N),closed=this.searchClosed??=new Uint32Array(N);
