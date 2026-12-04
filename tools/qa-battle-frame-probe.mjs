@@ -1,5 +1,5 @@
 // QA-only. Bound the retained timeline to the slowest intervals of each stage.
-export function observeBattleFrames(){
+export function observeBattleFrames(onInterval){
  const view=this,w=view.world,stages={},windows={},spans=[];
  function wrap(object,key,label){
   if(!object||typeof object[key]!=='function')return;
@@ -38,6 +38,7 @@ export function observeBattleFrames(){
   const end=performance.now(),stage=w.phase==='battle'&&!view.entryPreparation&&!w.paused&&!w.requiresPlayerDecision?(w.endless?'endless':w.stage):undefined;
   const dt=now-prevTime;
   if(stage!==undefined&&stage===prevStage){
+   if(onInterval)onInterval(prevTime,now,prior,spans);
    const sample=stages[stage]??={count:0,over100:0,longest:[],hist:{}};
    sample.count++;if(dt>=100)sample.over100++;
    const bucket=Math.round(dt/5)*5;sample.hist[bucket]=(sample.hist[bucket]??0)+1;
