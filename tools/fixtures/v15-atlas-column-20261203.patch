@@ -1,0 +1,148 @@
+diff --git a/src/render/units/animated-batch.ts b/src/render/units/animated-batch.ts
+index e488f0ac..99bf9256 100644
+--- a/src/render/units/animated-batch.ts
++++ b/src/render/units/animated-batch.ts
+@@ -5,7 +5,7 @@ import {commitInstances,uploadActive} from './instance-updates';
+ 
+ import {bioRig,leftArmorWeight,compileBioArmor,type BioMounts} from '../materials/bio-armor';
+ import {compileLimb,limbRoot,limbCoordinates} from './evolution-limb';
+-import {compileUnitPose} from './unit-pose-shader';
++import {compileUnitPose,unitPoseAtlas} from './unit-pose-shader';
+ import {bindSourceDepth} from '../materials/posed-depth';
+ import * as THREE from 'three';
+ import {MeshoptSimplifier} from 'meshoptimizer';
+@@ -63,8 +63,11 @@ export class AnimatedBatch {
+   if(!deferred)for(const _ of this.buildMeshes(data,scene)){}
+  }
+  private *buildMeshes(data:PosePreparation,scene:THREE.Scene){
+-  const profile=this.filmProfile,nodes=data.nodes,turretBones=data.turretBones,paletteKey=posePaletteKey,textures=new Map<string,THREE.DataTexture>();
+-  for(const [key,palette]of data.palettes){const tex=new THREE.DataTexture(palette.packed,palette.bones*4,data.totalFrames,THREE.RGBAFormat,THREE.HalfFloatType);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.needsUpdate=true;textures.set(key,tex);this.ownedPoseTextures.push(tex);this.textureBytes+=palette.packed.byteLength;}
++  const profile=this.filmProfile,nodes=data.nodes,turretBones=data.turretBones,paletteKey=posePaletteKey,textures=new Map<string,{atlas:THREE.DataTexture;affineAtlas:boolean}>();
++  for(const [key,palette]of data.palettes){
++   const packed=unitPoseAtlas(palette.packed,palette.bones),tex=new THREE.DataTexture(packed.data,packed.width,data.totalFrames,THREE.RGBAFormat,THREE.HalfFloatType);
++   tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.needsUpdate=true;textures.set(key,{atlas:tex,affineAtlas:packed.affine});this.ownedPoseTextures.push(tex);this.textureBytes+=packed.data.byteLength;
++  }
+   for(const n of nodes){const geometry=n.geometry.clone(),pose=new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY*4),4).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('unitPose',pose);
+    const apparition=new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY*4).fill(1),4).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('unitApparition',apparition);this.apparitionAttributes.push(apparition);
+    const full=geometry.getIndex();if(full&&geometry.groups.length<=1&&MeshoptSimplifier.supported){const position=geometry.getAttribute('position'),positions=new Float32Array(position.count*3);for(let v=0;v<position.count;v++){positions[v*3]=position.getX(v);positions[v*3+1]=position.getY(v);positions[v*3+2]=position.getZ(v);}
+@@ -99,7 +102,8 @@ export class AnimatedBatch {
+    const aim=new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY*4),4).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('unitAimTier',aim);
+    const assetMatrix=this.normalization.clone().multiply(n.matrixWorld).multiply(n.bindMatrixInverse),bind=n.bindMatrix.clone();
+    geometry.computeBoundingBox();const accentTop=geometry.boundingBox?.max.y??0,accentBottom=geometry.boundingBox?.min.y??0,accentStart=accentTop-Math.max(.001,accentTop-accentBottom)*.18;
+-   const poseUniforms={simple:this.simplePose,wholeBodyBlend:profile==='colossus',atlas:textures.get(paletteKey(n.skeleton))!,bind,asset:assetMatrix,pivot:this.turretPivot,accent:new THREE.Vector2(accentStart,accentTop)};
++   const poseUniforms={simple:this.simplePose,wholeBodyBlend:profile==='colossus',...textures.get(paletteKey(n.skeleton))!,bind,asset:assetMatrix,pivot:this.turretPivot,accent:new THREE.Vector2(accentStart,accentTop)};
++   const atlasKey=poseUniforms.affineAtlas?'affine3:':'';
+    const materials=(Array.isArray(n.material)?n.material:[n.material]).map(m=>{const surface=createUnitMaterialSurface(m,CAPACITY),mat=surface?.material??m.clone();if(surface)this.materialSurfaces.push(surface);
+     mat.onBeforeCompile=(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);
+      compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);
+@@ -108,11 +112,10 @@ export class AnimatedBatch {
+      if(this.evolutionSurface&&mat instanceof THREE.MeshStandardMaterial)compileEvolutionMetal(shader,geometry.boundingBox!);
+      if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight);
+      if(profile==='dark_templar')compileQuantumSkin(shader,geometry.boundingBox!);
+-    };mat.customProgramCacheKey=()=> 'sc2-original-gpu-bones-v16:'+(profile==='colossus'?'whole-pose:':'')+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.evolutionSurface?'hydra-shell:':'')+(this.bioRig?'bio-skin:':'')+(this.simplePose?'fun-simple:':'')+(surface?.programKey(geometry)??m.customProgramCacheKey());
+-    bindSourceDepth(mat,{key:()=>surface?'sc2-original-gpu-bones-depth-v12:'+(profile==='colossus'?'whole-pose:':'')+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.simplePose?'fun-simple:':'')+surface.programKey(geometry,true,true):mat.customProgramCacheKey(),compile:(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);surface?.compile(shader,geometry,true,true);if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight,true);if(!surface)compileFallbackApparition(shader);if(profile==='dark_templar')compileQuantumSkin(shader,geometry.boundingBox!,true);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float specialTier;').replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(specialTier<-.5||specialTier>14.5)discard;');}});return mat;});
++    };mat.customProgramCacheKey=()=> 'sc2-original-gpu-bones-v16:'+atlasKey+(profile==='colossus'?'whole-pose:':'')+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.evolutionSurface?'hydra-shell:':'')+(this.bioRig?'bio-skin:':'')+(this.simplePose?'fun-simple:':'')+(surface?.programKey(geometry)??m.customProgramCacheKey());
++    bindSourceDepth(mat,{key:()=>surface?'sc2-original-gpu-bones-depth-v12:'+atlasKey+(profile==='colossus'?'whole-pose:':'')+(profile==='dark_templar'?'quantum:':'')+(profile==='queen'?'plague-wax:':'')+(this.limbRig?'limb:':'')+(this.simplePose?'fun-simple:':'')+surface.programKey(geometry,true,true):mat.customProgramCacheKey(),compile:(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);surface?.compile(shader,geometry,true,true);if(profile==='queen'&&mat instanceof THREE.MeshStandardMaterial)compilePlagueWax(shader,this.bodyHeight,true);if(!surface)compileFallbackApparition(shader);if(profile==='dark_templar')compileQuantumSkin(shader,geometry.boundingBox!,true);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float specialTier;').replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(specialTier<-.5||specialTier>14.5)discard;');}});return mat;});
+    const mesh=new THREE.InstancedMesh(geometry,materials.length===1?materials[0]:materials,CAPACITY);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);this.meshes.push(mesh);this.attributes.push(pose);this.blendAttributes.push(blend);this.aimAttributes.push(aim);yield;
+   }
+-  this.ownedPoseTextures=[...textures.values()];
+  }
+  /** Extra colour pass only, sharing the original poses, geometry and slot data.
+   * Real bodies retain their original materials and depth/shadow behaviour. */
+diff --git a/src/render/units/unit-pose-shader.ts b/src/render/units/unit-pose-shader.ts
+index 8262da8c..e5aca6f6 100644
+--- a/src/render/units/unit-pose-shader.ts
++++ b/src/render/units/unit-pose-shader.ts
+@@ -1,7 +1,26 @@
+ import type * as THREE from 'three';
+ 
+ export type UnitShader=Parameters<THREE.Material['onBeforeCompile']>[0];
+-export interface UnitPoseUniforms {simple?:boolean;wholeBodyBlend?:boolean;atlas:THREE.DataTexture;bind:THREE.Matrix4;asset:THREE.Matrix4;pivot:THREE.Vector3;accent:THREE.Vector2}
++export interface UnitPoseUniforms {simple?:boolean;wholeBodyBlend?:boolean;affineAtlas?:boolean;atlas:THREE.DataTexture;bind:THREE.Matrix4;asset:THREE.Matrix4;pivot:THREE.Vector3;accent:THREE.Vector2}
++
++/** Keep the twelve original half-float values of an affine matrix in three texels.
++ * Preserve the full layout when even one stored matrix cannot be reconstructed bit for bit. */
++export function unitPoseAtlas(packed:Uint16Array,bones:number){
++ for(let i=0;i<packed.length;i+=16){
++  if(packed[i+3]!==0||packed[i+7]!==0||packed[i+11]!==0||packed[i+15]!==0x3c00)return {data:packed,width:bones*4,affine:false};
++ }
++ const data=new Uint16Array(packed.length/16*12);
++ for(let i=0,out=0;i<packed.length;i+=16,out+=12){
++  for(let col=0;col<3;col++){
++   const j=out+col*4,k=i+col*4;
++   data[j]=packed[k];
++   data[j+1]=packed[k+1];
++   data[j+2]=packed[k+2];
++   data[j+3]=packed[i+12+col];
++  }
++ }
++ return {data,width:bones*3,affine:true};
++}
+ /** One original-pose program for colour, directional shadows and contact depth. */
+ export function compileUnitPose(shader:UnitShader,pose:UnitPoseUniforms){
+  shader.uniforms.turretPivot={value:pose.pivot};shader.uniforms.unitBoneAtlas={value:pose.atlas};shader.uniforms.unitBind={value:pose.bind};shader.uniforms.unitAsset={value:pose.asset};shader.uniforms.unitAccentRange={value:pose.accent};
+@@ -12,6 +31,11 @@ export function compileUnitPose(shader:UnitShader,pose:UnitPoseUniforms){
+     if(unitBlend.z>0.001)outgoing=outgoing*(1.0-unitBlend.z)+unitFrame(unitBlend.y)*unitBlend.z;
+     a=a*(1.0+unitBlend.w)-outgoing*unitBlend.w;
+    }`:'';
++ const boneMatrix=pose.affineAtlas?`
++   int x=int(bone)*3;int y=int(frame);
++   vec4 c0=texelFetch(unitBoneAtlas,ivec2(x,y),0),c1=texelFetch(unitBoneAtlas,ivec2(x+1,y),0),c2=texelFetch(unitBoneAtlas,ivec2(x+2,y),0);
++   return mat4(vec4(c0.xyz,0.0),vec4(c1.xyz,0.0),vec4(c2.xyz,0.0),vec4(c0.w,c1.w,c2.w,1.0));`
++  :'int x=int(bone)*4;int y=int(frame);return mat4(texelFetch(unitBoneAtlas,ivec2(x,y),0),texelFetch(unitBoneAtlas,ivec2(x+1,y),0),texelFetch(unitBoneAtlas,ivec2(x+2,y),0),texelFetch(unitBoneAtlas,ivec2(x+3,y),0));';
+  shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+   attribute vec4 unitAimTier; attribute vec2 unitTurret; uniform vec3 turretPivot;
+   vec3 aimTurret(vec3 p){float s=unitAimTier.x,c=unitAimTier.y-4.0*floor((unitAimTier.y+2.0)/4.0);return vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);}
+@@ -19,7 +43,7 @@ export function compileUnitPose(shader:UnitShader,pose:UnitPoseUniforms){
+   varying vec3 unitPaintRegion;varying vec3 unitSurfacePoint;varying float unitSteelWeight;
+   uniform sampler2D unitBoneAtlas; uniform mat4 unitBind; uniform mat4 unitAsset;
+   varying float unitHit; varying float specialTier; varying float localAccent; uniform vec2 unitAccentRange;
+-  mat4 unitBone(float bone,float frame){int x=int(bone)*4;int y=int(frame);return mat4(texelFetch(unitBoneAtlas,ivec2(x,y),0),texelFetch(unitBoneAtlas,ivec2(x+1,y),0),texelFetch(unitBoneAtlas,ivec2(x+2,y),0),texelFetch(unitBoneAtlas,ivec2(x+3,y),0));}
++  mat4 unitBone(float bone,float frame){${boneMatrix}}
+   mat4 unitFrame(float frame){mat4 a=unitBone(skinIndex.x,frame)*skinWeight.x;
+    if(skinWeight.y>0.0)a+=unitBone(skinIndex.y,frame)*skinWeight.y;
+    if(skinWeight.z>0.0)a+=unitBone(skinIndex.z,frame)*skinWeight.z;
+diff --git a/test/presentation.test.ts b/test/presentation.test.ts
+index d11965c5..6e481ad2 100644
+--- a/test/presentation.test.ts
++++ b/test/presentation.test.ts
+@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
+ import * as THREE from 'three';
+ import {World} from '../src/simulation/world.ts';
+ import {AnimatedBatch} from '../src/render/units/animated-batch.ts';
++import {unitPoseAtlas} from '../src/render/units/unit-pose-shader.ts';
+ import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
+ 
+ test('actual damage and one death notify presentation without consuming gameplay IDs',()=>{
+@@ -33,7 +34,9 @@ test('GPU atlas retains animated bone translation; rendering and pause do not ad
+  const shader={uniforms:{},vertexShader:'#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>',fragmentShader:'#include <common>\n#include <emissivemap_fragment>'};
+  (batch.meshes[0].material as THREE.Material).onBeforeCompile(shader as never,{} as never);
+  const texture=(shader.uniforms as Record<string,{value:THREE.DataTexture}>).unitBoneAtlas.value;
+- const data=Array.from(texture.image.data as Uint16Array,THREE.DataUtils.fromHalfFloat),p=batch.pose('move')!;assert.equal(data[p.offset*16+12],0);assert.equal(data[(p.offset+p.frames-1)*16+12],2);assert.ok(data.every(Number.isFinite));
++ const data=Array.from(texture.image.data as Uint16Array,THREE.DataUtils.fromHalfFloat),p=batch.pose('move')!;
++ assert.equal(texture.image.width,3);assert.equal(batch.textureBytes,texture.image.data.byteLength);
++ assert.equal(data[p.offset*12+3],0);assert.equal(data[(p.offset+p.frames-1)*12+3],2);assert.ok(data.every(Number.isFinite));
+  batch.begin();batch.end();assert.equal(batch.meshes[0].visible,false,'empty effects/death batches do not issue draw calls');
+  batch.begin();batch.end();assert.equal(batch.meshes[0].visible,false);
+  batch.begin();batch.add(3,2,1,0,'move',.75);batch.end();
+@@ -42,6 +45,20 @@ test('GPU atlas retains animated bone translation; rendering and pause do not ad
+  assert.notDeepEqual(Array.from(batch.attributes[0].array.slice(0,4)),first,'the restored body uploads its current pose');
+ });
+ 
++test('three atlas texels reconstruct every stored affine component and preserve other palettes',()=>{
++ const full=new Uint16Array([1,2,3,0,4,5,6,0,7,8,9,0,10,11,12,0x3c00,13,14,15,0,16,17,18,0,19,20,21,0,22,0x8000,24,0x3c00]);
++ const {data,width,affine}=unitPoseAtlas(full,2);
++ assert.equal(width,6);assert.equal(affine,true);assert.equal(data.byteLength,full.byteLength*.75);
++ for(let i=0;i<2;i++){
++  const p=i*12;
++  assert.deepEqual([data[p],data[p+1],data[p+2],0,data[p+4],data[p+5],data[p+6],0,
++   data[p+8],data[p+9],data[p+10],0,data[p+3],data[p+7],data[p+11],0x3c00],Array.from(full.slice(i*16,i*16+16)));
++ }
++ full[31]=0;
++ assert.deepEqual(unitPoseAtlas(full,2),{data:full,width:8,affine:false});
++ assert.equal(unitPoseAtlas(full,2).data,full);
++});
++
+ test('LOD reuses original skinned vertices and restores full-detail indices',async()=>{
+  const {MeshoptSimplifier}=await import('meshoptimizer');await MeshoptSimplifier.ready;
+  const root=new THREE.Group(),bone=new THREE.Bone();bone.name='Root';root.add(bone);

@@ -1,0 +1,123 @@
+diff --git a/src/render/materials/unit-material-batch.ts b/src/render/materials/unit-material-batch.ts
+--- a/src/render/materials/unit-material-batch.ts
++++ b/src/render/materials/unit-material-batch.ts
+@@ -19,7 +19,11 @@ const sourcePrograms=new Map<string,number>();
+ const shaderHooks=()=>({uniforms:{},vertexShader:'#include <common>\n#include <project_vertex>',fragmentShader:['common','map_fragment','alphamap_fragment','emissivemap_fragment','normal_fragment_maps','lights_physical_fragment','lights_fragment_end','aomap_fragment','opaque_fragment'].map(name=>`#include <${name}>`).join('\n')});
+ /** Source curves are indexed by draw slot, populated from stable entity clocks each frame. */
+ export class UnitMaterialSurface {
+- readonly material:THREE.Material;readonly texture:THREE.DataTexture;readonly data:Float32Array;
++ readonly material:THREE.Material;
++ data:Float32Array;
++ private columns:number;
++ private stateUniform:{value:THREE.DataTexture};
++ get texture(){return this.stateUniform.value;}
+  private slotRows:(readonly number[][]|undefined)[]=[];
+  private changed=false;private clipTracks=new Map<string,Map<number,import('./source-tracks').MaterialTrack>>();
+  private programKeys=new Map<string,string>();
+@@ -30,7 +34,7 @@ export class UnitMaterialSurface {
+  private uploadedEpoch=-1;private dirtyMin=new Int32Array(ROWS).fill(0x7fffffff);private dirtyMax=new Int32Array(ROWS).fill(-1);
+  private refitTime={value:0};
+  private pendingUpload={bytes:0,calls:1,partial:false};
+- constructor(readonly prepared:PreparedUnitMaterial,original:THREE.Material,readonly capacity:number){
++ constructor(readonly prepared:PreparedUnitMaterial,original:THREE.Material,readonly capacity:number,initialColumns=capacity){
+   this.material=original.clone();bindUnitMaterial(this.material,prepared);
+   const {source}=prepared;this.material.visible=source.geometryVisible!==false;
+   // Native PBR stays in place. Custom samplers own these channels, avoiding double modulation.
+@@ -42,11 +46,9 @@ export class UnitMaterialSurface {
+    if(source.blend===2){this.material.blending=THREE.CustomBlending;this.material.blendEquation=THREE.AddEquation;this.material.blendSrc=THREE.OneFactor;this.material.blendDst=THREE.OneFactor;}
+    else if(source.blend===3)this.material.blending=THREE.AdditiveBlending;
+   }
+-  this.data=new Float32Array(capacity*ROWS*4);
+-  this.texture=new THREE.DataTexture(this.data,capacity,ROWS,THREE.RGBAFormat,THREE.FloatType);
+-  this.texture.minFilter=this.texture.magFilter=THREE.NearestFilter;this.texture.needsUpdate=true;
+-  this.pendingUpload.bytes=this.data.byteLength;
+-  this.texture.onUpdate=()=>{const p=this.pendingUpload;materialUploadTotals.bytes+=p.bytes;materialUploadTotals.calls+=p.calls;if(p.partial)materialUploadTotals.partial++;else materialUploadTotals.full++;this.uploadedEpoch=uploadEpoch;this.dirtyMin.fill(0x7fffffff);this.dirtyMax.fill(-1);this.changed=false;};
++  this.columns=Math.min(initialColumns,capacity);
++  this.data=new Float32Array(this.columns*ROWS*4);
++  this.stateUniform={value:this.makeTexture()};
+   for(const clip of prepared.profile.clips)this.clipTracks.set(clip.name,new Map(clip.tracks.map(t=>[t.id,t])));
+   this.layers=MATERIAL_ROLES.flatMap((role,i)=>{const layer=source.layers[role];return layer?[{layer,param:PARAM(i),color:COLOR+i,srgb:!['normal','alpha','alpha2','gloss','ao','environmentMask'].includes(role)}]:[];});
+   this.composite=prepared.profile.composites.flatMap(c=>c.parts).find(p=>p.material.type===1&&p.material.index===source.index)?.alpha;
+@@ -55,8 +57,37 @@ export class UnitMaterialSurface {
+   if(!this.immortal)for(const clip of prepared.profile.clips)if(!clip.tracks.some(t=>refs.has(t.id)))this.staticClips.add(clip.name);
+   this.write(0,{clip:'',seconds:0});
+  }
++ private makeTexture(){
++  const texture=new THREE.DataTexture(this.data,this.columns,ROWS,THREE.RGBAFormat,THREE.FloatType);
++  texture.minFilter=texture.magFilter=THREE.NearestFilter;
++  texture.needsUpdate=true;
++  this.pendingUpload={bytes:this.data.byteLength,calls:1,partial:false};
++  texture.onUpdate=()=>{
++   const p=this.pendingUpload;
++   materialUploadTotals.bytes+=p.bytes;materialUploadTotals.calls+=p.calls;
++   if(p.partial)materialUploadTotals.partial++;else materialUploadTotals.full++;
++   this.uploadedEpoch=uploadEpoch;
++   this.dirtyMin.fill(0x7fffffff);this.dirtyMax.fill(-1);this.changed=false;
++  };
++  return texture;
++ }
++ private growTable(index:number){
++  const oldWidth=this.columns,oldData=this.data,oldTexture=this.texture;
++  this.columns=Math.min(this.capacity,2**Math.ceil(Math.log2(index+1)));
++  this.data=new Float32Array(this.columns*ROWS*4);
++  for(let y=0;y<ROWS;y++){
++   this.data.set(oldData.subarray(y*oldWidth*4,(y+1)*oldWidth*4),y*this.columns*4);
++  }
++  // The colour, shadow and apparition programs all hold this uniform object.
++  // Replace its texture so a resized WebGL allocation can be uploaded in full.
++  this.stateUniform.value=this.makeTexture();
++  this.uploadedEpoch=-1;
++  this.changed=true;
++  oldTexture.dispose();
++ }
+  write(index:number,pose:UnitMaterialPose,context?:UnitMaterialContext){
+   if(index>=this.capacity)throw Error('Original material instance capacity exceeded');
++  if(index>=this.columns)this.growTable(index);
+   // A shared battle clock animates the tracers without changing cached pose rows.
+   if(context?.refit)this.refitTime.value=context.time;
+   // A source actor submits many quads at exactly the same authored phase. Cache
+@@ -67,7 +98,7 @@ export class UnitMaterialSurface {
+   let rows=key===this.lastSampleKey?this.lastSample:(staticPose?this.staticSamples:this.samples).get(key);
+   if(!rows){rows=this.sample(pose,context);const cache=staticPose?this.staticSamples:this.samples;if(cache.size<(staticPose?64:2048))cache.set(key,rows);this.lastSampleKey=key;this.lastSample=rows;}
+   if(this.slotRows[index]===rows)return;this.slotRows[index]=rows;
+-  for(const values of rows){const y=values[0],offset=(y*this.capacity+index)*4;let dirty=false;for(let k=1;k<values.length;k++){const v=values[k];if(this.data[offset+k-1]!==v){this.data[offset+k-1]=v;this.changed=dirty=true;}}if(dirty){this.dirtyMin[y]=Math.min(this.dirtyMin[y],index);this.dirtyMax[y]=Math.max(this.dirtyMax[y],index);}}
++  for(const values of rows){const y=values[0],offset=(y*this.columns+index)*4;let dirty=false;for(let k=1;k<values.length;k++){const v=values[k];if(this.data[offset+k-1]!==v){this.data[offset+k-1]=v;this.changed=dirty=true;}}if(dirty){this.dirtyMin[y]=Math.min(this.dirtyMin[y],index);this.dirtyMax[y]=Math.max(this.dirtyMax[y],index);}}
+  }
+  private sample(pose:UnitMaterialPose,context?:UnitMaterialContext){
+   const clips=this.clipTracks.get(pose.clip),attack=pose.attackClip?this.clipTracks.get(pose.attackClip):undefined;
+@@ -89,7 +120,7 @@ export class UnitMaterialSurface {
+  flush(){
+   if(this.changed||this.uploadedEpoch!==uploadEpoch){
+    const ranges:{start:number;count:number}[]=[];let components=0;
+-   for(let y=0;y<ROWS;y++)if(this.dirtyMax[y]>=0){const count=(this.dirtyMax[y]-this.dirtyMin[y]+1)*4;ranges.push({start:(y*this.capacity+this.dirtyMin[y])*4,count});components+=count;}
++   for(let y=0;y<ROWS;y++)if(this.dirtyMax[y]>=0){const count=(this.dirtyMax[y]-this.dirtyMin[y]+1)*4;ranges.push({start:(y*this.columns+this.dirtyMin[y])*4,count});components+=count;}
+    // r186 ranges must stay within one RGBA row. Bound command overhead; dense
+    // or fragmented changes use the original single whole-table upload.
+    const partial=this.uploadedEpoch===uploadEpoch&&ranges.length>0&&ranges.length<=8&&components<this.data.length*.25;
+@@ -103,7 +134,7 @@ export class UnitMaterialSurface {
+   const {source,textures,teamTexture}=this.prepared,hasUV1=geometry.hasAttribute('uv1');
+   const varying='flat varying int umInstance; varying vec2 umUV0; varying vec2 umUV1; varying vec3 umNormal; varying vec3 umView; varying vec4 umClip;';
+   const uvDeclaration=hasUV1?'\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n':'';
+-  shader.uniforms.umState={value:this.texture};
++  shader.uniforms.umState=this.stateUniform;
+   shader.uniforms.umApparitionPass={value:0};
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+uvDeclaration+varying)
+    .replace('#include <project_vertex>',`#include <project_vertex>\numInstance=${instanced?'gl_InstanceID':'0'};umUV0=uv;umUV1=${hasUV1?'uv1':'uv'};umNormal=normalize(normalMatrix*${instanced?'mat3(instanceMatrix)*mat3(unitTransform)*':' '}normal);umView=-mvPosition.xyz;umClip=gl_Position;`);
+@@ -238,4 +269,4 @@ export class UnitMaterialSurface {
+   key=(depthOnly?'m3-instance-depth-v1:':'m3-instance-material-v3:')+id;this.programKeys.set(layout,key);return key;
+  }
+ }
+-export function createUnitMaterialSurface(original:THREE.Material,capacity:number){const prepared=preparedUnitMaterial(original);return prepared?new UnitMaterialSurface(prepared,original,capacity):undefined;}
++export function createUnitMaterialSurface(original:THREE.Material,capacity:number,initialColumns=capacity){const prepared=preparedUnitMaterial(original);return prepared?new UnitMaterialSurface(prepared,original,capacity,initialColumns):undefined;}
+diff --git a/src/render/units/animated-batch.ts b/src/render/units/animated-batch.ts
+--- a/src/render/units/animated-batch.ts
++++ b/src/render/units/animated-batch.ts
+@@ -100,7 +100,7 @@ export class AnimatedBatch {
+    const assetMatrix=this.normalization.clone().multiply(n.matrixWorld).multiply(n.bindMatrixInverse),bind=n.bindMatrix.clone();
+    geometry.computeBoundingBox();const accentTop=geometry.boundingBox?.max.y??0,accentBottom=geometry.boundingBox?.min.y??0,accentStart=accentTop-Math.max(.001,accentTop-accentBottom)*.18;
+    const poseUniforms={simple:this.simplePose,wholeBodyBlend:profile==='colossus',atlas:textures.get(paletteKey(n.skeleton))!,bind,asset:assetMatrix,pivot:this.turretPivot,accent:new THREE.Vector2(accentStart,accentTop)};
+-   const materials=(Array.isArray(n.material)?n.material:[n.material]).map(m=>{const surface=createUnitMaterialSurface(m,CAPACITY),mat=surface?.material??m.clone();if(surface)this.materialSurfaces.push(surface);
++   const materials=(Array.isArray(n.material)?n.material:[n.material]).map(m=>{const surface=createUnitMaterialSurface(m,CAPACITY,32),mat=surface?.material??m.clone();if(surface)this.materialSurfaces.push(surface);
+     mat.onBeforeCompile=(shader,renderer)=>{if(!surface)m.onBeforeCompile(shader,renderer);
+      compileUnitPose(shader,poseUniforms);if(this.limbRig)compileLimb(shader);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float unitHit; varying float specialTier; varying float localAccent;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nfloat hitRim=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),3.0); totalEmissiveRadiance += (diffuseColor.rgb*.32+vec3(.18,.07,.025))*unitHit*(.12+.88*hitRim); if(specialTier<-.5){float dissolve=clamp(-specialTier-1.0,0.0,1.0);float grain=fract(sin(dot(vViewPosition.xy,vec2(12.9898,78.233)))*43758.5453);if(grain<dissolve)discard;totalEmissiveRadiance+=vec3(.15,.5,.68)*sin(dissolve*3.14159)*.8;} if(specialTier>0.5&&specialTier<4.5){float rim=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),2.0);vec3 glow=specialTier>2.5?vec3(1.0,.58,.12):specialTier>1.5?vec3(1.0,.32,.03):vec3(.54,.1,.85);totalEmissiveRadiance += glow*(specialTier>2.5?.2+rim*2.1:.12+rim*1.5);} if(specialTier>14.5){float phase=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);if(phase<.7)discard;totalEmissiveRadiance+=vec3(.12,.35,.6)*.45;} if(specialTier>13.5){float heroRim=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),7.0);totalEmissiveRadiance+=vec3(1.0,.49,.10)*heroRim*.72;}');
