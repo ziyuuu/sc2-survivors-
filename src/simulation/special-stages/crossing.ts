@@ -55,7 +55,7 @@ function chooseCrossingFork(w:World){
   const radius=group.members.length<CROSSING_WAVE.roaches?.7:.45;
   if(r>7||!w.terrain!.canOccupy(q,radius)||!clearLine(p,q,radius,w.obstacles,w.terrain)||w.allies().some(u=>distance(u,q)<4+u.unitRadius+radius)||[...w.entities.values()].some(u=>u.hp>0&&distance(u,q)<u.unitRadius+radius+.08))continue;
   const n=group.members.length,density=n%9<4?.3:n%9<8?.5:1,stamp={stage:a.stage,progress:campaignProgress(a.stage,0,w.config.durationSeconds),density} as const;
-  const u=w.addUnit(n<CROSSING_WAVE.roaches?'roach':'zergling','zerg',q.x,q.z,1,'regular',a.stage,stamp);u.specialNoLoot=true;u.weaponDamage*=.12;u.moveSpeed=Math.min(u.moveSpeed,3.4);u.guardOrigin=true;u.facing=0;
+  const u=w.addUnit(n<CROSSING_WAVE.roaches?CROSSING_WAVE.frontType:CROSSING_WAVE.rearType,'zerg',q.x,q.z,1,'regular',a.stage,stamp);u.specialNoLoot=true;u.weaponDamage*=.12;u.moveSpeed=Math.min(u.moveSpeed,3.4);u.guardOrigin=true;u.facing=0;
   group.members.push(u.id);group.homes.push(q);
  }
  a.crossingGuards!.push(group);w.hash.invalidatePlanes();

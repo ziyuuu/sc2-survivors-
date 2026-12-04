@@ -3,6 +3,7 @@ import type {Point} from '../types';
 
 export const DODGE_PATTERNS:readonly DodgePattern[]=['ribbon','fan','aim','cross','squeeze'];
 export const DODGE_HIT_RADIUS=.18;
+export const DODGE_BULLET_UNIT='baneling' as const;
 export const DODGE_BULLET_RADIUS=.42;
 /** Broad lanes, rotating fans and snapshot aimed volleys, adapted for full-size bodies. */
 export function dodgePhrase(clock:number,serial:number):DodgePattern {
