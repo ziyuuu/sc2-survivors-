@@ -1,7 +1,7 @@
 import type {World} from '../world';
 import type {Point} from '../types';
 import type {SpecialActive} from './state';
-import {barragePosition,dodgeCue,dodgeInterval,dodgeShots,DODGE_HIT_RADIUS,DODGE_BULLET_RADIUS} from './dodge-patterns';
+import {barragePosition,dodgeCue,dodgeInterval,dodgeShots,DODGE_HIT_RADIUS,DODGE_BULLET_RADIUS,DODGE_BULLET_UNIT} from './dodge-patterns';
 import {diagnosticHealthLock} from '../../diagnostics/combat-lock';
 import {TUNING} from '../../data/game';
 import {distance} from '../movement/steering';
@@ -12,7 +12,7 @@ export function barrageIntersection(b0:Point,b1:Point,u0:Point,u1:Point,r:number
 }
 function emit(w:World,a:SpecialActive){
  for(const p of dodgeShots(a.cue!)){
-  const {vx,vz}=p,u=w.addUnit('baneling','zerg',p.x,p.z);
+  const {vx,vz}=p,u=w.addUnit(DODGE_BULLET_UNIT,'zerg',p.x,p.z);
   u.specialNoLoot=true;u.hp=u.maxHp=1;u.unitRadius=DODGE_BULLET_RADIUS;u.weaponDamage=0;u.attackTarget=null;u.action='move';u.facing=Math.atan2(vx,vz);
   a.barrage.push({id:u.id,...p,originX:p.x,originZ:p.z,radius:DODGE_BULLET_RADIUS,hit:false,born:a.clock});
  }a.cue=null;

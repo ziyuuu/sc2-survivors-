@@ -14,6 +14,8 @@ import {loadArmedPlanetary,loadArmedBarrier} from './armed-planetary-assets';
 import {ArmedFieldViews} from '../effects/armed-field-views';
 import {SpecialTerrain} from '../../simulation/special-stages/terrain';
 import {stageContentAssets} from '../../app/stage-content-assets';
+import {campaignWaveModelFamilies,deferredSpecialWaveModels,endlessWaveModelFamilies,pendingWaveModelFamilies} from '../../app/wave-model-preload';
+import {selectRunData} from '../../simulation/persistence/run-fields';
 import {plannedStage} from '../../simulation/progression/run-content';
 import {seededBossVariant} from '../../simulation/boss-loot';
 import {preferredSpecialKinds,specialStageAvailable} from '../../simulation/special-stages/runtime';
@@ -67,7 +69,7 @@ import {racePreloadModels,modelPreloadAssets} from '../../app/race-preload';
 import {RESCUE_PRESENTATION} from '../../data/economy';
 import {preparePylonBirthMaterials} from '../units/pylon-birth-materials';
 import {BOSSES} from '../../data/enemies';
-import {ENDLESS,ENDLESS_MIX} from '../../data/endless';
+import {ENDLESS,ENDLESS_MIX,advanceEndlessPacing,initialEndlessPacing} from '../../data/endless';
 import {cliffRenderPosition} from '../../simulation/movement/native-traversal';
 import {FriendlyLabels} from '../units/friendly-labels';
 import {EquipmentDrops} from '../units/equipment-drops';
@@ -886,7 +888,10 @@ export class BattleRenderer {
   const w=this.world;
   if(!this.modelErrors.length&&this.rosterTick===w.tick&&this.rosterRevision===w.revision&&this.rosterEpoch===this.cacheEpoch&&this.rosterContext===this.contextEpoch)return;
   this.rosterTick=w.tick;this.rosterRevision=w.revision;this.rosterEpoch=this.cacheEpoch;this.rosterContext=this.contextEpoch;
-  for(const family of this.requiredFamilies())if(!this.gpu.has(family))void this.ensureUnitVariant(family,family);
+  const families=this.requiredFamilies(),special=w.specialStages.active;
+  if(special?.phase==='loading')
+   for(const family of deferredSpecialWaveModels(special.kind))if(!families.includes(family))families.push(family);
+  for(const family of families)if(!this.gpu.has(family))void this.ensureUnitVariant(family,family);
   for(const u of this.world.entities.values()){for(const key of [displayModelKey(u),this.modelKey(u)])if(key&&!this.gpu.has(key))void this.ensureUnitVariant(key,u.unitType);if(!u.heroId&&u.desiredNativeMode==='hellbat')void this.ensureUnitVariant('hellion.hellbat',u.unitType);if(!u.heroId&&u.desiredNativeMode==='viking_assault')void this.ensureUnitVariant('viking.assault',u.unitType);}
  }
  private funProps=new FunPropAssets();
@@ -999,6 +1004,7 @@ export class BattleRenderer {
   await this.prepareRescueAssets(race);await this.prepareMissionAssets({race,difficulty,stage:1});
   const levels=this.world.permanentProfile.getPreset(race,preset??this.world.permanentProfile.activePresetFor(race))?.levels;
   const required=openingPreloadModels(race,levels);for(const model of equipmentOpeningModels(this.world,race,hero,preset,plan)){if(!isAirHeroType(model.type))required.set(model.type,model.type);required.set(displayLoadModelKey(model.key,model.type),model.type);}
+  if(plan)for(const type of campaignWaveModelFamilies(1,difficulty,plan.seed,true))required.set(type,type);
   if(hero){const data=HEROES[hero];if(!data||data.race!==race)throw Error('开局英雄与种族不符');required.set(displayLoadModelKey(data.model,data.baseFamily),data.baseFamily);}
   this.retainRequiredUnits(required.keys());
   await this.prepareCommonAssets(combatPreloadPlan({race,stage:1,difficulty,models:required,identities:[hero,selectEquipmentEffects(equippedItems(this.world.starship.account,race))]}));
@@ -1083,6 +1089,18 @@ export class BattleRenderer {
   if(!replacedTrial||this.world.missions.enabled)await this.prepareMissionAssets({race:this.world.expedition.race,difficulty:this.world.difficulty,stage,content,endless:round!==undefined,bodyModels:[...this.world.missions.bodies.values(),...corruptSiteBodies(this.world)].map(b=>b.model),hasHive:!!this.world.hive||this.world.expansionHives.size>0});
   const planned=plannedStage(this.world.runConfig?.contentPlan,stage,round);
   const required=this.currentModels(leavingShelf&&!!content,planned);
+  const w=this.world;
+  if(!replacedTrial&&!w.diagnosticRun&&!w.specialStages.active&&w.runConfig&&!w.runConfig.campaignMap?.lesson){
+   if(round!==undefined&&(leavingShelf||w.phase==='battle')){
+    const pacing=w.endless
+     ? round===w.endless.round?w.endless.pacing:advanceEndlessPacing(w.endless,w.difficulty,w.endlessElapsed)
+     : initialEndlessPacing(w.difficulty);
+    for(const type of endlessWaveModelFamilies(round,w.difficulty,pacing))required.set(type,type);
+   }else if(leavingShelf&&w.phase==='reward'){
+    for(const type of campaignWaveModelFamilies(stage,w.difficulty,w.runConfig.seed,w.extraZergWavesEnabled))required.set(type,type);
+   }
+   if(w.phase==='battle')for(const type of pendingWaveModelFamilies(selectRunData(w)))required.set(type,type);
+  }
   if(leavingShelf&&planned&&BOSSES[stage]&&round===undefined){
    for(const family of this.world.expedition.familySlots){
     const variant=seededBossVariant(planned,family,this.world.eliteVariants(family));
@@ -1135,6 +1153,15 @@ export class BattleRenderer {
    stage>=4&&round===undefined?[...(special?.ticket?.claimed?[special.ticket.kind]:[]),...planned.portal]:[]):undefined;
   await this.prepareRescueAssets(snapshot.state.expedition.race);await this.prepareMissionAssets({race:snapshot.config.race,difficulty:snapshot.config.difficulty,stage,content,endless:snapshot.state.battlefield.mode==='endless',bodyModels:[...[...(snapshot.state.missions?.bodies.values()??[])].map(b=>b.model),...(snapshot.state.encounters?.expanded.short?.corrupt?[snapshot.state.encounters.expanded.short.corrupt.site.model]:[])],hasHive:!!snapshot.state.hive||(snapshot.state.expansionHives?.size??0)>0});
   const required:Map<string,UnitType>=snapshotIdentityModels(snapshot);
+  // Reward saves enter the existing shop. The departure gate prepares the
+  // upcoming mix, while a resumed battle needs its actual queued bodies now.
+  if(snapshot.state.phase==='battle'&&snapshot.autoWaves&&!snapshot.sandbox&&!snapshot.config.campaignMap?.lesson){
+   for(const type of pendingWaveModelFamilies(snapshot.state))required.set(type,type);
+   if(snapshot.state.endless){
+    const {round,pacing}=snapshot.state.endless;
+    for(const type of endlessWaveModelFamilies(round,snapshot.config.difficulty,pacing))required.set(type,type);
+   }
+  }
   if(snapshot.state.funShop?.levels.nydus)required.set('fun-nydus','roach');
   for(const entry of armedSupportModels(snapshot.state.expedition,planned))required.set(...entry);
   for(const entry of content?.models??[])required.set(...entry);

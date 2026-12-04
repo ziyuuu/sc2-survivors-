@@ -2,7 +2,7 @@ import type {Obstacle} from '../../data/game';
 import type {Point} from '../types';
 /** Three sequential left/right forks. Each connector returns both routes to the next choice. */
 export const CROSSING_FORKS=[30,0,-30] as const;
-export const CROSSING_WAVE={count:64,roaches:16,radius:10} as const;
+export const CROSSING_WAVE={count:64,roaches:16,radius:10,frontType:'roach',rearType:'zergling'} as const;
 export const CROSSING_WALLS:readonly Obstacle[]=[
  ...CROSSING_FORKS.map(z=>({x:0,z,w:8,h:16})),
  ...[15,-15].flatMap(z=>[-13,13].map(x=>({x,z,w:14,h:3}))),
