@@ -31,8 +31,44 @@ export class AudioEffects {
  constructor(){this.native.ensureAsset=id=>this.ensureDecoded(id);this.native.onPreparedError=(id,error)=>this.decodeErrors.push(id+': '+String(error));try{const p=JSON.parse(localStorage.getItem('sc2.audio-mix')??'{}');this.setMix(p.master??1,p.battle??1,p.interface??.25,p.music??.15);}catch{}}
  setMix(master:number,battle:number,ui:number,music=this.musicVolume){if(![master,battle,ui,music].every(n=>Number.isFinite(n)&&n>=0&&n<=1))return;this.masterVolume=master;this.battleVolume=battle;this.interfaceVolume=ui;this.musicVolume=music;this.music.setEnabled(master>0&&music>0);if(this.musicBus)this.musicBus.gain.value=music;if(this.masterBus)this.masterBus.gain.value=master;if(this.battleBus)this.battleBus.gain.value=battle;if(this.interfaceBus)this.interfaceBus.gain.value=ui;try{localStorage.setItem('sc2.audio-mix',JSON.stringify({master,battle,interface:ui,music}));}catch{}}
  private output(channel:'battle'|'interface'|'music'='battle'){const c=this.context!;if(!this.masterBus){this.masterBus=c.createGain();this.masterBus.gain.value=this.masterVolume;this.masterBus.connect(c.destination);this.battleBus=c.createGain();this.battleBus.gain.value=this.battleVolume;this.battleBus.connect(this.masterBus);this.interfaceBus=c.createGain();this.interfaceBus.gain.value=this.interfaceVolume;this.interfaceBus.connect(this.masterBus);this.musicBus=c.createGain();this.musicBus.gain.value=this.musicVolume;this.musicBus.connect(this.masterBus);}return channel==='music'?this.musicBus!:channel==='interface'?this.interfaceBus!:this.battleBus!;}
+ private stalledInterfaceClocks?:WeakMap<AudioContext,number>;
  /** Short interface feedback is independent of combat voices and World events. */
- interfaceCue(){if(this.interfaceVolume<=0||this.masterVolume<=0)return;try{this.context??=new AudioContext();void this.context.resume().catch(()=>{});const c=this.context,o=c.createOscillator(),g=c.createGain(),at=c.currentTime;o.type='sine';o.frequency.setValueAtTime(620,at);o.frequency.exponentialRampToValueAtTime(780,at+.045);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.035,at+.005);g.gain.exponentialRampToValueAtTime(.0001,at+.07);o.connect(g).connect(this.output('interface'));o.start(at);o.stop(at+.075);o.onended=()=>{o.disconnect();g.disconnect();};}catch{}}
+ interfaceCue(){
+  if(this.interfaceVolume<=0||this.masterVolume<=0)return;
+  try{
+   const context=this.context??=new AudioContext();
+   void context.resume().catch(()=>{});
+   const start=context.currentTime, stop=start+.075;
+   // The context can report running while its output clock is frozen.
+   if(this.stalledInterfaceClocks?.get(context)===start)return;
+   const tone=context.createOscillator(), gain=context.createGain();
+   tone.type='sine';
+   tone.frequency.setValueAtTime(620,start);
+   tone.frequency.exponentialRampToValueAtTime(780,start+.045);
+   gain.gain.setValueAtTime(.0001,start);
+   gain.gain.exponentialRampToValueAtTime(.035,start+.005);
+   gain.gain.exponentialRampToValueAtTime(.0001,start+.07);
+   tone.connect(gain).connect(this.output('interface'));
+   tone.start(start);
+   tone.stop(stop);
+   const release=()=>{
+    clearTimeout(expiry);
+    tone.onended=null;
+    tone.disconnect();
+    gain.disconnect();
+   };
+   // A stalled output clock can leave this 75 ms click scheduled indefinitely.
+   const expiry=setTimeout(()=>{
+    release();
+    const now=context.currentTime;
+    if(now<stop){
+     (this.stalledInterfaceClocks??=new WeakMap()).set(context,now);
+     tone.stop();
+    }
+   },1000);
+   tone.onended=release;
+  }catch{}
+ }
  context:AudioContext|null=null;buffers=new Map<string,AudioBuffer>();lastSerial=0;lastRescue=0;lastFailure=0;voices=0;loading:Promise<void>|null=null;decodeErrors:string[]=[];played=new Map<string,number>();private router=new CombatAudioRouter();private native=new NativeSoundPlayer(()=>this.context,()=>this.output(),this.buffers);private channels=new Map<string,{spec:AudioChannel;voice?:SoundVoice}>();private resumeChannels=false;
  private activeSources=new Set<AudioBufferSourceNode>();
  private equipmentAudio=new EquipmentLootAudio();private equipmentVoices=new Set<OscillatorNode>();
