@@ -46,4 +46,5 @@ export function rebaseSpecialActor(value:unknown,seconds:number){
 export function restoreSpecialBody(target:Entity,source:Entity,position:{x:number;z:number},elapsed:number){
  clearDoomsdayActorBattle(source);
  rebaseSpecialActor(source,elapsed);Object.assign(target,source,{x:position.x,z:position.z,prev:{x:position.x,z:position.z},attackTarget:null,pendingTarget:null,windup:0,velocity:{x:0,z:0}});
+ if(target.burrowTactic)target.burrowTactic=undefined;
 }

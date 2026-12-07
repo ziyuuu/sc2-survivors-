@@ -22,7 +22,7 @@ export function mapAnimations(clips:AnimationClip[],profile?:string){
  if(profile==='liberator'||profile==='liberator.ag'){mapped.sieging=find(/^stand work start$/i);mapped.unsieging=find(/^stand work end$/i);if(profile==='liberator.ag'){mapped.idle=find(/^stand work$/i);mapped.attack=find(/^attack a$/i);}}
  if(profile==='fun-nydus'){mapped.skill=find(/^stand work start$/i);mapped.attack=find(/^pickup$/i);mapped.heal=find(/^spell$/i);mapped.unsieging=find(/^stand work end$/i);}
  const selected=animationProfile(profile),named=(names?:string[])=>names?.map(name=>clips.find(c=>c.name.toLowerCase()===name.toLowerCase())).find(Boolean);
- const extra={eyeAttack:profile==='arc.stone-guardian'?find(/^attack 05$/i):undefined,attackChannel:named(selected?.attackChannel),attackEnd:named(selected?.attackEnd)};
+ const extra={burrowMove:profile==='infestor'?find(/^walk burrow$/i):undefined,eyeAttack:profile==='arc.stone-guardian'?find(/^attack 05$/i):undefined,attackChannel:named(selected?.attackChannel),attackEnd:named(selected?.attackEnd)};
  if(selected){mapped.idle=named(selected.idle);mapped.move=named(selected.move);mapped.attack=named(selected.attack);mapped.skill=named(selected.skill);mapped.ready=named(selected.ready);}
  // MutatorAmonNova ActorCreation explicitly applies animation group A (canister rifle).
  if(profile==='hero.nova'){mapped.idle=find(/^stand a$/i);mapped.move=find(/^walk a$/i);mapped.attack=find(/^attack a$/i);mapped.dead=find(/^death a$/i);mapped.skill=find(/^spell e a$/i);}

@@ -63,6 +63,7 @@ export function parkNormalWorld(w:World,a:SpecialActive,members:Entity[]){
  const columns=a.kind==='dodge'?2:Math.min(7,Math.ceil(Math.sqrt(members.length))),spacing=a.kind==='dodge'?Math.max(1.2,...members.map(u=>u.unitRadius*2+.25)):1.4;
  for(const [i,u] of data.members.entries()){
   clearDoomsdayActorBattle(u);
+  if(u.burrowTactic)u.burrowTactic=undefined;
   const index=Math.max(0,members.findIndex(v=>v.id===u.id));u.x=(index%columns-(columns-1)/2)*spacing;u.z=w.anchor.z+Math.floor(index/columns)*spacing;u.prev={x:u.x,z:u.z};u.trailIndex=0;u.slot=i;u.velocity={x:0,z:0};u.attackTarget=null;u.pendingTarget=null;u.windup=0;u.action='idle';delete u.cliffTransit;delete u.chargeState;
   w.entities.set(u.id,u);
   transferNativeStats(oldStarship,originals[i],w.starship,u);
@@ -124,12 +125,16 @@ export function resumeNormalWorld(w:World,result:NonNullable<SpecialActive['resu
   const old=w.entities.get(id),updated=bodies.find(u=>u.id===id);
   if(!old)continue;
   if(a.kind==='dodge'&&updated){refreshEquipmentMember(w,old,()=>{old.rank=updated.rank;if(old.heroId){const h=w.heroes.get(old.heroId);if(h)h.rank=old.rank;}});continue;}
-  if(!updated){old.hp=0;old.shield=0;old.deadAt=w.time;old.action='dead';old.attackTarget=null;old.pendingTarget=null;continue;}
+  if(!updated){old.hp=0;old.shield=0;old.deadAt=w.time;old.action='dead';old.attackTarget=null;old.pendingTarget=null;if(old.burrowTactic)old.burrowTactic=undefined;continue;}
   const pos=saved.positions.get(id)!;restoreSpecialBody(old,updated,pos,elapsed);Object.assign(old,{slot:pos.slot,trailIndex:pos.trailIndex});if(old.hp<=0){old.deadAt=w.time;old.action='dead';}
   if(old.heroId){const record=w.heroes.get(old.heroId),h=child.heroes.get(old.heroId);if(h){const updated={...h,rank:old.rank,skillReady:w.time+Math.max(0,h.skillReady-child.time)};if(record)Object.assign(record,updated);else w.heroes.set(old.heroId,updated);}}
   transferNativeStats(childRuntime,updated,w.starship,old);
  }
- for(const u of bodies)if(!ids.has(u.id)&&u.hp>0){rebaseSpecialActor(u,elapsed);const origin=[...saved.positions.values()][0]??w.anchor,p=w.freePosition(u.unitType,origin,0,5)??origin;Object.assign(u,p,{prev:{...p}});w.entities.set(u.id,u);transferNativeStats(childRuntime,u,w.starship,u);}
+ for(const u of bodies)if(!ids.has(u.id)&&u.hp>0){
+  rebaseSpecialActor(u,elapsed);if(u.burrowTactic)u.burrowTactic=undefined;
+  const origin=[...saved.positions.values()][0]??w.anchor,p=w.freePosition(u.unitType,origin,0,5)??origin;
+  Object.assign(u,p,{prev:{...p}});w.entities.set(u.id,u);transferNativeStats(childRuntime,u,w.starship,u);
+ }
  if(a.kind!=='dodge'){
   // Interceptors are paid, targetable children. Keep their actual losses and
   // replacements, rather than reviving the parked complement for free.

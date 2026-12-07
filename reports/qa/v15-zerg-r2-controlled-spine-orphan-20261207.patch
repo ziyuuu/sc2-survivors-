@@ -1,0 +1,18 @@
+--- a/src/simulation/combat/weapon-patterns.ts
++++ b/src/simulation/combat/weapon-patterns.ts
+@@ -67,9 +67,13 @@
+ function tickControlledSpine(w:World,area:World['expedition']['weaponAreas'][number],point:Point,targets:Body[]){
+  const shot=area.controlledSpine!;
+  const source=w.entities.get(area.source);
+- if(source)w.visual('weapon-area',source,point,area.id);
++ if(!source){
++  area.nextIndex=area.points.length;
++  return;
++ }
++ w.visual('weapon-area',source,point,area.id);
+  if(area.hits.length>=4)return;
+  const eligible=(b:Body)=>b.hp>0&&b.owner!==area.owner&&!b.flying&&!b.heldBy&&!area.hits.includes(b.id)
+-  &&(source?w.targetAllowed(source,b):w.visibleTo(b,area.owner))
++  &&w.targetAllowed(source,b)
+   &&(!w.terrain||w.terrain.lineOfFire(shot.origin,b,false,false));
+  const primary=w.body(area.primaryTargetId??null);

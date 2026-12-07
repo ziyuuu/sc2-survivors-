@@ -5,6 +5,8 @@ import {tickHeroAttacks} from '../src/simulation/combat/hero-attack-upgrades';
 import {heroState} from '../src/simulation/combat/terran-hero-passives';
 import {initializeCarrierSubsystem,ownedInterceptors,refreshInterceptorStats} from '../src/simulation/combat/carriers';
 import {refreshGroundHeroBuffs,heroGroundSlow,heroGroundSuppression,heroWeaponVulnerability} from '../src/simulation/combat/hero-ground-auras';
+import {TERRAN_HERO_IDS} from '../src/data/terran-heroes';
+import {assertApprovedGunOutput,assertApprovedOverlayOutput,assertApprovedSkillOutput} from './helpers/hero-confirmed-visuals';
 const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 function setup(hero:HeroId,rank=5){const w=new World({race:'terran',sandbox:true,waves:false,terrain:false,obstacles:[],seed:10505});w.start();w.entities.clear();w.heroes.clear();w.pods=[];w.hive=null;w.acquireHero(hero);const u=w.heroEntity(hero)!;u.x=u.z=0;u.rank=rank;w.heroes.get(hero)!.rank=rank;w.refreshStats(u,true);return {w,u};}
 function target(w:World,x=3,z=0,air=false){const e=w.addUnit(air?'mutalisk':'roach','zerg',x,z);e.armor=0;e.hp=e.maxHp=1e7;e.moveSpeed=0;e.stoppedUntil=1e9;w.hash.rebuild(w.entities.values());return e;}
@@ -22,16 +24,37 @@ test('Raynor foot buff is fixed at all ranks; enters/leaves immediately; HP loss
 test('Swann foot armor stacks once with original +4; excludes temporary bodies; no free HP when leaving',()=>{const {w,u}=setup('swann'),a=w.addUnit('tank','terran',2,0),temporary=w.addUnit('tank','terran',2,1);temporary.temporary=true;w.refreshStats(temporary);refreshGroundHeroBuffs(w);const armor=a.armor,base=temporary.armor;a.hp-=20;assert.ok(armor>=base+10);u.x=30;refreshGroundHeroBuffs(w);near(a.armor,armor-6);near(a.maxHp-a.hp,20);});
 test('Yamato foot attack-speed aura stacks additively with Raynor passive and does not reset ongoing cooldown',()=>{const {w,u}=setup('yamato_battlecruiser'),a=w.addUnit('tank','terran',2,0);refreshGroundHeroBuffs(w);const period=a.attackPeriod;a.weaponCooldown=.2;u.x=30;refreshGroundHeroBuffs(w);near(a.attackPeriod/period,1.4);near(a.weaponCooldown,.2);u.x=0;refreshGroundHeroBuffs(w);for(let i=0;i<10;i++)w.refreshStats(a);near(a.attackPeriod,period);});
 for(const hero of ['tychus','nova','tosh'] as const)test(`${hero} foot debuff affects real Boss weapon only; leave/death excludes buildings`,()=>{const {w,u}=setup(hero),a=target(w);a.enemyTier='boss';if(hero==='tychus'){near(w.enemyAttackSpeedFactor(a),.65);u.x=30;near(w.enemyAttackSpeedFactor(a),1);}else if(hero==='nova'){near(heroWeaponVulnerability(w,a),1.4);const hp=a.hp;w.hit(a,100,[],1,'terran',0,1,u.id,false,false,0,true);near(hp-a.hp,140);const hp2=a.hp;w.hit(a,100,[],1,'terran',0,1,u.id);near(hp2-a.hp,100);}else{const ally=w.addUnit('tank','terran',0,0);ally.armor=0;const hp=ally.hp;w.attackHit(a,ally,100,[],1);near(hp-ally.hp,65);near(heroGroundSuppression(w,a),.35);}a.attributes.push('Structure');near(heroGroundSlow(w,a),0);near(heroGroundSuppression(w,a),0);near(heroWeaponVulnerability(w,a),1);u.hp=0;near(w.enemyAttackSpeedFactor(a),1);});
-test('confirmed shaders, gun geometry, skill geometry and first Swann block match frozen approval source',()=>{
+test('confirmed gun matrices, ranked effects and emissions match frozen approval output',()=>{
+ for(const hero of TERRAN_HERO_IDS)for(const rank of [1,2,3,4,5]){
+  const {w,u}=setup(hero,rank),enemy=target(w,3,.8);
+  target(w,3,-1);target(w,4,1.4);target(w,3.5,-.2,hero==='yamato_battlecruiser');
+  if(hero==='tychus'||hero==='yamato_battlecruiser')heroState(u).cycles=4;
+  w.fire(u,enemy);
+  assertApprovedGunOutput(w,hero,rank,()=>advance(w,1));
+ }
+});
+test('confirmed overlay meshes, shader strings and uniforms match frozen approval output',assertApprovedOverlayOutput);
+test('confirmed skill meshes and first Swann protection match frozen approval output',()=>{
+ for(const hero of TERRAN_HERO_IDS){
+  const {w,u}=setup(hero), recipient=hero==='swann'?w.addUnit('tank','terran',3,-2):target(w,4,2);
+  if(hero==='swann')heroState(recipient).protectedUntil=7;
+  assertApprovedSkillOutput(w,u,recipient,hero);
+ }
+});
+test('confirmed skill geometry helpers, shaders and first Swann block retain frozen source',()=>{
  const frozen='test/fixtures/confirmed-hero-20261005/';
  const read=(file:string)=>fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
- const original=(name:string)=>read(frozen+name),production=(name:string)=>read('src/render/effects/confirmed-hero/'+name);
- for(const name of ['approved-gun-effects.ts','upgrade-materials.ts']){const clean=(s:string)=>s.replace(/^import .*$/gm,'').replace(/Preview adapter/g,'Preview adapter');assert.equal(clean(original(name)),clean(production(name)));}
- const a=original('skill-effects.ts'),b=production('skill-effects.ts');for(const start of ['  const geometries:',' private draw(',' private beam(',' private ring(',' private orb(',' private charge(']){const block=(s:string)=>s.slice(s.indexOf(start),s.indexOf('\n',s.indexOf(start))).replace(/const b=this\.batches\.get\((shape|'beam')\)!;if\(b.count>=CAP\)return;/g,'const b=this.batch($1);');assert.equal(block(a),block(b));}
+ const a=read(frozen+'skill-effects.ts'),b=read('src/render/effects/confirmed-hero/skill-effects.ts');
+ const line=(source:string,start:string)=>{const index=source.indexOf(start);assert.ok(index>=0,start);return source.slice(index,source.indexOf('\n',index));};
+ for(const start of ['  const geometries:',' private draw(',' private beam(',' private ring(',' private orb(',' private charge(']){
+  const block=(s:string)=>line(s,start).replace(/const b=this\.batches\.get\((shape|'beam')\)!;if\(b.count>=CAP\)return;/g,'const b=this.batch($1);');
+  assert.equal(block(a),block(b),start);
+ }
  // Geometry stays frozen. Equipment extends actual protection to 8/10 seconds,
  // de-duplicates overlapping casts and grows instance capacity independently.
- const swannGeometry=(s:string)=>{const start=s.indexOf('const size=this.view.gpu.get(a.modelKey');return s.slice(start,s.indexOf('\n',start));};assert.equal(swannGeometry(a),swannGeometry(b));
- const shaders=(s:string)=>[...s.matchAll(/(?:vertexShader|fragmentShader):(?:`([^`]+)`|'([^']+)')/g)].map(m=>m[1]??m[2]);assert.deepEqual(shaders(a),shaders(b));
+ const swannGeometry='const size=this.view.gpu.get(a.modelKey';assert.equal(line(a,swannGeometry),line(b,swannGeometry));
+ const shaders=(s:string)=>[...s.matchAll(/(?:vertexShader|fragmentShader):(?:`([^`]+)`|'([^']+)')/g)].map(m=>m[1]??m[2]);
+ assert.equal(shaders(a).length,2);assert.deepEqual(shaders(a),shaders(b));
 });
 test('owned interceptor inherits aura from permanent mother exactly once, even while child is outside the ring',()=>{const {w,u}=setup('yamato_battlecruiser'),carrier=w.addUnit('carrier','terran',2,0);initializeCarrierSubsystem(w);const child=ownedInterceptors(w,carrier.id)[0];child.x=40;refreshInterceptorStats(w,child);const fast=child.attackPeriod;u.x=30;refreshInterceptorStats(w,child);near(child.attackPeriod/fast,1.4);u.x=0;for(let i=0;i<10;i++)refreshInterceptorStats(w,child);near(child.attackPeriod,fast);assert.ok(w.acquireHero('swann'));const swann=w.heroEntity('swann')!;swann.x=swann.z=0;refreshInterceptorStats(w,child);const armor=child.armor;swann.x=30;refreshInterceptorStats(w,child);near(armor-child.armor,6);});
 test('regular non-hero worlds do not gain any new aura-stat refresh or save-time health refill',()=>{const w=new World({race:'terran',sandbox:true,waves:false,terrain:false,obstacles:[]});w.start();w.entities.clear();const a=w.addUnit('marine','terran',0,0);a.hp=a.maxHp=10000;a.weaponCooldown=.4;refreshGroundHeroBuffs(w);assert.equal(a.maxHp,10000);assert.equal(a.weaponCooldown,.4);assert.equal(w.heroAuraMembership.size,0);});

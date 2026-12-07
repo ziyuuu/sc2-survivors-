@@ -41,8 +41,16 @@ export function fireWeaponPattern(w:World,u:Entity,target:Body,bonuses:Bonus[],a
   equipmentCluster(w,u,target,Math.max(...p.bands.map(b=>b.radius)),u.weaponDamage,bonuses,1,crit,'ground');w.effect('hero-line',u,target,1,.2);return true;
  }
  if(u.unitType==='lurker'&&(u.owner==='terran'||u.nativeMode==='lurker_burrowed')){
-  const p=SOURCE_WEAPON_PATTERNS.lurker,points=p.offsets.map(offset=>({x:u.x-dx*offset[1]+dz*offset[0],z:u.z-dz*offset[1]-dx*offset[0]})),f=w.enemyDamageFactor(u);
-  const apm=(talentModifiers(w,u).apmDuplicate??0)>0;
+  const p=SOURCE_WEAPON_PATTERNS.lurker,points=p.offsets.map(offset=>({x:u.x-dx*offset[1]+dz*offset[0],z:u.z-dz*offset[1]-dx*offset[0]}));
+  const temp=u.zergSix?.temp;
+  if(temp?.kind==='converted'){
+   s.weaponAreas.push({id:w.nextId++,source:u.id,owner:u.owner,points,nextIndex:0,next:w.time+(p.periodSeconds[0]??0),
+    period:p.periodSeconds[1],radius:p.searchRadius,hits:[],damage:u.weaponDamage,bonuses:[],primaryTargetId:target.id,
+    controlledSpine:{origin:{x:u.x,z:u.z},credit:temp.parent}});
+   w.effect('hero-line',u,points.at(-1)!,p.searchRadius,.7);
+   return true;
+  }
+  const f=w.enemyDamageFactor(u),apm=(talentModifiers(w,u).apmDuplicate??0)>0;
   s.weaponAreas.push({id:w.nextId++,source:u.id,owner:u.owner,points,nextIndex:0,next:w.time+(p.periodSeconds[0]??0),period:p.periodSeconds[1],plagueSource:u.plagueOrigin?structuredClone(u):undefined,radius:equipmentAreaRadius(w,u,p.searchRadius),hits:[],damage:u.weaponDamage*f*equipmentAreaFactor(w,u),bonuses:equipmentAreaBonuses(w,u,scaled(bonuses,f)),primaryTargetId:target.id,primaryCrit:crit,swarmOrigin:u.swarmAttack,swarmTemporary:!!u.zergSwarm,...(apm?{apmDamage:u.weaponDamage*f*crit*1.15,apmBonuses:scaled(bonuses,f*crit*1.15),apmUsed:false}:{})});bindEquipmentAttack(w,u,s.weaponAreas.at(-1)!);w.effect('hero-line',u,points.at(-1)!,p.searchRadius,.7);return true;
  }
  if(u.unitType==='colossus'){
@@ -56,11 +64,39 @@ export function fireWeaponPattern(w:World,u:Entity,target:Body,bonuses:Bonus[],a
  }
  return false;
 }
+function tickControlledSpine(w:World,area:World['expedition']['weaponAreas'][number],point:Point,targets:Body[]){
+ const shot=area.controlledSpine!;
+ const source=w.entities.get(area.source);
+ if(!source){
+  area.nextIndex=area.points.length;
+  return;
+ }
+ w.visual('weapon-area',source,point,area.id);
+ if(area.hits.length>=4)return;
+ const eligible=(b:Body)=>b.hp>0&&b.owner!==area.owner&&!b.flying&&!b.heldBy&&!area.hits.includes(b.id)
+  &&w.targetAllowed(source,b)
+  &&(!w.terrain||w.terrain.lineOfFire(shot.origin,b,false,false));
+ const primary=w.body(area.primaryTargetId??null);
+ const candidates=targets.filter(b=>distance(point,b)<=area.radius+b.unitRadius&&eligible(b))
+  .sort((a,b)=>Number(b.id===area.primaryTargetId)-Number(a.id===area.primaryTargetId)||distance(point,a)-distance(point,b)||a.id-b.id);
+ for(const target of candidates){
+  const cap=primary&&target!==primary&&eligible(primary)?3:4;
+  if(area.hits.length>=cap)break;
+  area.hits.push(target.id);
+  w.hit(target,area.damage,[],1,area.owner,.5,0,shot.credit);
+ }
+}
 export function tickWeaponAreas(w:World){const s=w.expedition;if(!s?.weaponAreas.length)return;
  let targets:Body[]|undefined;
  for(const area of s.weaponAreas){while(area.next<=w.time+1e-8&&area.nextIndex<area.points.length){
   targets??=bodies(w);
-  const point=area.points[area.nextIndex++];const source=w.entities.get(area.source),frozen=w.starship.attackSources.get(area);if(frozen)equipmentCluster(w,frozen,point,area.radius/equipmentAreaRadius(w,frozen,1),area.damage/equipmentAreaFactor(w,frozen),area.bonuses.map(b=>({...b,amount:b.amount/equipmentAreaFactor(w,frozen)})),1,area.primaryCrit??1,'ground',1);if(source)w.visual('weapon-area',source,point,area.id);for(const target of targets){if(target.hp<=0||target.owner===area.owner||target.flying||area.hits.includes(target.id)||distance(point,target)>area.radius+target.unitRadius)continue;area.hits.push(target.id);if(area.arc!==undefined){const a=s.evolution?.arcs?.find(a=>a.source===area.source&&a.seq===area.arc);if(a&&!a.native.includes(target.id))a.native.push(target.id);}
+  const point=area.points[area.nextIndex++];
+  if(area.controlledSpine){
+   tickControlledSpine(w,area,point,targets);
+   area.next+=area.period;
+   continue;
+  }
+  const source=w.entities.get(area.source),frozen=w.starship.attackSources.get(area);if(frozen)equipmentCluster(w,frozen,point,area.radius/equipmentAreaRadius(w,frozen,1),area.damage/equipmentAreaFactor(w,frozen),area.bonuses.map(b=>({...b,amount:b.amount/equipmentAreaFactor(w,frozen)})),1,area.primaryCrit??1,'ground',1);if(source)w.visual('weapon-area',source,point,area.id);for(const target of targets){if(target.hp<=0||target.owner===area.owner||target.flying||area.hits.includes(target.id)||distance(point,target)>area.radius+target.unitRadius)continue;area.hits.push(target.id);if(area.arc!==undefined){const a=s.evolution?.arcs?.find(a=>a.source===area.source&&a.seq===area.arc);if(a&&!a.native.includes(target.id))a.native.push(target.id);}
    const direct=target.id===area.primaryTargetId&&w.visibleTo(target,area.owner),crit=direct?area.primaryCrit??1:1;
    const factor=area.swarmTemporary?swarmDirectFactor(w,undefined,target,true):1;
    const before=target.hp,shield=w.entities.get(target.id)?.shield??0;

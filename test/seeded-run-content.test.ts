@@ -34,12 +34,13 @@ test('the battle roster requests actual bodies after leaving an elite on the pre
  const requested:string[]=[];
  const w=game(529);
  w.rewards=[{kind:'elite',value:'marauder.3'} as typeof w.rewards[number]];
- const view=Object.assign(Object.create(BattleRenderer.prototype),{world:w,initialAssetsLoaded:true,gpu:new Map(),
+ const view=Object.assign(Object.create(BattleRenderer.prototype),{world:w,initialAssetsLoaded:true,modelErrors:[],gpu:new Map(),
   syncMap:()=>{},ensureUnitVariant:(key:string)=>requested.push(key)});
  view.prepareRosterAssets();
  assert(!requested.includes('elite.marauder.3'));
  const body=w.addUnit('marauder','terran',0,0);
  body.eliteId='marauder.3';body.modelKey=ELITES[body.eliteId].model;
+ w.changed();
  view.prepareRosterAssets();
  assert(requested.includes(body.modelKey));
 });

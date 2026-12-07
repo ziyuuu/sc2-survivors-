@@ -32,6 +32,7 @@ import {validateExpedition} from '../expedition-state';
 import {isZergSixBody,isZergSixFamily} from '../../data/zerg-six';
 import {validateSwarmBody} from '../combat/zerg-swarm-state';
 import {validateZergSixState} from '../combat/zerg-six';
+import {validateBurrowTactic} from '../combat/tactics/zerg-burrow';
 import {validateSixState} from '../combat/terran-six';
 import {ALL_FAMILIES,combatRace,isAirHeroType,isSupportCombatType,type FamilyId} from '../../data/races';
 import {allocationCost,allocationPoints,validateTalentAllocation} from '../../data/mvp-talents';
@@ -155,7 +156,7 @@ export function validateRunData(data:RunData,defaults:object,equipment?:Starship
   // Their corpses also remain in the intermission checkpoint until normal cleanup.
   const bodies=equipment?.runtime?.advancedBodies,members=equipment?.runtime?.members,body=bodies instanceof Map?bodies.get(id):undefined,member=members instanceof Map?members.get(id):undefined;
   const equipmentLeviathan=u.unitType==='hots_leviathan'&&u.owner==='terran'&&u.temporary===true&&u.heroId===undefined&&!u.attributes.includes('Heroic')&&Number.isFinite(u.temporaryUntil)&&body&&['plague','behemoth'].includes(body.kind)&&member?.origin===body.kind&&member.independent===true&&member.cannotGrow===true&&member.cannotRevive===true;
-  validateSixState(u);validateZergSixState(u);validateSwarmBody(u);validateEvolutionBody(u);validateEvolutionInjury(u.evolutionInjury);
+  validateSixState(u);validateZergSixState(u);validateBurrowTactic(u,data.time,member?.independent);validateSwarmBody(u);validateEvolutionBody(u);validateEvolutionInjury(u.evolutionInjury);
   const sixBody=isZergSixBody(u.unitType),child=u.zergSix?.temp;
   const validSix=sixBody&&(isZergSixFamily(u.unitType)?u.owner==='terran'||u.owner==='zerg'&&!!u.enemySix
    :child?.kind===(u.unitType==='zerg_locust'?'locust':'broodling'));

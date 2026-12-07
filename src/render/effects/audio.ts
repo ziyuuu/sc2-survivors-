@@ -1,7 +1,7 @@
 import {ArchaeologyAudio} from './archaeology-audio';
 import {UnityAudio} from './unity-audio';
 
-import {fetchAsset,waitForAsset,ASSET_REQUEST_TIMEOUT} from '../../assets/preparation-wait';
+import {fetchAsset,waitForAsset,waitForAssetProgress,ASSET_REQUEST_TIMEOUT} from '../../assets/preparation-wait';
 import {optimizedGraphics,runtimeBudget} from '../../platform/graphics-profile';
 import {audioDecodeLane} from '../../platform/preparation-budget';
 import {prepareEmbeddedAssetIds} from '../../assets/offline-pack';
@@ -107,11 +107,12 @@ export class AudioEffects {
   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();poll();
   try{
    const ids=new Set(['alert','sc2.scv.ready',...plan.combat.flatMap(k=>this.native.previewAssets(k,false).slice(0,1)),...plan.dialogue.flatMap(k=>this.native.previewAssets(k,true))]);
+   const resources=new Set([...ids,...plan.combat.flatMap(k=>SOUND_DATA.banks[k]?.samples.map(s=>s.asset)??[])]);
    if(plan.retirePrevious){
-    const keep=new Set([...ids,...plan.combat.flatMap(k=>SOUND_DATA.banks[k]?.samples.map(s=>s.asset)??[])]);
-    for(const id of this.buffers.keys())if(!keep.has(id)){this.buffers.delete(id);this.preparedSamples.delete(id);this.touched.delete(id);}
+    for(const id of this.buffers.keys())if(!resources.has(id)){this.buffers.delete(id);this.preparedSamples.delete(id);this.touched.delete(id);}
    }
-   this.trimAudio();await waitForAsset(prepareEmbeddedAssetIds([...new Set([...ids,...plan.combat.flatMap(k=>SOUND_DATA.banks[k]?.samples.map(s=>s.asset)??[])])].map(id=>'audio.'+id)),'音效资源',ASSET_REQUEST_TIMEOUT,control.signal);
+   this.trimAudio();
+   await waitForAssetProgress(report=>prepareEmbeddedAssetIds([...resources].map(id=>'audio.'+id),report),'音效资源',ASSET_REQUEST_TIMEOUT,control.signal);
    let done=0;for(const id of ids){if(cancelled()||control.signal.aborted)throw Error('音效准备已取消');if(!this.preparedSamples.has(id))await this.ensureDecoded(id,control.signal);progress(++done,ids.size,id);}
    this.trimAudio();
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);control.abort();}

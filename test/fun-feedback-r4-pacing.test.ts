@@ -9,7 +9,7 @@ import {HORDE_KINDS,HORDE_RULES,validateEventPacing} from '../src/simulation/fie
 import {startReplacementHorde,tickReplacementHorde,replacementDensity} from '../src/simulation/field-events/hordes';
 import {spawnFunEncounter} from '../src/simulation/encounters/expanded';
 import {tickBait} from '../src/simulation/fun-shop/bait';
-import {beginSpecialStage,finishSpecialStage,offerSpecialTicket,specialStageAvailable,tickSpecialEntrance} from '../src/simulation/special-stages/runtime';
+import {beginSpecialStage,markSpecialReady,finishSpecialStage,offerSpecialTicket,specialStageAvailable,tickSpecialEntrance} from '../src/simulation/special-stages/runtime';
 import {tickMissions} from '../src/simulation/missions/runtime';
 import {tickEncounters} from '../src/simulation/encounters/runtime';
 
@@ -45,7 +45,7 @@ test('R4 blocked/missed pulses never bank bodies; dead bodies never refund a bir
 });
 test('R4 cooldown is 15 normal-world seconds after completion and survives a stage boundary and special freeze',()=>{
  const w=world();at(w,20);assert.ok(startReplacementHorde(w,'zerglings'));noteEventAdmission(w,'horde:zerglings');at(w,40);tickReplacementHorde(w);observeEventWindow(w);assert.equal(w.fieldEvents.pacing.restUntil,55);at(w,54.99);assert.equal(eventWindowSafe(w),false);at(w,55);assert.equal(eventWindowSafe(w),true);
- const p=w.fieldEvents.pacing;w.stage=9;w.prepareStage();assert.equal(w.fieldEvents.pacing,p);at(w,56,20);assert.ok(beginSpecialStage(w,'resources','fixture'));finishSpecialStage(w,'timeout');assert.equal(w.fieldEvents.pacing,p);assert.equal(p.restUntil,55);
+ const p=w.fieldEvents.pacing;w.stage=9;w.prepareStage();assert.equal(w.fieldEvents.pacing,p);at(w,56,20);assert.ok(beginSpecialStage(w,'resources','fixture'));assert.ok(markSpecialReady(w));finishSpecialStage(w,'timeout');assert.equal(w.fieldEvents.pacing,p);assert.equal(p.restUntil,55);
 });
 test('R4 neutral queen and corrupt site allow later events, nearby bug fighting occupies the shared slot',()=>{
  const w=world();assert.ok(spawnFunEncounter(w,'corruptedProtoss',{x:22,z:0}));assert.equal(majorEventBusy(w),false);at(w,20);assert.equal(eventWindowSafe(w),true);
@@ -56,9 +56,9 @@ test('R4 bait pending categories wait through Boss and another admitted event, e
  const w=world();w.funShop.levels.bait=3;w.random=()=>0;const boss=w.spawnSpecial('roach','boss',{x:30,z:0})!;at(w,20);tickBait(w);assert.deepEqual(w.funShop.bait.pending,{encounter:true,elite:true,horde:true});boss.hp=0;tickBait(w);assert.deepEqual(w.funShop.bait.counts,{encounter:1,elite:0,horde:0});tickBait(w);assert.equal(w.funShop.bait.counts.elite,0);at(w,100,w.duration-19);tickBait(w);assert.deepEqual(w.funShop.bait.pending,{encounter:false,elite:false,horde:false});w.stage=9;w.prepareStage();at(w,120,1);tickBait(w);assert.deepEqual(w.funShop.bait.counts,{encounter:0,elite:0,horde:0});
 });
 test('R4 special entrances share three total uses and S+3 spacing; unused offers cost nothing and kind selection avoids repeat',()=>{
- const w=world(4);assert.ok(beginSpecialStage(w,'resources','fixture'));finishSpecialStage(w,'timeout');assert.deepEqual([...w.specialStages.used],[4]);assert.equal(specialStageAvailable(w,5),false);assert.equal(specialStageAvailable(w,6),false);assert.equal(specialStageAvailable(w,7),true);
+ const w=world(4);assert.ok(beginSpecialStage(w,'resources','fixture'));assert.ok(markSpecialReady(w));finishSpecialStage(w,'timeout');assert.deepEqual([...w.specialStages.used],[4]);assert.equal(specialStageAvailable(w,5),false);assert.equal(specialStageAvailable(w,6),false);assert.equal(specialStageAvailable(w,7),true);
  w.stage=6;w.prepareStage();w.phase='reward';w.random=()=>0;offerSpecialTicket(w);assert.equal(w.specialStages.ticket?.stage,7);assert.notEqual(w.specialStages.ticket?.kind,'resources');assert.equal(w.specialStages.used.size,1);w.specialStages.ticket=null;
- for(const stage of [7,10]){w.phase='battle';w.stage=stage;w.prepareStage();assert.ok(beginSpecialStage(w,'resources','fixture'));finishSpecialStage(w,'timeout');}
+ for(const stage of [7,10]){w.phase='battle';w.stage=stage;w.prepareStage();assert.ok(beginSpecialStage(w,'resources','fixture'));assert.ok(markSpecialReady(w));finishSpecialStage(w,'timeout');}
  w.stage=13;w.prepareStage();assert.equal(beginSpecialStage(w,'resources','fixture'),false);w.phase='reward';offerSpecialTicket(w);assert.equal(w.specialStages.ticket,null);w.phase='battle';w.specialStages.portal={kind:'resources',point:{...w.anchor},until:100};tickSpecialEntrance(w);assert.equal(w.specialStages.portal,null);assert.equal(w.specialStages.active,null);
 });
 test('R4 pacing schema rejects impossible queued state',()=>{const p=world().fieldEvents.pacing;validateEventPacing(p);p.started=true;p.pending=true;assert.throws(()=>validateEventPacing(p));});

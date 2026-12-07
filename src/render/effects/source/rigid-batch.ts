@@ -6,7 +6,7 @@ import type {SourceEffectRequest,SourcePhase} from './types';
 import type {UnitMaterialSurface} from '../../materials/unit-material-batch';
 import {commitInstances,uploadActive} from '../../units/instance-updates';
 
-type Part={node:THREE.SkinnedMesh;bone:number;resource:SourceMaterialResource;mesh:THREE.InstancedMesh;surface:UnitMaterialSurface;normal:THREE.InstancedBufferAttribute;rawNormal:THREE.InstancedBufferAttribute};
+type Part={node:THREE.SkinnedMesh;bone:number;resource:SourceMaterialResource;mesh:THREE.InstancedMesh;surface:UnitMaterialSurface;normal:THREE.InstancedBufferAttribute;rawNormal:THREE.InstancedBufferAttribute;retainedMaterial?:THREE.Material};
 type Pose={matrix:THREE.Matrix4;node:THREE.Matrix4;skin:THREE.Matrix3};
 const undoConversion=new THREE.Matrix4().makeRotationX(Math.PI/2);
 /** Only opaque single-bone surfaces qualify. All other original meshes retain their existing path. */
@@ -23,13 +23,33 @@ export class RigidSourceBatch {
   this.object=clone(resource.gltf!.scene);this.mixer=new THREE.AnimationMixer(this.object);this.actions=new Map(resource.gltf!.animations.map(c=>[c.name,this.mixer.clipAction(c)]));
   this.object.traverse(n=>{if(!(n instanceof THREE.SkinnedMesh))return;const m=n.material as THREE.Material,r=resource.materials.find(r=>r.base===m||r.base.name===m.name)!;this.parts.push({node:n,bone:rigidBone(n),resource:r,mesh:null!,surface:null!,normal:null!,rawNormal:null!});});this.grow(64);
  }
+ private releaseRetainedMaterial(part:Part){
+  const material=part.retainedMaterial;part.retainedMaterial=undefined;material?.dispose();
+ }
+ private retainProgramUntilColourDraw(part:Part,material:THREE.Material){
+  // A second growth before drawing retires the unrendered intermediate material.
+  // Keep the original material's existing program alive for the replacement.
+  if(part.retainedMaterial)material.dispose();else part.retainedMaterial=material;
+  const mesh=part.mesh,afterRender=mesh.onAfterRender;
+  mesh.onAfterRender=(...args)=>{
+   afterRender.apply(mesh,args);
+   const [,scene,,geometry,drawMaterial]=args;
+   if(part.mesh!==mesh||mesh.count===0||geometry!==mesh.geometry||drawMaterial!==part.surface.material)return;
+   let root:THREE.Object3D=this.scene;while(root.parent)root=root.parent;
+   if(scene!==root)return;
+   mesh.onAfterRender=afterRender;
+   this.releaseRetainedMaterial(part);
+  };
+ }
  private grow(size:number){this.capacity=2**Math.ceil(Math.log2(size));for(const part of this.parts){const old=part.mesh,oldSurface=part.surface,oldNormal=part.normal,oldRawNormal=part.rawNormal,geometry=part.node.geometry.clone();geometry.deleteAttribute('skinIndex');geometry.deleteAttribute('skinWeight');
    part.normal=new THREE.InstancedBufferAttribute(new Float32Array(this.capacity*9),9).setUsage(THREE.DynamicDrawUsage);part.rawNormal=new THREE.InstancedBufferAttribute(new Float32Array(this.capacity*9),9).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('sourceRigidNormal',part.normal);geometry.setAttribute('sourceRigidRawNormal',part.rawNormal);
    part.surface=sourceSurface(part.resource,geometry,this.capacity,false,true);const mesh=part.mesh=new THREE.InstancedMesh(geometry,part.surface.material,this.capacity);mesh.name='source-rigid-'+this.resource.definition.id;mesh.userData.visualRole='effect';mesh.userData.combatEffect=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(mesh);
    const compile=part.surface.material.onBeforeCompile,key=part.surface.material.customProgramCacheKey;
    part.surface.material.onBeforeCompile=(shader,renderer)=>{compile.call(part.surface.material,shader,renderer);shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute mat3 sourceRigidNormal;attribute mat3 sourceRigidRawNormal;').replace('#include <defaultnormal_vertex>',THREE.ShaderChunk.defaultnormal_vertex.replace('mat3 im = mat3( instanceMatrix );','mat3 im = sourceRigidNormal;').replace('transformedNormal /= vec3( dot( im[ 0 ], im[ 0 ] ), dot( im[ 1 ], im[ 1 ] ), dot( im[ 2 ], im[ 2 ] ) );','')).replace('mat3(instanceMatrix)*mat3(unitTransform)*normal','sourceRigidRawNormal*normal');};
    part.surface.material.customProgramCacheKey=()=>key.call(part.surface.material)+':rigid-native-normal-v2';
-   if(old){mesh.instanceMatrix.array.set(old.instanceMatrix.array);part.normal.array.set(oldNormal.array);part.rawNormal.array.set(oldRawNormal.array);for(let i=0;i<this.count;i++)part.surface.write(i,{clip:this.poses[i].phase.clip.name,seconds:this.poses[i].phase.seconds},this.poses[i].surface);old.removeFromParent();old.geometry.dispose();old.dispose();oldSurface.material.dispose();oldSurface.texture.dispose();}
+   // Carry the active instancing-colour layout produced by presentation warmup.
+   if(old?.instanceColor){const color=old.instanceColor,values=new Float32Array(this.capacity*color.itemSize).fill(1);values.set(color.array);mesh.instanceColor=new THREE.InstancedBufferAttribute(values,color.itemSize,color.normalized).setUsage(color.usage);}
+   if(old){mesh.instanceMatrix.array.set(old.instanceMatrix.array);part.normal.array.set(oldNormal.array);part.rawNormal.array.set(oldRawNormal.array);for(let i=0;i<this.count;i++)part.surface.write(i,{clip:this.poses[i].phase.clip.name,seconds:this.poses[i].phase.seconds},this.poses[i].surface);old.removeFromParent();old.geometry.dispose();old.dispose();this.retainProgramUntilColourDraw(part,oldSurface.material);oldSurface.texture.dispose();}
   }}
  begin(){this.count=0;this.poses.length=0;this.phases.clear();}
  add(request:SourceEffectRequest,phase:SourcePhase){
@@ -43,7 +63,7 @@ export class RigidSourceBatch {
  }
  end(){for(const p of this.parts){commitInstances(p.mesh,this.count);uploadActive(p.normal,this.count);uploadActive(p.rawNormal,this.count);p.surface.flush();}}
  async prepare(compile:(root:THREE.Object3D,displacement:boolean)=>Promise<unknown>){for(const p of this.parts){const count=p.mesh.count,visible=p.mesh.visible;p.mesh.count=1;p.mesh.visible=true;try{await compile(p.mesh,false);}finally{p.mesh.count=count;p.mesh.visible=visible;}}}
- dispose(){this.mixer.stopAllAction();this.mixer.uncacheRoot(this.object);for(const p of this.parts){p.mesh.removeFromParent();p.mesh.geometry.dispose();p.mesh.dispose();p.surface.material.dispose();p.surface.texture.dispose();}const skeletons=new Set<THREE.Skeleton>();this.object.traverse(n=>{if(n instanceof THREE.SkinnedMesh)skeletons.add(n.skeleton);});for(const skeleton of skeletons)skeleton.dispose();}
+ dispose(){this.mixer.stopAllAction();this.mixer.uncacheRoot(this.object);for(const p of this.parts){p.mesh.removeFromParent();p.mesh.geometry.dispose();p.mesh.dispose();p.surface.material.dispose();p.surface.texture.dispose();this.releaseRetainedMaterial(p);}const skeletons=new Set<THREE.Skeleton>();this.object.traverse(n=>{if(n instanceof THREE.SkinnedMesh)skeletons.add(n.skeleton);});for(const skeleton of skeletons)skeleton.dispose();}
  report(){return {model:this.resource.definition.id,instances:this.count,surfaces:this.parts.length,capacity:this.capacity};}
 }
 function rigidBone(node:THREE.SkinnedMesh){const indices=node.geometry.getAttribute('skinIndex'),weights=node.geometry.getAttribute('skinWeight');if(!indices||!weights)return -1;let bone=-1;

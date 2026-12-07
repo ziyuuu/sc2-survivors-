@@ -97,6 +97,9 @@ test('Marauder alternates original arms and resolves the matching original socke
 });
 
 test('native burrow and Thor mode clips keep their distinct original animations',()=>{
+ const walkClips=['Walk','Walk Burrow','Stand Burrow'].map(n=>new AnimationClip(n,1,[]));
+ assert.equal(mapAnimations(walkClips,'infestor').burrowMove?.name,'Walk Burrow');
+ assert.equal(mapAnimations(walkClips,'lurker').burrowMove,undefined);
  const m=mapAnimations(['Stand','Attack','Burrow','Unburrow','Stand Burrow','Attack Burrow','Morph Stand','Spell D'].map(n=>new AnimationClip(n,1,[])));
  assert.equal(m.burrow?.name,'Burrow');assert.equal(m.unburrow?.name,'Unburrow');assert.equal(m.burrowIdle?.name,'Stand Burrow');assert.equal(m.burrowAttack?.name,'Attack Burrow');assert.equal(m.highImpactIdle?.name,'Morph Stand');assert.equal(m.highImpactAttack?.name,'Spell D');
 });

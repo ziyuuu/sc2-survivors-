@@ -230,14 +230,17 @@ async function watchStages(page: Page) {
  }, process.env.SC2_V15_TRACE_LOAD === '1');
 }
 
-async function ready(page: Page, confirm: boolean) {
+async function ready(page: Page, confirm: boolean, beforeConfirm?: () => Promise<void>) {
  await page.waitForFunction(() => ['ready', 'error'].includes((window as any).qaReady.state.phase), null, {timeout: readyLimit, polling: 150});
  const s = await page.evaluate(() => (window as any).qaReady.state);
  assert.notEqual(s.phase, 'error', JSON.stringify(s));
- if (confirm) await action(page, 'flow-continue').click();
+ if (confirm) {
+  if (beforeConfirm) await beforeConfirm();
+  await action(page, 'flow-continue').click();
+ }
 }
 
-async function load(page: Page, f: Awaited<ReturnType<typeof archive>>, label: string) {
+async function load(page: Page, f: Awaited<ReturnType<typeof archive>>, label: string, beforeConfirm?: () => Promise<void>) {
  await action(page, 'settings').click();
  await page.locator('[data-action=settings-tab][data-tab=saves]').click();
  const chooser = page.waitForEvent('filechooser');
@@ -246,7 +249,7 @@ async function load(page: Page, f: Awaited<ReturnType<typeof archive>>, label: s
  await watchStages(page);
  const start = performance.now();
  await picker.setFiles({name: 'baseline.json', mimeType: 'application/json', buffer: f.raw});
- await ready(page, true);
+ await ready(page, true, beforeConfirm);
  await page.waitForFunction(phase => (window as any).qaWorld.phase === phase && !(window as any).qaReady.state.kind, f.phase);
  const loadMs = elapsed(start);
  const shop = await page.evaluate(() => ({at:performance.now(),stages:(window as any).qaStages.slice()}));
@@ -411,7 +414,7 @@ if (selection === 'terran-resume') {
  assert.ok(resume && /^main-terran-\d+$|^compact-terran-\d+$/.test(resume) && resume.startsWith(edition + '-'));
  assert.ok(Number.isSafeInteger(resumePort) && resumePort > 0 && resumePort < 65536);
 }
-const server = ['fixed', 'fixed-profile', 'fixed-route-detail', 'fixed-route-cold', 'fixtures'].includes(selection) ? undefined : await startQaReleaseServer(root, resume ? resumePort : 0);
+const server = ['fixed', 'fixed-profile', 'fixed-route-detail', 'fixed-route-cold', 'fixtures', 'burrow-fixture', 'a12-fixture'].includes(selection) ? undefined : await startQaReleaseServer(root, resume ? resumePort : 0);
 let context: BrowserContext | undefined;
 const failure: string[] = [];
 async function open(profile: string) {
@@ -873,6 +876,59 @@ async function fleet(page: Page) {
 }
 
 try {
+ let desktopPage:Page|undefined;
+ if (selection === 'desktop-gameplay' || selection === 'burrow-play' || selection === 'burrow-fixture') {
+  const {burrowFixture,watchBurrowClips}=await import('./qa-v15-burrow-play.mts');
+  const world=fixtureWorld('light',17,'zerg'),f=burrowFixture(world);
+  assert.equal(f.sha256,'931ffefaefdca7c6698dc961cdaf517b4bf689a7c063fcc023dd86c1c1a75250');
+  if(selection==='burrow-fixture'){
+   let undergroundMove=false,cast=false,ambush=false,relocated=false,lurkerShot=false,healed=false;
+   let priorHealth=world.allies().find(u=>u.unitType==='roach')!.hp,shotsBeforeMove:number|undefined;
+   for(let i=0;i<450;i++){
+    world.step();const allies=world.allies(),u=allies.find(e=>e.unitType==='infestor')!;
+    const b=allies.find(e=>e.unitType==='baneling')!,l=allies.find(e=>e.unitType==='lurker')!,r=allies.find(e=>e.unitType==='roach')!;
+    ambush ||= b.shotSequence>0&&(b.recoveryUntil??0)>world.time;
+    if(l.burrowTactic?.phase==='relocating'&&l.action==='move'){
+     relocated=true;shotsBeforeMove??=l.shotSequence;
+    }
+    lurkerShot ||= shotsBeforeMove!==undefined&&l.shotSequence>shotsBeforeMove;
+    healed ||= r.burrowTactic?.phase==='burrowed'&&r.hp>priorHealth;priorHealth=r.hp;
+    undergroundMove ||= u.burrowTactic?.phase==='burrowed'&&u.action==='move';
+    cast ||= u.zergSix?.cast?.kind==='infection';
+   }
+   const actions={undergroundMove,cast,ambush,relocated,lurkerShot,healed};
+   await record({label:selection,fixture:f.sha256,tick:f.tick,actions});
+   assert.ok(Object.values(actions).every(Boolean),JSON.stringify(actions));
+  }else{
+   const page=await open(selection);
+   await load(page,f,'burrow-checkpoint',()=>watchBurrowClips(page));
+   await beginFrames(page);
+   await Promise.all([frames(page,'burrow-battle',9000),
+    page.waitForFunction(()=>(window as any).qaBurrowBattle.actions.undergroundMove,null,{timeout:45000,polling:'raf'})
+     .then(()=>page.screenshot({path:path.join(out,edition+'-burrow.png')}))]);
+   await page.waitForFunction(()=>Object.keys((window as any).qaBurrowBattle.actions).length===6||
+    (window as any).qaWorld.time>=18,null,{timeout:45000,polling:100});
+   const {clips,actions,undergroundIdle}=await page.evaluate(()=>(window as any).qaBurrowBattle);
+   await record({label:'burrow-clips',clips,actions,undergroundIdle,app:release.appBuildId,fixture:f.sha256});
+   for(const action of ['healed','ambush','undergroundMove','cast','relocated','lurkerShot'])assert.ok(actions[action],action);
+   for(const family of ['roach','baneling'])assert.ok(clips[family]?.includes('Stand Burrow'),family);
+   assert.ok(undergroundIdle.roach?.loop&&undergroundIdle.roach.last>undergroundIdle.roach.first,'roach native underground idle advances');
+   assert.ok(clips.infestor?.includes('Walk Burrow'),'infestor underground travel');
+   if(selection==='desktop-gameplay'){await returnToTitle(page);desktopPage=page;}
+  }
+ }
+ if (selection === 'desktop-gameplay' || selection === 'a12-play' || selection === 'a12-fixture') {
+  const {a12Fixture, runA12Desktop} = await import('./qa-v15-a12-desktop.mts');
+  const world = fixtureWorld('light', 17, 'zerg');
+  if (selection === 'a12-fixture') {
+   const {save, expected} = a12Fixture(world);
+   await record({label: selection, fixture: save.sha256, ...expected});
+  } else {
+   const page = desktopPage ?? await open(selection);
+   await runA12Desktop(page, world, {load, returnToTitle, record,
+    capture: page => page.screenshot({path: path.join(out, edition + '-a12.png')})});
+  }
+ }
  if (['residency', 'residency-cycles', 'residency-campaign', 'residency-check', 'residency-disposal', 'residency-fleet'].includes(selection)) {
   const {runResidency} = await import('./qa-v15-residency.mts');
   const page = await open(selection);
@@ -933,10 +989,10 @@ try {
    await page.screenshot({path: path.join(out, edition + '-atlas-input.png')});
   }
  }
- if (selection === 'zerg-graph-pairs' || selection === 'zerg-graph-final') {
+ if (selection === 'zerg-graph-pairs' || selection === 'zerg-graph-final' || selection === 'desktop-gameplay') {
   const code = (await build({entryPoints: ['tools/qa-v15-route-graph.mts'], bundle: true, write: false,
    format: 'iife', platform: 'browser', globalName: 'GraphCheck'})).outputFiles[0].text;
-  const page = await open(selection);
+  const page = desktopPage??await open(selection);
   await page.evaluate(code => {
    (window as any).qaInstallGraph = new Function(code + ';return GraphCheck.installRouteGraphCheck')();
   },code);
