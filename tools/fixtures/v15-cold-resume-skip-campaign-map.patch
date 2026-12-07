@@ -1,0 +1,33 @@
+diff --git a/src/app/asset-readiness.ts b/src/app/asset-readiness.ts
+--- a/src/app/asset-readiness.ts
++++ b/src/app/asset-readiness.ts
+@@ -93,3 +93,5 @@
+    if(generation!==this.generation)return false;
+-   const desiredMap=request.snapshot?.config.campaignMap??request.campaignMap;
++   const desiredMap=request.snapshot?.config.campaignMap??request.campaignMap;
++   // An Endless checkpoint still carries its campaign recipe for save validation.
++   const restoringEndless=request.snapshot?.state.battlefield.mode==='endless';
+    const lesson=!!(request.tutorial||desiredMap?.lesson||!request.tutorialExit&&this.world.campaignRecipe?.lesson);
+@@ -98,3 +100,3 @@
+     const allMapAssets=[...campaignPreloadAssets(),...(Object.keys(MAP_VISUAL_PROFILES) as CampaignTheme[]).flatMap(environmentAssetIds)];
+-    const mapAssets=desiredMap?[...campaignMapAssets(desiredMap),...(lesson?[]:environmentAssetIds(desiredMap.theme))]:allMapAssets,otherMapAssets=new Set(allMapAssets.filter(id=>!mapAssets.includes(id)));
++    const mapAssets=restoringEndless?['terrain.char',...environmentAssetIds('char')]:desiredMap?[...campaignMapAssets(desiredMap),...(lesson?[]:environmentAssetIds(desiredMap.theme))]:allMapAssets,otherMapAssets=new Set(allMapAssets.filter(id=>!mapAssets.includes(id)));
+     const common=[...ASSETS.values()].filter(asset=>asset.status==='available'&&['texture','effect-texture'].includes(asset.kind)&&!otherMapAssets.has(asset.id)&&!(desiredMap&&optimizedGraphics()&&asset.id.startsWith('map.image.'))).map(asset=>asset.id);
+@@ -121,3 +123,3 @@
+    const audioReady=optimizedGraphics()?undefined:prepareAudio().then(()=>null,error=>error as Error);
+-   if(!this.view.initialAssetsLoaded){await this.view.load((label,done=0,total=0)=>report('models',.15,.2)(done,total,label),rescueRace,!!desiredMap,true);}
++   if(!this.view.initialAssetsLoaded){await this.view.load((label,done=0,total=0)=>report('models',.15,.2)(done,total,label),rescueRace,!!desiredMap||restoringEndless,true);}
+    if(generation!==this.generation)return false;
+@@ -136,3 +138,3 @@
+    report('gpu',.76,0)(0,1,'准备战场');
+-   if(desiredMap)await this.view.prepareCampaignAssets(desiredMap);
++   if(desiredMap&&!restoringEndless)await this.view.prepareCampaignAssets(desiredMap);
+    if(generation!==this.generation)return false;
+diff --git a/src/render/scene/battle-renderer.ts b/src/render/scene/battle-renderer.ts
+--- a/src/render/scene/battle-renderer.ts
++++ b/src/render/scene/battle-renderer.ts
+@@ -763,3 +763,3 @@
+   const first=selectedModels.slice(0,2);for(const [key,type] of first)addModel(key,type);
+-  if(map)jobs.push({key:'map:'+JSON.stringify(map),isReady:()=>[...this.mapViews.keys()].some(t=>t.definition?.source.sha256===campaignDefinition(map).source.sha256),run:()=>this.prepareCampaignAssets(map)});
++  if(map&&snapshot?.state.battlefield.mode!=='endless')jobs.push({key:'map:'+JSON.stringify(map),isReady:()=>[...this.mapViews.keys()].some(t=>t.definition?.source.sha256===campaignDefinition(map).source.sha256),run:()=>this.prepareCampaignAssets(map)});
+   // Small immutable decode jobs precede material creation, and are shared with the gate.

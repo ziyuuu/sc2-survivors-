@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-const [origin,siteRoot,reportPath]=process.argv.slice(2);
+const [origin,siteRoot,reportPath,inventoryFile]=process.argv.slice(2);
 if(new URL(origin).protocol!=='https:'||!siteRoot||!reportPath)throw Error('Provide HTTPS Site origin, checkout and report path');
 const raw=await new Promise(resolve=>{let input='';if(process.stdin.isTTY)process.stdin.setRawMode(true);process.stderr.write('Ready for temporary upload key JSON on stdin (input is hidden).\n');process.stdin.setEncoding('utf8');process.stdin.on('data',s=>{input+=s;if(/[\r\n]/.test(input)){if(process.stdin.isTTY)process.stdin.setRawMode(false);process.stdin.pause();resolve(input.trim());}});process.stdin.resume();});
-const {key}=JSON.parse(raw),inventory=JSON.parse(await fs.readFile(path.join(siteRoot,'delivery/assets.json'),'utf8')),entries=Object.entries(inventory);let cursor=0,completed=0,bytes=0;
+const {key}=JSON.parse(raw),inventory=JSON.parse(await fs.readFile(inventoryFile??path.join(siteRoot,'delivery/assets.json'),'utf8')),entries=Object.entries(inventory);let cursor=0,completed=0,bytes=0;
 const results=[],failed=[];
 async function worker(){for(;;){const i=cursor++;if(i>=entries.length)return;const [name,entry]=entries[i];if(!/^bundle-[a-z0-9-]+\.bin$/.test(name))throw Error('Invalid inventory name');const body=await fs.readFile(path.join(siteRoot,'public/assets',name));if(body.length!==entry.bytes||createHash('sha256').update(body).digest('hex')!==entry.sha256)throw Error('Local integrity mismatch '+name);
  let error;
