@@ -195,7 +195,10 @@ export function evolutionScenario(option:ShowcaseOption){
   let foe=foes[0];
   if(leader.flying){w.entities.delete(foe.id);foe=w.addUnit('mutalisk','zerg',leader.x+2,leader.z+2);}
   foe.x=leader.x+2;foe.z=leader.z+2;foe.prev={x:foe.x,z:foe.z};
-  foe.nextShotAt=1.1;foe.hp=foe.maxHp=90000;
+  foe.nextShotAt=1.1;
+  // The awakened commander can kill the showcase opponent during its first windup.
+  // Give that opponent time to fire without changing the damage of the incoming shot.
+  foe.hp=foe.maxHp=k==='O02'&&option.cargo==='regrow'&&option.rank?(leader.flying?180000:120000):90000;
   leader.hp=leader.maxHp;
   if(leader.evolution){
    leader.evolution.reserve=0;

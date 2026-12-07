@@ -1,0 +1,23 @@
+--- a/src/simulation/combat/zerg-six.ts
++++ b/src/simulation/combat/zerg-six.ts
+@@ -175,8 +175,10 @@
+  const d=unitData(original),host=original.unitType==='swarm_host';
+  const cycle=host?controlledHostWeapon.period:Math.max(original.unitType==='baneling'?2:.5,original.attackPeriod);
+  const weaponDamage=host?controlledHostWeapon.damage:Math.min(original.weaponDamage*Math.max(1,d.attacks)/Math.max(.5,original.attackPeriod)*.5,parent.weaponDamage/parent.attackPeriod*3)*cycle;
++ // An enemy Lurker's deployed movement is zero. The new controlled body starts surfaced.
++ const moveSpeed=u.unitType==='lurker'&&original.moveSpeed===0?unitData(u).movementSpeed:original.moveSpeed;
+  Object.assign(u,{hp:1,maxHp:1,flying:original.flying,modelKey:original.modelKey,armor:0,shield:0,maxShield:0,maxEnergy:0,energy:0,
+-  experience:original.experience,attackRange:host?controlledHostWeapon.range:original.attackRange,attackPeriod:cycle,shotInterval:cycle,weaponDamage,moveSpeed:original.moveSpeed,temporary:true});
++  experience:original.experience,attackRange:host?controlledHostWeapon.range:original.attackRange,attackPeriod:cycle,shotInterval:cycle,weaponDamage,moveSpeed,temporary:true});
+  state(u).temp={kind:'converted',parent:parent.id,until:w.time+(elite?5:8),original:original.id,generation:original.bornAt,elite};
+  w.visual('support-pulse',u,u);
+ }
+@@ -489,6 +491,8 @@
+   if(due(w.time,temp.until)){expire(w,u);return true;}
+   if(temp.kind==='converted'){
+    u.hp=1;
++   // Older saves can still carry the zero movement snapshot. Let existing control finish first.
++   if(u.unitType==='lurker'&&u.moveSpeed===0&&(u.stoppedUntil??0)<=w.time)u.moveSpeed=unitData(u).movementSpeed;
+    // Existing checkpoints may still contain the former enemy-host cadence.
+    if(u.unitType==='swarm_host'&&u.attackPeriod!==controlledHostWeapon.period){
+     u.attackPeriod=u.shotInterval=controlledHostWeapon.period;

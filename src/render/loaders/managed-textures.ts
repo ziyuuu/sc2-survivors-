@@ -4,6 +4,7 @@ import {httpStore} from '../../assets/http-store';
 import {graphicsPreferences,optimizedGraphics,type GraphicsTier} from '../../platform/graphics-profile';
 import {imageDecodeLane,modelDecodeLane} from '../../platform/preparation-budget';
 import {SharedImageSources} from './shared-image-sources';
+import {originalEmbeddedBitmapSharing} from './original-embedded-bitmaps';
 import {gltfImageIdentities} from './gltf-image-identities';
 import {gpuTexture,gpuTextureReport,invalidateGpuTextureSource} from './gpu-textures';
 
@@ -11,6 +12,7 @@ type Binding={id:string;image?:number;source:THREE.Texture['source'];textures:We
 let swapping=false;
 const bindings=new Map<THREE.Texture['source'],Binding>(),gltfUrls=new WeakMap<GLTF,string>();
 const externalImages=new SharedImageSources();
+const shareOriginalEmbeddedBitmaps=originalEmbeddedBitmapSharing();
 // Material-header repairs preserve image indices and binary image payloads.
 const repairedModelHashes=new WeakMap<ArrayBuffer,string>();
 export function identifyRepairedModel(bytes:ArrayBuffer,verifiedSourceHash:string){repairedModelHashes.set(bytes,verifiedSourceHash);}
@@ -68,7 +70,7 @@ export class ManagedGLTFLoader extends GLTFLoader {
    const id=httpStore()?.idForUrl(url);return id?trackTexture(texture,id):texture;
   };
   return {name:'sc2_image_decode_budget'};
- });}
+ });if(!optimizedGraphics()&&httpStore())this.register(shareOriginalEmbeddedBitmaps);}
  override parse(data:ArrayBuffer|string,path:string,onLoad:(g:GLTF)=>void,onError?:(event:ErrorEvent)=>void){
   const store=httpStore();
   if(!optimizedGraphics()||!store||typeof data==='string'){super.parse(data,path,onLoad,onError);return;}

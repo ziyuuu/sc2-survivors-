@@ -4,37 +4,59 @@ import type {MapDefinition,TerrainQuery} from '../../data/map-definition';
 import {AIR_HEIGHT} from '../../data/terrain';
 const FOOTPRINT=[[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[-.707,.707],[.707,-.707],[-.707,-.707]] as const;
 const NEIGHBOURS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]] as const;
-const UNDIRECTED_NEIGHBOURS=[[0,1],[2,3],[4,7],[5,6]] as const;
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-/** Each traversable edge is symmetric, including the two diagonal corner checks.
- * Write both directions while keeping the original direction bits and BFS order. */
-export function buildMovementGraph(d:Pick<MapDefinition,'walkWidth'|'walkHeight'|'cellSize'>,valid:Uint8Array,heights:Float64Array){
- const W=d.walkWidth,N=valid.length,edges=new Uint8Array(N),components=new Int32Array(N);
- const limits=UNDIRECTED_NEIGHBOURS.map(([k])=>Math.hypot(...NEIGHBOURS[k])*d.cellSize*1.15+.035);
- for(let i=0;i<N;i++){
-  if(!valid[i])continue;
-  const x=i%W,y=Math.floor(i/W);
-  for(let dir=0;dir<UNDIRECTED_NEIGHBOURS.length;dir++){
-   const [k,reverse]=UNDIRECTED_NEIGHBOURS[dir],[dx,dy]=NEIGHBOURS[k],nx=x+dx,ny=y+dy,j=ny*W+nx;
-   if(nx>=W||ny<0||ny>=d.walkHeight||!valid[j]||Math.abs(heights[i]-heights[j])>limits[dir]||dx&&dy&&(!valid[y*W+nx]||!valid[ny*W+x]))continue;
-   edges[i]|=1<<k;
-   edges[j]|=1<<reverse;
+/** Link each undirected edge once. Bit order follows NEIGHBOURS: E, W, S, N, SE, NE, SW, NW. */
+export function buildMovementGraph(d: Pick<MapDefinition, 'walkWidth' | 'walkHeight' | 'cellSize'>,
+ valid: Uint8Array, heights: Float64Array) {
+ const width = d.walkWidth, height = d.walkHeight, size = valid.length;
+ const edges = new Uint8Array(size), components = new Int32Array(size);
+ const cardinal = d.cellSize * 1.15 + .035;
+ const diagonal = Math.hypot(1, 1) * d.cellSize * 1.15 + .035;
+ for (let y = 0, i = 0; y < height; y++) {
+  const down = y + 1 < height, up = y > 0;
+  for (let x = 0; x < width; x++, i++) {
+   if (!valid[i]) continue;
+   const z = heights[i], right = x + 1 < width, east = i + 1, south = i + width, north = i - width;
+   let mask = edges[i];
+   if (right && valid[east] && !(Math.abs(z - heights[east]) > cardinal)) {
+    mask |= 1;
+    edges[east] |= 2;
+   }
+   if (down && valid[south] && !(Math.abs(z - heights[south]) > cardinal)) {
+    mask |= 4;
+    edges[south] |= 8;
+   }
+   if (right && down && valid[east] && valid[south] && valid[south + 1] && !(Math.abs(z - heights[south + 1]) > diagonal)) {
+    mask |= 16;
+    edges[south + 1] |= 128;
+   }
+   if (right && up && valid[east] && valid[north] && valid[north + 1] && !(Math.abs(z - heights[north + 1]) > diagonal)) {
+    mask |= 32;
+    edges[north + 1] |= 64;
+   }
+   edges[i] = mask;
   }
  }
- const queue=new Int32Array(N);let component=0;
- for(let i=0;i<N;i++){
-  if(!valid[i]||components[i])continue;
-  component++;let head=0,tail=1;queue[0]=i;components[i]=component;
-  while(head<tail){
-   const current=queue[head++],mask=edges[current];
-   for(let k=0;k<NEIGHBOURS.length;k++)if(mask&(1<<k)){
-    const [dx,dy]=NEIGHBOURS[k],j=current+dy*W+dx;
-    if(!components[j]){components[j]=component;queue[tail++]=j;}
+ const offsets = [1, -1, width, -width, width + 1, 1 - width, width - 1, -width - 1];
+ const queue = new Int32Array(size);
+ for (let seed = 0, component = 0; seed < size; seed++) {
+  if (!valid[seed] || components[seed]) continue;
+  let head = 0, tail = 1;
+  queue[0] = seed;
+  components[seed] = ++component;
+  while (head < tail) {
+   const current = queue[head++];
+   // Visit only set bits, from lowest to highest, preserving seeded route order.
+   for (let mask = edges[current]; mask; mask &= mask - 1) {
+    const direction = 31 - Math.clz32(mask & -mask), next = current + offsets[direction];
+    if (components[next]) continue;
+    components[next] = component;
+    queue[tail++] = next;
    }
   }
  }
- return {edges,components};
+ return {edges, components};
 }
 /** Original map coordinates and collision data, shared with rendering. Cached routes are simulation data. */
 export class MapTerrain implements TerrainQuery {

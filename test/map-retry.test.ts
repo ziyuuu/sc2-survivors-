@@ -1,51 +1,55 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {BattleRenderer} from '../src/render/scene/battle-renderer';
-import {World} from '../src/simulation/world';
-import {FlatTerrain} from '../src/simulation/movement/flat-terrain';
 import {SpecialTerrain} from '../src/simulation/special-stages/terrain';
-import {beginSpecialStage,finishSpecialStage} from '../src/simulation/special-stages/runtime';
-import {createFlatMap} from '../src/render/terrain/flat-map';
+import {beginSpecialStage, finishSpecialStage, markSpecialReady} from '../src/simulation/special-stages/runtime';
+import {challengeMapView, challengeWorld} from './helpers/special-map';
 
-import {configurePlatformAssetUrl} from '../src/assets/manifest';
-import {AssetReadinessCoordinator} from '../src/app/asset-readiness';
+test('a failed special map waits for player retry and consumes the entrance once the map is ready', async t => {
+  const world = challengeWorld();
+  const normal = world.terrain;
+  const view = challengeMapView(t, world);
+  let healthy = false;
+  const texture = t.mock.method(THREE.TextureLoader.prototype, 'loadAsync', async () => {
+    if (!healthy) throw Error('injected image decoding failure');
+    return new THREE.Texture({width: 4, height: 4});
+  });
 
-const global=globalThis as any;
-const flush=async()=>{for(let i=0;i<80;i++)await Promise.resolve();};
-function browser(t:any){
- const originals=new Map<string,PropertyDescriptor|undefined>();
- const set=(key:string,value:unknown)=>{if(!originals.has(key))originals.set(key,Object.getOwnPropertyDescriptor(global,key));Object.defineProperty(global,key,{configurable:true,writable:true,value});};
- t.after(()=>{configurePlatformAssetUrl(null);for(const [key,descriptor]of originals)if(descriptor)Object.defineProperty(global,key,descriptor);else delete global[key];});
- return set;
-}
-function fixture(){const w=new World({difficulty:'hard',seed:529,sandbox:true,waves:false,terrain:new FlatTerrain(),obstacles:[],initial:['marine','marauder','reaper','hellion']});w.start();w.stage=4;w.prepareStage();w.pods=[];w.missions.enabled=false;w.encounters.enabled=false;return w;}
+  assert.ok(beginSpecialStage(world, 'resources', 'fixture'));
+  const id = world.specialStages.active!.id;
+  const terrain = world.terrain;
+  assert.ok(terrain instanceof SpecialTerrain);
+  await view.syncMap();
+  assert.equal(view.assetsPending, 0);
+  assert.equal(view.mapSwitching, false);
+  assert.equal(view.mapViews.has(terrain), false);
+  assert.equal(view.specialMapReady, false);
+  assert.match(view.specialLoadError, /injected image decoding failure/);
+  assert.equal(world.paused, false);
+  const tick = world.tick;
+  world.step();
+  assert.equal(world.tick, tick);
+  assert.equal(world.specialStages.used.size, 0);
 
-test('failed special-map creation is retried by the existing preparation gate and stale errors clear',async t=>{
- const set=browser(t);set('__SC2_PACKED_GRAPHICS__',false);
- configurePlatformAssetUrl(id=>'https://runtime-audit.invalid/'+id);
- let healthy=false,loads=0;
- t.mock.method(THREE.TextureLoader.prototype,'loadAsync',async()=>{
-  loads++;if(!healthy)throw Error('injected one-time image decoding failure');
-  return new THREE.Texture({width:4,height:4});
- });
- const world=fixture(),normalTerrain=world.terrain;
- const oldMap={setVisible:()=>{},update:()=>{}},view:any=Object.assign(Object.create(BattleRenderer.prototype),{
-  world,mapViews:new Map([[normalTerrain,oldMap]]),mapTerrain:normalTerrain,mapView:oldMap,
-  mapSwitching:false,assetsPending:0,modelErrors:[],scene:new THREE.Scene(),cameraTarget:new THREE.Vector3(),filterTextures:()=>{},
-  initialAssetsLoaded:true,contextEpoch:0,gpu:new Map(),preparedCommon:new Set(),fortTemplates:new Map(),fortDeathTemplates:new Map(),variantQueue:Promise.resolve(),
-  prepareEquipmentFortAssets:async()=>{},prepareRescueAssets:async()=>{},prepareMissionAssets:async()=>{},currentModels:()=>new Map(),retainRequiredUnits:()=>{},prepareCommonAssets:async()=>{},
-  compilePresentation:async()=>{},warmPresentationBatches:async()=>0
- });
- assert.equal(beginSpecialStage(world,'resources','fixture'),true);assert.ok(world.terrain instanceof SpecialTerrain);
- const challengeTerrain=world.terrain;view.syncMap();await flush();
- assert.equal(loads,1);assert.equal(view.mapSwitching,false);assert.equal(view.assetsPending,0);
- assert.equal(view.mapViews.has(challengeTerrain),false);assert.equal(view.modelErrors.length,1);assert.equal(world.paused,true);
- healthy=true;
- for(let i=0;i<3;i++){view.syncMap();await flush();}
- assert.equal(loads,1,'No uncontrolled retry loop while the same terrain remains failed');
- const gate=new AssetReadinessCoordinator(world,view);assert.equal(await gate.prepare('reinforcement'),true);
- assert.ok(loads>1);assert.equal(view.mapTerrain,challengeTerrain);assert.equal(view.mapViews.has(challengeTerrain),true);assert.deepEqual(view.modelErrors,[]);
- assert.equal(finishSpecialStage(world,'quit'),true);await view.syncMap();assert.equal(world.terrain,normalTerrain);assert.equal(await gate.retry(),true);assert.deepEqual(view.modelErrors,[]);
+  healthy = true;
+  assert.equal(view.retrySpecialAssets(id + '-stale'), false);
+  for (let i = 0; i < 3; i++) await view.syncMap();
+  assert.equal(texture.mock.callCount(), 1);
 
+  assert.equal(view.retrySpecialAssets(id), true);
+  await view.mapJob;
+  assert.ok(texture.mock.callCount() > 1);
+  assert.equal(view.specialMapReady, true);
+  assert.equal(view.mapTerrain, terrain);
+  assert.deepEqual(view.modelErrors, []);
+  assert.ok(markSpecialReady(world));
+  assert.equal(markSpecialReady(world), false);
+  assert.deepEqual([...world.specialStages.used], [world.stage]);
+  const activeTick = world.tick;
+  world.step();
+  assert.equal(world.tick, activeTick + 1);
+  assert.ok(finishSpecialStage(world, 'quit'));
+  await view.syncMap();
+  assert.equal(view.mapTerrain, normal);
+  assert.deepEqual(view.modelErrors, []);
 });

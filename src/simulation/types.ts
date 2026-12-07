@@ -30,6 +30,8 @@ export interface Entity extends Body {
  protossCombat?:import('./combat/protoss-hero-passives').ProtossCombatState;
  zergCombat?:import('./combat/zerg-hero-passives').ZergCombatState;
  enemyRoute?:import('./movement/enemy-routes').EnemyRoute;
+ burrowTactic?:import('./combat/tactics/zerg-burrow').BurrowTactic;
+ burrowReadyAt?:number;
  evolutionChild?:boolean;alienMark?:{parent:number;line:number;until:number};alienLine?:number;alienLarva?:{born:number;pending:boolean};
  evolutionInjury?:import('./combat/evolution-presentation').EvolutionInjury;
  evolution?:import('./combat/evolution-state').EvolutionBody;

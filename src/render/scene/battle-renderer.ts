@@ -1,4 +1,5 @@
 import {ARC_FORMS,type ArcId} from '../../data/protoss-archaeology';
+import {BURROW_ENTER,BURROW_EXIT} from '../../simulation/combat/tactics/zerg-burrow';
 import {UNITY_LANCE_WIDTH} from '../effects/unity-card-art';
 import {ColossusAnimation,followColossus,type ColossusPose,type ShellSample} from './unity-colossus';
 import {projectionLook,projectionRank} from '../effects/unity-projection-look';
@@ -1336,10 +1337,20 @@ export class BattleRenderer {
     }
     if(dying){if(u.modelKey==='fun-cocoon'||sourceHologramDeath(u))continue;if(!this.corpses.has(u.id))this.corpses.set(u.id,{...doomsdayMaterial(world,u),evolutionFinish:evolutionSkin(evolution,u,armyPigment),evolutionDye:evolutionOrganDye(evolution,u),evolutionVessels:evolutionVessels(evolution,u,world.time),metalShell:u.unitType==='evolution_xenomorph',apparition:unitMaterialIdentity(u,world.time).apparition??equipmentApparition(world,u.id),revealed:world.visibleTo(u,'terran'),scale:presentationScale,type:displayDeathModelKey(u),teamColor:unitMaterialIdentity(u,world.time).teamColor,x,z,y,facing:u.facing,at:u.deadAt??world.time});continue;}
     const key=fleetPose&&world.entities.get(u.summonOwnerId??-1)?.heroId==='purifier_flagship'?'hero.purifier_flagship':fleetPose?.modelKey??this.modelKey(u);if(!this.gpu.has(key)){void this.ensureUnitVariant(key,u.unitType);continue;}
-    const model=this.gpu.get(key)??this.gpu.get(baseKey)!;let state=this.animationStates.get(u.id);const signature=key+':'+(u.zergSix?.burrow??'')+':'+(u.zergEliteCombat?.burrowPhase??0)+':'+u.nativeMode+':'+u.desiredNativeMode+':'+u.nativeModeUntil+':'+u.action+(u.action==='attack'?':'+u.lastShotAt:'');
+    const tacticPhase=u.burrowTactic?.phase;
+    const burrow=tacticPhase&&tacticPhase!=='relocating'?tacticPhase:u.zergSix?.burrow;
+    const model=this.gpu.get(key)??this.gpu.get(baseKey)!;let state=this.animationStates.get(u.id);const signature=key+':'+(burrow??'')+':'+(u.zergEliteCombat?.burrowPhase??0)+':'+u.nativeMode+':'+u.desiredNativeMode+':'+u.nativeModeUntil+':'+u.action+(u.action==='attack'?':'+u.lastShotAt:'');
     if(!state||state.action!==signature){state={...state,action:signature,since:world.time,modeDuration:u.nativeModeUntil?u.nativeModeUntil-world.time:u.modeTimer,playback:state?.playback??{},poseClock:state?.poseClock??{}};this.animationStates.set(u.id,state);}
-    let seconds=Math.max(0,poseTime-state.since);const nativeAction=u.zergSix?.burrow?(u.zergSix.burrow==='entering'?'burrow':u.zergSix.burrow==='leaving'?'unburrow':u.action==='skill'?'burrowAttack':'burrowIdle'):u.unitType==='widow_mine'?(u.nativeModeUntil?(u.desiredNativeMode==='mine_burrowed'?'burrow':'unburrow'):u.nativeMode==='mine_burrowed'?'burrowIdle':u.action):u.unitType==='liberator'&&u.nativeModeUntil?(u.desiredNativeMode==='liberator_ag'?'sieging':'unsieging'):revisedZergElite(u)&&u.unitType==='roach'&&u.zergEliteCombat?.burrowPhase?(u.zergEliteCombat.burrowPhase===1?'burrow':u.zergEliteCombat.burrowPhase===2?'burrowIdle':'unburrow'):!u.heroId&&u.unitType==='lurker'?(u.nativeModeUntil?(u.desiredNativeMode==='lurker_burrowed'?'burrow':'unburrow'):u.nativeMode==='lurker_burrowed'?(u.action==='attack'?'burrowAttack':'burrowIdle'):u.action):!u.heroId&&u.unitType==='thor'?(u.nativeModeUntil?(u.desiredNativeMode==='thor_high_impact'?'highImpactMorph':'highImpactUnmorph'):u.nativeMode==='thor_high_impact'?(u.action==='move'?'highImpactMove':u.action==='attack'?(u.activeWeapon==='LanceMissileLaunchers'?'highImpactAttack':'highImpactGroundAttack'):'highImpactIdle'):u.action):u.action;const p=model.pose(nativeAction);let once=['attack','skill','spawn','sieging','unsieging'].includes(u.action)||!!u.nativeModeUntil||nativeAction==='burrowIdle';
-    if(nativeAction==='burrowIdle'&&p)seconds=p.duration;
+    let seconds=Math.max(0,poseTime-state.since);const nativeAction=burrow?(burrow==='entering'?'burrow':burrow==='leaving'?'unburrow':u.action==='skill'?'burrowAttack':u.action==='move'&&model.actions.burrowMove?'burrowMove':'burrowIdle'):u.unitType==='widow_mine'?(u.nativeModeUntil?(u.desiredNativeMode==='mine_burrowed'?'burrow':'unburrow'):u.nativeMode==='mine_burrowed'?'burrowIdle':u.action):u.unitType==='liberator'&&u.nativeModeUntil?(u.desiredNativeMode==='liberator_ag'?'sieging':'unsieging'):revisedZergElite(u)&&u.unitType==='roach'&&u.zergEliteCombat?.burrowPhase?(u.zergEliteCombat.burrowPhase===1?'burrow':u.zergEliteCombat.burrowPhase===2?'burrowIdle':'unburrow'):!u.heroId&&u.unitType==='lurker'?(u.nativeModeUntil?(u.desiredNativeMode==='lurker_burrowed'?'burrow':'unburrow'):u.nativeMode==='lurker_burrowed'?(u.action==='attack'?'burrowAttack':'burrowIdle'):u.action):!u.heroId&&u.unitType==='thor'?(u.nativeModeUntil?(u.desiredNativeMode==='thor_high_impact'?'highImpactMorph':'highImpactUnmorph'):u.nativeMode==='thor_high_impact'?(u.action==='move'?'highImpactMove':u.action==='attack'?(u.activeWeapon==='LanceMissileLaunchers'?'highImpactAttack':'highImpactGroundAttack'):'highImpactIdle'):u.action):u.action;const p=model.pose(nativeAction);let once=['attack','skill','spawn','sieging','unsieging'].includes(u.action)||!!u.nativeModeUntil||nativeAction==='burrowIdle';
+    if(nativeAction==='burrowIdle'&&p){
+     if(tacticPhase==='burrowed'&&model.actions.burrowIdle&&model.actions.burrowIdle!==model.actions.burrow)once=false;
+     else seconds=p.duration;
+    }
+    else if((tacticPhase==='entering'||tacticPhase==='leaving')&&p){
+     const duration=tacticPhase==='entering'?BURROW_ENTER:BURROW_EXIT;
+     once=true;
+     seconds=p.duration*Math.max(0,Math.min(1,1-(u.burrowTactic!.until-poseTime)/duration));
+    }
     else if(u.zergSix?.burrowAt&&p)seconds=p.duration*(1-Math.max(0,u.zergSix.burrowAt-world.time)/(u.zergSix.burrow==='entering'?.5:.25));
     else if(revisedZergElite(u)&&u.zergEliteCombat?.burrowPhase&&p)seconds=Math.min(1,(poseTime-u.zergEliteCombat.burrowAt)/.6)*p.duration;
     else if(u.nativeModeUntil&&p)seconds=(1-Math.max(0,u.nativeModeUntil-world.time)/Math.max(1/60,state.modeDuration))*p.duration;
@@ -1347,7 +1358,7 @@ export class BattleRenderer {
     else if(u.action==='move')seconds=u.cliffTransit?poseTime-u.cliffTransit.startedAt:Math.max(0,u.distanceWalked-(world.time-poseTime)*Math.hypot(u.velocity.x,u.velocity.z))/SC2_UNITS[u.unitType].movementSpeed;
     else if((u.action==='sieging'||u.action==='unsieging')&&p)seconds=(1-u.modeTimer/Math.max(1/60,state.modeDuration))*p.duration;
     else if(u.action==='attack')seconds=Math.max(0,world.time-u.lastShotAt)*1.4;
-    const shot=revisedZergElite(u)&&u.zergEliteCombat?.burrowPhase?null:selectAttackPresentation(u,Math.max(poseTime,u.lastShotAt),model.actions,state.playback);
+    const shot=(tacticPhase&&tacticPhase!=='relocating')||revisedZergElite(u)&&u.zergEliteCombat?.burrowPhase?null:selectAttackPresentation(u,Math.max(poseTime,u.lastShotAt),model.actions,state.playback);
     let displayAction:keyof ReturnType<typeof mapAnimations>=nativeAction,attackSeconds=-1,shotAction=attackAction(u.unitType,u.shotSequence) as keyof ReturnType<typeof mapAnimations>;
     if(shot){shotAction=shot.action;if(shot.overlay){attackSeconds=shot.seconds;displayAction=u.action==='move'?'move':model.actions.ready?'ready':'idle';}else{displayAction=shot.action;seconds=shot.seconds;once=shot.once;}}
     else if((u.recoveryUntil??0)>world.time){displayAction='idle';seconds=0;once=false;}

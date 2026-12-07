@@ -5,7 +5,7 @@ import {FlatTerrain} from '../src/simulation/movement/flat-terrain';
 import {newEquipmentAccount,grantEquipment,equip,equippedItems} from '../src/simulation/starship/inventory';
 import type {EquipmentAccount,EquipmentSlot} from '../src/simulation/starship/types';
 import {equipmentDescription} from '../src/ui/starship/equipment-description';
-import {tickSpecialEntrance,finishSpecialStage} from '../src/simulation/special-stages/runtime';
+import {tickSpecialEntrance,markSpecialReady,finishSpecialStage} from '../src/simulation/special-stages/runtime';
 import {offerView,renderIntermission,IntermissionNavigation} from '../src/ui/presentation/intermission';
 import {fieldInteractionEntries} from '../src/ui/hud/field-interactions';
 import type {ExpeditionReward} from '../src/simulation/progression/expedition-drafts';
@@ -35,7 +35,8 @@ test('R4 ticket is a real free reward card, survives refresh, claims once withou
  const id=r.offerId;assert.ok(w.reroll());r=ticket(w);assert.equal(r.offerId,id);assert.equal(w.rewards.length,3);
  w.expedition.freePurchasesRemaining=1;const wallet={...w.wallet},claims=[...w.expedition.draftClaims];assert.ok(w.choose(id));assert.equal(w.choose(id),false);assert.deepEqual(w.wallet,wallet);assert.equal(w.expedition.freePurchasesRemaining,1);assert.deepEqual(w.expedition.draftClaims,claims);assert.equal(w.specialStages.ticket?.claimed,true);
  const ordinary=w.rewards.find(r=>r.offerId!==id&&w.canChooseReward(r));assert.ok(ordinary);assert.ok(w.choose(ordinary.offerId));assert.equal(w.expedition.freePurchasesRemaining,0);
- assert.ok(w.finishIntermission());assert.equal(w.stage,4);assert.equal(w.specialStages.active?.kind,'resources');assert.equal(w.specialStages.used.size,1);
+ assert.ok(w.finishIntermission());assert.equal(w.stage,4);assert.equal(w.specialStages.active?.kind,'resources');
+ assert.equal(w.specialStages.used.size,0);assert.ok(markSpecialReady(w));assert.equal(w.specialStages.used.size,1);
 });
 test('R4 stale or ineligible tickets cannot claim and unclaimed tickets do not enter',()=>{
  const w=rewardWorld(),r=ticket(w);w.specialStages.ticket!.kind='dodge';assert.equal(w.choose(r.offerId),false);w.specialStages.ticket!.kind='resources';(r as ExpeditionReward).expeditionEffect={kind:'specialTicket',stage:5,challenge:'resources'};assert.equal(w.choose(r.offerId),false);assert.ok(w.finishIntermission());assert.equal(w.specialStages.active,null);assert.equal(w.specialStages.used.size,0);
@@ -45,7 +46,8 @@ test('R4 proximity entry respects pause, range, expiry, clear paths and once-onl
  w.paused=true;tickSpecialEntrance(w);assert.equal(w.specialStages.active,null);w.paused=false;
  const walk=w.terrain!.walkLine;w.terrain!.walkLine=()=>false;tickSpecialEntrance(w);assert.equal(w.specialStages.active,null);w.terrain!.walkLine=walk;
  w.specialStages.portal.point.x+=4;tickSpecialEntrance(w);assert.equal(w.specialStages.active,null);w.specialStages.portal.point.x-=4;
- w.step();assert.equal(w.specialStages.active?.kind,'resources');assert.equal(w.specialStages.active?.phase,'loading');assert.equal(w.specialStages.active?.clock,0);assert.equal(w.specialStages.used.size,1);
+ w.step();assert.equal(w.specialStages.active?.kind,'resources');assert.equal(w.specialStages.active?.phase,'loading');assert.equal(w.specialStages.active?.clock,0);assert.equal(w.specialStages.used.size,0);
+ assert.ok(markSpecialReady(w));assert.equal(w.specialStages.used.size,1);
  finishSpecialStage(w,'timeout');w.specialStages.portal={kind:'resources',point:{...w.anchor},until:w.time+30};tickSpecialEntrance(w);assert.equal(w.specialStages.active,null);assert.equal(w.specialStages.used.size,1);
  const fresh=world();fresh.stage=4;fresh.specialStages.portal={kind:'resources',point:{...fresh.anchor},until:fresh.time};tickSpecialEntrance(fresh);assert.equal(fresh.specialStages.active,null);assert.equal(fresh.specialStages.portal,null);
 });

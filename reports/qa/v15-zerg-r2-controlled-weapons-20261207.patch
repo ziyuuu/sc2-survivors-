@@ -1,0 +1,150 @@
+--- a/src/simulation/combat/expedition-combat.ts
++++ b/src/simulation/combat/expedition-combat.ts
+@@ -96,7 +96,9 @@
+ }
+ export function unitData(u:Entity):UnitData {const d=u.arcForm||u.arcSphere?formBase(u,nativeUnitData(u)):nativeUnitData(u);return u.winged?{...d,targetType:d.targetType==='none'?'none':'both',flying:u.flying}:d;}
+ function nativeUnitData(u:Entity):UnitData {
+- const d=sourceNativeUnitData(u);if(u.unitType==='tempest'){
++ const d=sourceNativeUnitData(u);
++ if(u.unitType==='swarm_host'&&u.zergSix?.temp?.kind==='converted')return {...d,attacks:1,targetType:'ground'};
++ if(u.unitType==='tempest'){
+   const ground=u.activeWeapon==='TempestGround';return {...d,attackDamage:ground?40:30,attackRange:ground?10:14,bonusDamage:ground?[]:[{attribute:'Massive',amount:22}]};}if(u.owner!=='terran'||u.heroId)return d;
+  if(u.unitType==='baneling')return {...d,movementSpeed:PLAYER_BANELING.moveSpeed};
+  if(u.unitType==='lurker'){const weapon=SOURCE_UNIT_MODES.lurker_burrowed.weapon;return {...d,...weapon,movementSpeed:SC2_UNITS.lurker.movementSpeed,bonusDamage:weapon.bonusDamage.map(b=>({...b})),splash:[]};}
+--- a/src/simulation/combat/zerg-six.ts
++++ b/src/simulation/combat/zerg-six.ts
+@@ -13,6 +13,7 @@
+ import {equipmentSkillSealed} from '../starship/hero-advancements';
+ import {equipmentUnitTotals} from '../starship/runtime';
+ import {launchWeaponFlight,type WeaponFlight} from './weapon-flight';
++import {fireWeaponPattern} from './weapon-patterns';
+ 
+ export type ZergSixCue = 'shell'|'counter'|'infection'|'locusts'|'burrow'|'vortex'|'acid'|'brood'|'enemy-warning';
+ type Skill = 'counter'|'volley'|'infection'|'locusts'|'vortex';
+@@ -46,6 +47,7 @@
+  burrowAt?:number;
+ }
+ const epsilon=1e-8;
++const controlledHostWeapon={damage:8,period:1.2,range:5} as const;
+ const state=(u:Entity)=>(u.zergSix??={});
+ const heavy=(b:Body)=>Number(b.attributes.includes('Armored'));
+ const special=(b:Body)=>(b as Entity).enemyTier;
+@@ -171,10 +173,11 @@
+   expire(w,replace);
+  }
+  const u=w.addUnit(original.unitType,'terran',original.x,original.z);
+- const d=unitData(original),cycle=Math.max(original.unitType==='baneling'?2:.5,original.attackPeriod);
+- const dps=original.unitType==='swarm_host'?8/1.2:Math.min(original.weaponDamage*Math.max(1,d.attacks)/Math.max(.5,original.attackPeriod)*.5,parent.weaponDamage/parent.attackPeriod*3);
++ const d=unitData(original),host=original.unitType==='swarm_host';
++ const cycle=host?controlledHostWeapon.period:Math.max(original.unitType==='baneling'?2:.5,original.attackPeriod);
++ const weaponDamage=host?controlledHostWeapon.damage:Math.min(original.weaponDamage*Math.max(1,d.attacks)/Math.max(.5,original.attackPeriod)*.5,parent.weaponDamage/parent.attackPeriod*3)*cycle;
+  Object.assign(u,{hp:1,maxHp:1,flying:original.flying,modelKey:original.modelKey,armor:0,shield:0,maxShield:0,maxEnergy:0,energy:0,
+-  experience:original.experience,attackRange:original.unitType==='swarm_host'?5:original.attackRange,attackPeriod:cycle,shotInterval:cycle,weaponDamage:dps*cycle,moveSpeed:original.moveSpeed,temporary:true});
++  experience:original.experience,attackRange:host?controlledHostWeapon.range:original.attackRange,attackPeriod:cycle,shotInterval:cycle,weaponDamage,moveSpeed:original.moveSpeed,temporary:true});
+  state(u).temp={kind:'converted',parent:parent.id,until:w.time+(elite?5:8),original:original.id,generation:original.bornAt,elite};
+  w.visual('support-pulse',u,u);
+ }
+@@ -250,6 +253,7 @@
+  u.nextShotAt=w.time+u.attackPeriod;
+  w.stats.shots++;
+  w.visual('attack',u,target);
++ if(t.kind==='converted'&&u.unitType==='lurker')return fireWeaponPattern(w,u,target,[]);
+  if(t.kind==='locust'&&launchWeaponFlight(w,u,target,[],0,1,1,false))return true;
+  const data=unitData(u),splash=u.unitType==='baneling'?{radius:2.2,fraction:1}:data.splash.at(-1);
+  const others=splash&&t.kind==='converted'?targets(w,u,target,splash.radius,target.flying).filter(b=>b.id!==target.id).slice(0,3):[];
+@@ -483,7 +487,14 @@
+  const temp=u.zergSix?.temp;
+  if(temp){
+   if(due(w.time,temp.until)){expire(w,u);return true;}
+-  if(temp.kind==='converted')u.hp=1;
++  if(temp.kind==='converted'){
++   u.hp=1;
++   // Existing checkpoints may still contain the former enemy-host cadence.
++   if(u.unitType==='swarm_host'&&u.attackPeriod!==controlledHostWeapon.period){
++    u.attackPeriod=u.shotInterval=controlledHostWeapon.period;
++    u.weaponDamage=controlledHostWeapon.damage;
++   }
++  }
+   return false;
+  }
+  if(!isZergSixFamily(u.unitType))return false;
+--- a/src/simulation/combat/weapon-patterns.ts
++++ b/src/simulation/combat/weapon-patterns.ts
+@@ -41,8 +41,16 @@
+   equipmentCluster(w,u,target,Math.max(...p.bands.map(b=>b.radius)),u.weaponDamage,bonuses,1,crit,'ground');w.effect('hero-line',u,target,1,.2);return true;
+  }
+  if(u.unitType==='lurker'&&(u.owner==='terran'||u.nativeMode==='lurker_burrowed')){
+-  const p=SOURCE_WEAPON_PATTERNS.lurker,points=p.offsets.map(offset=>({x:u.x-dx*offset[1]+dz*offset[0],z:u.z-dz*offset[1]-dx*offset[0]})),f=w.enemyDamageFactor(u);
+-  const apm=(talentModifiers(w,u).apmDuplicate??0)>0;
++  const p=SOURCE_WEAPON_PATTERNS.lurker,points=p.offsets.map(offset=>({x:u.x-dx*offset[1]+dz*offset[0],z:u.z-dz*offset[1]-dx*offset[0]}));
++  const temp=u.zergSix?.temp;
++  if(temp?.kind==='converted'){
++   s.weaponAreas.push({id:w.nextId++,source:u.id,owner:u.owner,points,nextIndex:0,next:w.time+(p.periodSeconds[0]??0),
++    period:p.periodSeconds[1],radius:p.searchRadius,hits:[],damage:u.weaponDamage,bonuses:[],primaryTargetId:target.id,
++    controlledSpine:{origin:{x:u.x,z:u.z},credit:temp.parent}});
++   w.effect('hero-line',u,points.at(-1)!,p.searchRadius,.7);
++   return true;
++  }
++  const f=w.enemyDamageFactor(u),apm=(talentModifiers(w,u).apmDuplicate??0)>0;
+   s.weaponAreas.push({id:w.nextId++,source:u.id,owner:u.owner,points,nextIndex:0,next:w.time+(p.periodSeconds[0]??0),period:p.periodSeconds[1],plagueSource:u.plagueOrigin?structuredClone(u):undefined,radius:equipmentAreaRadius(w,u,p.searchRadius),hits:[],damage:u.weaponDamage*f*equipmentAreaFactor(w,u),bonuses:equipmentAreaBonuses(w,u,scaled(bonuses,f)),primaryTargetId:target.id,primaryCrit:crit,swarmOrigin:u.swarmAttack,swarmTemporary:!!u.zergSwarm,...(apm?{apmDamage:u.weaponDamage*f*crit*1.15,apmBonuses:scaled(bonuses,f*crit*1.15),apmUsed:false}:{})});bindEquipmentAttack(w,u,s.weaponAreas.at(-1)!);w.effect('hero-line',u,points.at(-1)!,p.searchRadius,.7);return true;
+  }
+  if(u.unitType==='colossus'){
+@@ -56,11 +64,35 @@
+  }
+  return false;
+ }
++function tickControlledSpine(w:World,area:World['expedition']['weaponAreas'][number],point:Point,targets:Body[]){
++ const shot=area.controlledSpine!;
++ const source=w.entities.get(area.source);
++ if(source)w.visual('weapon-area',source,point,area.id);
++ if(area.hits.length>=4)return;
++ const eligible=(b:Body)=>b.hp>0&&b.owner!==area.owner&&!b.flying&&!b.heldBy&&!area.hits.includes(b.id)
++  &&(source?w.targetAllowed(source,b):w.visibleTo(b,area.owner))
++  &&(!w.terrain||w.terrain.lineOfFire(shot.origin,b,false,false));
++ const primary=w.body(area.primaryTargetId??null);
++ const candidates=targets.filter(b=>distance(point,b)<=area.radius+b.unitRadius&&eligible(b))
++  .sort((a,b)=>Number(b.id===area.primaryTargetId)-Number(a.id===area.primaryTargetId)||distance(point,a)-distance(point,b)||a.id-b.id);
++ for(const target of candidates){
++  const cap=primary&&target!==primary&&eligible(primary)?3:4;
++  if(area.hits.length>=cap)break;
++  area.hits.push(target.id);
++  w.hit(target,area.damage,[],1,area.owner,.5,0,shot.credit);
++ }
++}
+ export function tickWeaponAreas(w:World){const s=w.expedition;if(!s?.weaponAreas.length)return;
+  let targets:Body[]|undefined;
+  for(const area of s.weaponAreas){while(area.next<=w.time+1e-8&&area.nextIndex<area.points.length){
+   targets??=bodies(w);
+-  const point=area.points[area.nextIndex++];const source=w.entities.get(area.source),frozen=w.starship.attackSources.get(area);if(frozen)equipmentCluster(w,frozen,point,area.radius/equipmentAreaRadius(w,frozen,1),area.damage/equipmentAreaFactor(w,frozen),area.bonuses.map(b=>({...b,amount:b.amount/equipmentAreaFactor(w,frozen)})),1,area.primaryCrit??1,'ground',1);if(source)w.visual('weapon-area',source,point,area.id);for(const target of targets){if(target.hp<=0||target.owner===area.owner||target.flying||area.hits.includes(target.id)||distance(point,target)>area.radius+target.unitRadius)continue;area.hits.push(target.id);if(area.arc!==undefined){const a=s.evolution?.arcs?.find(a=>a.source===area.source&&a.seq===area.arc);if(a&&!a.native.includes(target.id))a.native.push(target.id);}
++  const point=area.points[area.nextIndex++];
++  if(area.controlledSpine){
++   tickControlledSpine(w,area,point,targets);
++   area.next+=area.period;
++   continue;
++  }
++  const source=w.entities.get(area.source),frozen=w.starship.attackSources.get(area);if(frozen)equipmentCluster(w,frozen,point,area.radius/equipmentAreaRadius(w,frozen,1),area.damage/equipmentAreaFactor(w,frozen),area.bonuses.map(b=>({...b,amount:b.amount/equipmentAreaFactor(w,frozen)})),1,area.primaryCrit??1,'ground',1);if(source)w.visual('weapon-area',source,point,area.id);for(const target of targets){if(target.hp<=0||target.owner===area.owner||target.flying||area.hits.includes(target.id)||distance(point,target)>area.radius+target.unitRadius)continue;area.hits.push(target.id);if(area.arc!==undefined){const a=s.evolution?.arcs?.find(a=>a.source===area.source&&a.seq===area.arc);if(a&&!a.native.includes(target.id))a.native.push(target.id);}
+    const direct=target.id===area.primaryTargetId&&w.visibleTo(target,area.owner),crit=direct?area.primaryCrit??1:1;
+    const factor=area.swarmTemporary?swarmDirectFactor(w,undefined,target,true):1;
+    const before=target.hp,shield=w.entities.get(target.id)?.shield??0;
+--- a/src/simulation/expedition-state.ts
++++ b/src/simulation/expedition-state.ts
+@@ -51,7 +51,7 @@
+  pendingFreeDeliveries:{family:FamilyId;jobId:number;retryAt:number}[];
+  mapLootStats:Record<'regular'|'drone'|'elite',{attempts:number;triggered:number;generated:number;empty:number}>;
+  zerglingPairs:import('./zerg-brood').ZerglingPair[];
+- weaponAreas:{plagueSource?:Entity;arc?:number;id:number;source:number;owner:'terran'|'zerg';points:{x:number;z:number}[];nextIndex:number;next:number;period:number;radius:number;hits:number[];damage:number;bonuses:{attribute:string;amount:number}[];primaryTargetId?:number;primaryCrit?:number;swarmOrigin?:import('./combat/zerg-swarm-spores').SwarmAttackOrigin;swarmTemporary?:boolean;apmDamage?:number;apmBonuses?:{attribute:string;amount:number}[];apmUsed?:boolean}[];
++ weaponAreas:{controlledSpine?:{origin:{x:number;z:number};credit:number};plagueSource?:Entity;arc?:number;id:number;source:number;owner:'terran'|'zerg';points:{x:number;z:number}[];nextIndex:number;next:number;period:number;radius:number;hits:number[];damage:number;bonuses:{attribute:string;amount:number}[];primaryTargetId?:number;primaryCrit?:number;swarmOrigin?:import('./combat/zerg-swarm-spores').SwarmAttackOrigin;swarmTemporary?:boolean;apmDamage?:number;apmBonuses?:{attribute:string;amount:number}[];apmUsed?:boolean}[];
+  spells:{id:number;kind:'storm'|'transfusion'|'guardian';source:number;target:number|null;x:number;z:number;owner:'terran'|'zerg';radius:number;next:number;until:number;period:number;amount:number}[];
+  rules:typeof MVP_RULES;race:Race;familySlots:FamilyId[];tech:Record<string,number>;
+  facilities:{id:number;kind:string;line:ProductionLineId;techLab:boolean}[];nextFacility:number;
+@@ -116,6 +116,10 @@
+  if(s.developmentDirection!==null&&PRODUCTION_LINES[s.developmentDirection]?.race!==s.race||![s.shopRevision,s.shopPage,s.refreshCount,s.freePurchasesRemaining].every(n=>Number.isSafeInteger(n)&&n>=0)||s.freePurchasesRemaining>2||!s.directionOffers||!s.developmentQuotes)throw Error('关间购物状态无效');
+  if(s.rules!==MVP_RULES||!Object.hasOwn(FAMILIES_BY_RACE,s.race)||!Array.isArray(s.familySlots)||s.familySlots.length>(s.zergSwarm?.ranks['ZSW-O02']?6:5)||new Set(s.familySlots).size!==s.familySlots.length||s.familySlots.some(f=>!(FAMILIES_BY_RACE[s.race] as readonly string[]).includes(f)&&!(s.race==='zerg'&&(f==='evolution_queen'?s.evolution?.ranks['EVO-O01']:f==='evolution_xenomorph'&&s.evolution?.ranks['EVO-O03']))))throw Error('三族编制数据无效');
+  if(!Array.isArray(s.weaponAreas)||s.weaponAreas.some(area=>!area||!Number.isSafeInteger(area.id)||!Number.isSafeInteger(area.source)||!['terran','zerg'].includes(area.owner)||!Array.isArray(area.points)||area.points.some(point=>![point.x,point.z].every(Number.isFinite))||!Number.isSafeInteger(area.nextIndex)||area.nextIndex<0||area.nextIndex>area.points.length||![area.next,area.period,area.radius,area.damage].every(Number.isFinite)||area.period<0||area.radius<0||!Array.isArray(area.hits)||new Set(area.hits).size!==area.hits.length||!Array.isArray(area.bonuses)||area.primaryTargetId!==undefined&&!Number.isSafeInteger(area.primaryTargetId)||area.primaryCrit!==undefined&&!Number.isFinite(area.primaryCrit)||area.apmDamage!==undefined&&(!Number.isFinite(area.apmDamage)||area.apmDamage<0)||area.apmBonuses!==undefined&&!Array.isArray(area.apmBonuses)||area.apmUsed!==undefined&&typeof area.apmUsed!=='boolean'))throw Error('武器范围结算数据无效');
++ if(s.weaponAreas.some(area=>area.controlledSpine!==undefined&&(!area.controlledSpine||area.owner!=='terran'||
++  !Number.isSafeInteger(area.controlledSpine.credit)||area.controlledSpine.credit<=0||
++  !area.controlledSpine.origin||![area.controlledSpine.origin.x,area.controlledSpine.origin.z].every(Number.isFinite)||
++  area.hits.length>4)))throw Error('受控潜伏者穿刺状态无效');
+  // Shop pods can train an existing full squad; only queen injection is body-only.
+  for(const entry of s.ledger){if(entry.landingRetryAt!==undefined&&(!Number.isFinite(entry.landingRetryAt)||entry.landingRetryAt<0)||!Number.isSafeInteger(entry.id)||!Array.isArray(entry.passengers)||entry.passengers.length>(entry.family==='zergling'?14:7)||entry.passengers.some(p=>p.source!==undefined&&(!['queen-inject','shop-supply'].includes(p.source)||p.source==='queen-inject'&&(p.paid.minerals!==0||p.paid.gas!==0||p.purpose!=='body')||p.source==='shop-supply'&&!['body','rankTraining'].includes(p.purpose))||p.pairId!==undefined&&(entry.family!=='zergling'||typeof p.pairId!=='string'||!p.pairId||![0,1].includes(p.pairHalf??-1))||!Number.isFinite(p.paid.minerals)||p.paid.minerals<0||!Number.isFinite(p.paid.gas)||p.paid.gas<0||!['body','rankTraining','tacticalProgress','evolution-feed'].includes(p.purpose)||p.purpose==='tacticalProgress'&&(!Number.isSafeInteger(p.targetEntityId)||!Number.isFinite(p.targetGeneration)||!['assault','guard','mobility'].includes(p.direction??''))))throw Error('运输付款账本无效');}
+  for(const entry of s.ledger)if(entry.refit){const r=entry.refit,b=s.doomsday?.blueprints?.[r.cardId];if(!b||!['M-G06','M-B07','M-P06','M-O02','M-O03'].includes(r.cardId)||entry.passengers.length||entry.podId!==null||entry.state==='risk'||entry.family!==b.family||!Number.isSafeInteger(r.target?.entityId)||!Number.isFinite(r.target?.bornAt)||!Number.isFinite(entry.remaining)||entry.remaining<0||entry.facilityIds.length!==1)throw Error('机械原位工序无效');}

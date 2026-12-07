@@ -13,6 +13,7 @@ import {experienceContactAllowed,extraBirthsAvailable,recordExtraBirth} from '..
 import {equipmentSkillSealed} from '../starship/hero-advancements';
 import {equipmentUnitTotals} from '../starship/runtime';
 import {launchWeaponFlight,type WeaponFlight} from './weapon-flight';
+import {fireWeaponPattern} from './weapon-patterns';
 
 export type ZergSixCue = 'shell'|'counter'|'infection'|'locusts'|'burrow'|'vortex'|'acid'|'brood'|'enemy-warning';
 type Skill = 'counter'|'volley'|'infection'|'locusts'|'vortex';
@@ -46,6 +47,7 @@ export interface ZergSixState {
  burrowAt?:number;
 }
 const epsilon=1e-8;
+const controlledHostWeapon={damage:8,period:1.2,range:5} as const;
 const state=(u:Entity)=>(u.zergSix??={});
 const heavy=(b:Body)=>Number(b.attributes.includes('Armored'));
 const special=(b:Body)=>(b as Entity).enemyTier;
@@ -171,10 +173,13 @@ export function convertInfestation(w:World,original:Entity,mark:Infection){
   expire(w,replace);
  }
  const u=w.addUnit(original.unitType,'terran',original.x,original.z);
- const d=unitData(original),cycle=Math.max(original.unitType==='baneling'?2:.5,original.attackPeriod);
- const dps=original.unitType==='swarm_host'?8/1.2:Math.min(original.weaponDamage*Math.max(1,d.attacks)/Math.max(.5,original.attackPeriod)*.5,parent.weaponDamage/parent.attackPeriod*3);
+ const d=unitData(original),host=original.unitType==='swarm_host';
+ const cycle=host?controlledHostWeapon.period:Math.max(original.unitType==='baneling'?2:.5,original.attackPeriod);
+ const weaponDamage=host?controlledHostWeapon.damage:Math.min(original.weaponDamage*Math.max(1,d.attacks)/Math.max(.5,original.attackPeriod)*.5,parent.weaponDamage/parent.attackPeriod*3)*cycle;
+ // An enemy Lurker's deployed movement is zero. The new controlled body starts surfaced.
+ const moveSpeed=u.unitType==='lurker'&&original.moveSpeed===0?unitData(u).movementSpeed:original.moveSpeed;
  Object.assign(u,{hp:1,maxHp:1,flying:original.flying,modelKey:original.modelKey,armor:0,shield:0,maxShield:0,maxEnergy:0,energy:0,
-  experience:original.experience,attackRange:original.unitType==='swarm_host'?5:original.attackRange,attackPeriod:cycle,shotInterval:cycle,weaponDamage:dps*cycle,moveSpeed:original.moveSpeed,temporary:true});
+  experience:original.experience,attackRange:host?controlledHostWeapon.range:original.attackRange,attackPeriod:cycle,shotInterval:cycle,weaponDamage,moveSpeed,temporary:true});
  state(u).temp={kind:'converted',parent:parent.id,until:w.time+(elite?5:8),original:original.id,generation:original.bornAt,elite};
  w.visual('support-pulse',u,u);
 }
@@ -250,6 +255,7 @@ export function fireZergTemporary(w:World,u:Entity,target:Body){
  u.nextShotAt=w.time+u.attackPeriod;
  w.stats.shots++;
  w.visual('attack',u,target);
+ if(t.kind==='converted'&&u.unitType==='lurker')return fireWeaponPattern(w,u,target,[]);
  if(t.kind==='locust'&&launchWeaponFlight(w,u,target,[],0,1,1,false))return true;
  const data=unitData(u),splash=u.unitType==='baneling'?{radius:2.2,fraction:1}:data.splash.at(-1);
  const others=splash&&t.kind==='converted'?targets(w,u,target,splash.radius,target.flying).filter(b=>b.id!==target.id).slice(0,3):[];
@@ -305,16 +311,20 @@ function launchVolley(w:World,u:Entity,b:Body,cast:Cast){
  w.visual('attack',u,b);
 }
 function effectiveLife(u:Body){return u.hp+((u as Entity).shield??0);}
-function skillTarget(w:World,u:Entity,radius:number,kind:'infection'|'vortex'){
+export function selectZergSixSkillTarget(w:World,u:Entity,radius:number,kind:'infection'|'vortex',skipApproachWithin?:number){
+ const inRange=targets(w,u,u,radius,null,true);
+ if(!inRange.length)return;
  const others=w.allies().filter(b=>b.id!==u.id&&b.unitType!=='aberration'&&!b.temporary);
  const planned=[...w.entities.values()].filter(b=>b.zergSix?.cast?.kind===kind).map(b=>b.zergSix!.cast!.point);
- const candidates=targets(w,u,u,radius,null,true).filter(b=>kind!=='infection'||!planned.some(p=>distance(p,b)<=2.5));
- return candidates.map(b=>{
+ const candidates=inRange.filter(b=>kind!=='infection'||!planned.some(p=>distance(p,b)<=2.5));
+ const eligible=candidates.map(b=>{
   const group=targets(w,u,b,2.5,null);
   return {body:b,count:group.length,score:group.filter(e=>kind!=='infection'||!(e as Entity).zergSix?.infections?.length).length,
    safety:Math.min(100,...others.map(o=>distance(o,b)))};
- }).filter(c=>c.count>=3||!!special(c.body)&&effectiveLife(c.body)>u.weaponDamage*3)
-  .sort((a,b)=>b.score-a.score||b.count-a.count||b.safety-a.safety||rankBy(u)(a.body,b.body))[0]?.body;
+ }).filter(c=>c.count>=3||!!special(c.body)&&effectiveLife(c.body)>u.weaponDamage*3);
+ // An available cast takes precedence over a longer underground approach.
+ if(skipApproachWithin!==undefined&&eligible.some(c=>w.edgeDistance(u,c.body)<=skipApproachWithin+epsilon))return;
+ return eligible.sort((a,b)=>b.score-a.score||b.count-a.count||b.safety-a.safety||rankBy(u)(a.body,b.body))[0]?.body;
 }
 function hold(u:Entity,dt:number,action:Entity['action']='skill'){
  u.action=action;u.prev=point(u);u.velocity={x:0,z:0};
@@ -479,7 +489,16 @@ export function tickZergSixUnit(w:World,u:Entity,dt:number){
  const temp=u.zergSix?.temp;
  if(temp){
   if(due(w.time,temp.until)){expire(w,u);return true;}
-  if(temp.kind==='converted')u.hp=1;
+  if(temp.kind==='converted'){
+   u.hp=1;
+   // Older saves can still carry the zero movement snapshot. Let existing control finish first.
+   if(u.unitType==='lurker'&&u.moveSpeed===0&&(u.stoppedUntil??0)<=w.time)u.moveSpeed=unitData(u).movementSpeed;
+   // Existing checkpoints may still contain the former enemy-host cadence.
+   if(u.unitType==='swarm_host'&&u.attackPeriod!==controlledHostWeapon.period){
+    u.attackPeriod=u.shotInterval=controlledHostWeapon.period;
+    u.weaponDamage=controlledHostWeapon.damage;
+   }
+  }
   return false;
  }
  if(!isZergSixFamily(u.unitType))return false;
@@ -520,7 +539,7 @@ export function tickZergSixUnit(w:World,u:Entity,dt:number){
     if(shots)s.cast={kind:'volley',at:w.time+.4,point:point(u),shots,damage};
    }
    if(u.unitType==='infestor'||u.unitType==='viper'){
-    const infection=u.unitType==='infestor',kind=infection?'infection':'vortex',b=skillTarget(w,u,infection?7:8,kind);
+    const infection=u.unitType==='infestor',kind=infection?'infection':'vortex',b=selectZergSixSkillTarget(w,u,infection?7:8,kind);
     if(b)s.cast={kind,at:w.time+(infection?.35:.4),point:point(b),damage:skillDamage(w,u,infection?4:6)};
    }
   }
@@ -607,6 +626,7 @@ export function inheritZergSixSeat(w:World,u:Entity){
 export function clearZergSixStage(w:World){
  if(w.expedition.zergSixClouds)w.expedition.zergSixClouds=[];
  for(const u of w.entities.values()){
+  if(u.burrowTactic)u.burrowTactic=undefined;
   const s=u.zergSix;
   if(!s)continue;
   if(s.temp){if(u.hp>0)expire(w,u);continue;}

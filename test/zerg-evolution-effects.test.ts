@@ -6,7 +6,7 @@ import {restoreLife,bufferHit} from '../src/simulation/combat/evolution-combat';
 import {growingLimb,nodeInjuryLevel,noteEvolutionInjury,recentFluid} from '../src/simulation/combat/evolution-presentation';
 import {EvolutionViews} from '../src/render/effects/evolution-views';
 import {unitMaterialIdentity} from '../src/render/materials/elite-visual';
-import {readOption} from '../preview/zerg-evolution-20261123/options';
+import {heroOptions,readOption} from '../preview/zerg-evolution-20261123/options';
 import {evolutionScenario} from '../preview/zerg-evolution-20261123/scenarios';
 import {configurePlatformAssetUrl} from '../src/assets/manifest';
 import {evolutionCardArt} from '../src/ui/presentation/evolution-art';
@@ -140,19 +140,30 @@ test('anatomical dyes use original skin weights, stack across organs and exclude
 
 for(const card of ['N01','N02','N03','N04','N05','N06','N07','N08','N09','O01','O02','O03']){
  test(card+' real enemy volley, original limb lifecycle and mid-sever save for all tiers',()=>{
-  for(const cargo of ['regrow','stack'])for(const tier of [0,1,2,3]){
-   const scene=evolutionScenario(readOption(new URLSearchParams({card:'EVO-'+card,rank:String(tier),cargo})));
-   const w=scene.world;w.advance(2);
+  const cases = ['regrow', 'stack'].flatMap(cargo => {
+   const heroes = card === 'O02' && cargo === 'regrow' ? heroOptions : [heroOptions[0]];
+   return heroes.map(hero => ({cargo, hero}));
+  });
+  for(const {cargo, hero} of cases)for(const tier of [0,1,2,3]){
+   const scene=evolutionScenario(readOption(new URLSearchParams({card:'EVO-'+card,rank:String(tier),cargo,hero})));
+   const w=scene.world;
+   const attacker=[...w.entities.values()].find(unit=>unit.team==='enemy')!;
+   w.advance(2);
    const lead=w.entities.get(scene.leadId)!,s=w.expedition.evolution!;
    assert.equal(!!nodeInjuryLevel(s),!!tier);
    if(!tier){assert.equal(lead.evolutionInjury,undefined);continue;}
-   const part=lead.evolutionInjury?.sever;assert.ok(part,card+'/'+tier+'/'+cargo);
+   const label=[card,tier,cargo,hero].join('/');
+   const part=lead.evolutionInjury?.sever;assert.ok(part,label);
+   if(card==='O02'&&cargo==='regrow'){
+    assert.equal(attacker.shotSequence,1,label);
+    assert.ok(w.visualEvents.some(event=>event.kind==='projectile-impact'&&event.entityId===attacker.id&&event.targetId===lead.id&&event.time===part.at),label);
+   }
    assert.equal(growingLimb(w.time-part.at),0);assert.ok(lead.hp>0);
    const snapshot=w.captureRun();w.restoreRun(snapshot);w.paused=false;
    const same=w.entities.get(scene.leadId)!;
    assert.deepEqual(same.evolutionInjury,lead.evolutionInjury);w.advance(1);
    const progress=growingLimb(w.time-part.at);assert.ok(progress>0&&progress<1);
-   noteEvolutionInjury(s,same,w.time,same.maxHp*.25);assert.deepEqual(same.evolutionInjury!.sever,part);
+   noteEvolutionInjury(w.expedition.evolution!,same,w.time,same.maxHp*.25);assert.deepEqual(same.evolutionInjury!.sever,part);
    w.advance(1.5);assert.equal(growingLimb(w.time-part.at),1);
   }
  });

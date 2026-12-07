@@ -96,7 +96,9 @@ export function talentModifiers(w:World,u:Entity,ability?:string):MvpTalentEffec
 }
 export function unitData(u:Entity):UnitData {const d=u.arcForm||u.arcSphere?formBase(u,nativeUnitData(u)):nativeUnitData(u);return u.winged?{...d,targetType:d.targetType==='none'?'none':'both',flying:u.flying}:d;}
 function nativeUnitData(u:Entity):UnitData {
- const d=sourceNativeUnitData(u);if(u.unitType==='tempest'){
+ const d=sourceNativeUnitData(u);
+ if(u.unitType==='swarm_host'&&u.zergSix?.temp?.kind==='converted')return {...d,attacks:1,targetType:'ground'};
+ if(u.unitType==='tempest'){
   const ground=u.activeWeapon==='TempestGround';return {...d,attackDamage:ground?40:30,attackRange:ground?10:14,bonusDamage:ground?[]:[{attribute:'Massive',amount:22}]};}if(u.owner!=='terran'||u.heroId)return d;
  if(u.unitType==='baneling')return {...d,movementSpeed:PLAYER_BANELING.moveSpeed};
  if(u.unitType==='lurker'){const weapon=SOURCE_UNIT_MODES.lurker_burrowed.weapon;return {...d,...weapon,movementSpeed:SC2_UNITS.lurker.movementSpeed,bonusDamage:weapon.bonusDamage.map(b=>({...b})),splash:[]};}
@@ -175,7 +177,16 @@ export function refreshExpeditionStats(w:World,u:Entity,fill=false){if(w.expedit
  u.weaponDamage*=lurkerDamageFactor(u);if(friendly&&!u.heroId&&u.unitType==='lurker'&&u.nativeMode==='lurker_burrowed')u.moveSpeed*=PLAYER_LURKER.burrowMove;
  applyEvolutionStats(w,u,hpFraction,fill);refreshEcho(w,u,fill,hpFraction);
 }
-export function visibleTo(w:World,target:Body,owner:Body['owner']){if(owner==='terran'&&target.owner!==owner&&!crossingExplored(w,target))return false;if(!w.expedition||target.owner===owner)return true;const u=w.entities.get(target.id);if(!u?.cloaked)return true;return ravenDetects(w,target,owner)||doomsdayDetection(w,target,owner)||armedDetection(w,target,owner)||shopDetects(w,target,owner)||w.expedition.detectionFields.some(f=>f.team===(owner==='terran'?'player':'enemy')&&f.until>w.time&&distance(f,target)<=f.radius+target.unitRadius);}
+export function detectsCloak(w:World,target:Body,owner:Body['owner']){
+ return ravenDetects(w,target,owner)||doomsdayDetection(w,target,owner)||armedDetection(w,target,owner)||shopDetects(w,target,owner)||w.expedition.detectionFields.some(f=>f.team===(owner==='terran'?'player':'enemy')&&f.until>w.time&&distance(f,target)<=f.radius+target.unitRadius);
+}
+export function visibleTo(w:World,target:Body,owner:Body['owner']){
+ if(owner==='terran'&&target.owner!==owner&&!crossingExplored(w,target))return false;
+ if(!w.expedition||target.owner===owner)return true;
+ const u=w.entities.get(target.id);
+ const hidden=u?.cloaked||u?.burrowTactic?.phase==='burrowed';
+ return !hidden||detectsCloak(w,target,owner);
+}
 export function validAttackTarget(w:World,u:Entity,b:Body){if(!sixAllows(u,b)||b.hp<=0||(b as Entity).temporaryKind==='shop-nydus'||u.heldBy||b.heldBy||funRelation(w,u,b)===false||funRelation(w,u,b)!==true&&b.owner===u.owner||!visibleTo(w,b,u.owner))return false;if(u.winged&&unitData(u).targetType!=='none')return true;const target=w.entities.get(b.id),planes=target?.unitType==='colossus'?['ground','air']:[b.flying?'air':'ground'];if(u.heroId==='purifier_flagship')return true;const weapons=!u.arcForm&&!u.arcSphere&&!u.heroId&&u.unitType in SOURCE_UNIT_WEAPON_IDS?sourceWeaponsForUnit(u.unitType as VerifiedAddedUnitType,weaponMode(u)):[unitData(u)];return weapons.some(data=>data.targetType==='both'||planes.includes(data.targetType));}
 export function selectWeapon(w:World,u:Entity,target:Body){if(u.arcForm){chooseArcWeapon(w,u,target);return;}if(u.unitType==='tempest'){const k=target.flying?'Tempest':'TempestGround';if(k!==u.activeWeapon){u.activeWeapon=k;refreshExpeditionStats(w,u);}return;}if(u.unitType==='battlecruiser'){const weapon=target.flying?'ATALaserBattery':'ATSLaserBattery';if(u.activeWeapon!==weapon){u.activeWeapon=weapon;refreshExpeditionStats(w,u);}return;}if(u.heroId||isInterceptor(u)||u.unitType==='tank'&&revisedElite(u)||!(u.unitType in SOURCE_UNIT_WEAPON_IDS))return;const candidates=sourceWeaponsForUnit(u.unitType as VerifiedAddedUnitType,weaponMode(u)),air=target.flying||w.entities.get(target.id)?.unitType==='colossus',range=w.edgeDistance(u,target),weapon=candidates.find(a=>(u.winged||a.targetType==='both'||a.targetType==='air'&&air||a.targetType==='ground'&&!target.flying)&&range>=a.minimumRange&&range<=a.attackRange)??candidates.find(a=>u.winged||a.targetType==='both'||a.targetType==='air'&&air||a.targetType==='ground'&&!target.flying);if(!weapon||u.activeWeapon===weapon.weaponId)return;preserveEnemyScale(u);u.activeWeapon=weapon.weaponId;refreshExpeditionStats(w,u);}
 export function castDetection(w:World){const s=w.expedition;if(!s||w.phase!=='battle'||w.paused||w.requiresPlayerDecision||w.time+1e-8<s.detectionReady)return false;const t=aggregateMvpTalentEffects(w.runConfig?.frozenTalents.levels??{},s.race,{team:'player',race:s.race,kind:'raceAbility',ability:'detection',manualAbility:true});s.detectionFields.push({id:w.nextId++,...w.anchor,radius:12*(1+(t.detectionRadiusPct??0)),until:w.time+(8+(t.detectionDurationFlat??0))*bioFormalScan(w),team:'player'});s.detectionReady=w.time+10*Math.max(.5,1-(t.abilityCooldownReductionPct??0)-equipmentValue(w,'manual_cooldown'));equipmentManualSucceeded(w,'detection');w.changed();return true;}

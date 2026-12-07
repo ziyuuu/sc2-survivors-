@@ -1,0 +1,43 @@
+diff --git a/src/render/effects/audio.ts b/src/render/effects/audio.ts
+--- a/src/render/effects/audio.ts
++++ b/src/render/effects/audio.ts
+@@ -5,5 +5,6 @@
+ import {optimizedGraphics,runtimeBudget} from '../../platform/graphics-profile';
+ import {audioDecodeLane} from '../../platform/preparation-budget';
+ import {prepareEmbeddedAssetIds} from '../../assets/offline-pack';
++import {httpStore} from '../../assets/http-store';
+ import {SOUND_DATA} from './audio-source-data';
+ import {CombatAudioRouter,type AudioChannel} from './combat-audio-router';
+@@ -78,5 +79,12 @@ export class AudioEffects {
+  // Preparing a broad bank again must not refill clips intentionally evicted by
+  // the PCM budget. Actual playback still calls ensureDecoded for missing data.
+  private preparedSamples=new Set<string>();
++ private verifiedPcmSources=new WeakMap<AudioBuffer,{url:string;context:AudioContext}>();
++ private residentVerifiedPcm(url:string,context:AudioContext){
++  for(const buffer of this.buffers.values()){
++   const source=this.verifiedPcmSources.get(buffer);
++   if(source?.context===context&&source.url===url)return buffer;
++  }
++ }
+  pcmBytes(){return [...new Set(this.buffers.values())].reduce((n,b)=>n+b.length*b.numberOfChannels*4,0);}
+  private trimAudio(){if(!optimizedGraphics())return;const live=new Set([...this.native.voices].map(v=>v.source.buffer));for(const source of this.activeSources)live.add(source.buffer);for(const [id,b]of [...this.buffers].sort((a,b)=>(this.touched.get(a[0])??0)-(this.touched.get(b[0])??0))){if(this.pcmBytes()<=runtimeBudget().pcmBytes)break;if(!live.has(b)&&!this.decodedJobs.has(id))this.buffers.delete(id);}}
+@@ -90,8 +98,17 @@ export class AudioEffects {
+     if(control.aborted)throw Error('音效准备已取消');
+     await waitForAsset(prepareEmbeddedAssetIds(['audio.'+id]),'音效资源',ASSET_REQUEST_TIMEOUT,control);
+     const url=assetUrl('audio.'+id);if(!url)throw Error('音效资源未就绪');
+-    const bytes=await fetchAsset(fetch,url,{signal:control},async r=>{if(!r.ok)throw Error('音效读取失败');return r.arrayBuffer();});
+-    const buffer=await waitForAsset(context.decodeAudioData(bytes),'音效解码',30000,control);
++    // Original HTTP aliases already share the same verified immutable Blob.
++    const share=!optimizedGraphics()&&url.startsWith('blob:')&&httpStore()?.urls['audio.'+id]===url;
++    let buffer=share?this.residentVerifiedPcm(url,context):undefined;
++    if(!buffer){
++     const bytes=await fetchAsset(fetch,url,{signal:control},async r=>{if(!r.ok)throw Error('音效读取失败');return r.arrayBuffer();});
++     buffer=await waitForAsset(context.decodeAudioData(bytes),'音效解码',30000,control);
++    }
+     if(control.aborted)throw Error('音效准备已取消');
++    if(share){
++     buffer=this.residentVerifiedPcm(url,context)??buffer;
++     this.verifiedPcmSources.set(buffer,{url,context});
++    }
+     this.buffers.set(id,buffer);this.preparedSamples.add(id);this.peakPcmBytes=Math.max(this.peakPcmBytes,this.pcmBytes());this.trimAudio();
+    }).catch(error=>{if(this.decodedJobs.get(id)===current)this.preparedSamples.delete(id);throw error;});

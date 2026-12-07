@@ -9,17 +9,20 @@ test('a HUD notification requesting the same unloaded elite shares one pending l
  Object.defineProperty(globalThis,'window',{value:{},configurable:true});
  try{
   let notifications=0,nested:Promise<boolean>|undefined;
+  const world=new World({sandbox:true,waves:false,obstacles:[],race:'terran'});
+  world.start();
   const view=Object.assign(Object.create(BattleRenderer.prototype),{
-   gpu:new Map(),batches:new Map(),variantLoads:new Map(),variantQueue:Promise.resolve(),assetsPending:0,modelErrors:[],
-   world:{paused:false,announce(){},changed(){
-    assert.ok(++notifications<10,'loading notifications must not recursively start the same asset');
-    if(view.assetsPending)nested=view.ensureUnitVariant('qa-missing-elite','medivac');
-   }},
+   gpu:new Map(),batches:new Map(),variantLoads:new Map(),variantQueue:Promise.resolve(),assetsPending:0,modelErrors:[],world,
+  });
+  world.listeners.add(()=>{
+   assert.ok(++notifications<10,'loading notifications must not recursively start the same asset');
+   if(view.assetsPending)nested=view.ensureUnitVariant('qa-missing-elite','medivac');
   });
   const first=view.ensureUnitVariant('qa-missing-elite','medivac');
   assert.equal(first,nested);
   assert.equal(view.assetsPending,1);
   assert.equal(await first,false);
+  await view.variantQueue;
   assert.equal(view.assetsPending,0);
   assert.equal(view.modelErrors.length,1);
   assert.equal(view.world.paused,true);
