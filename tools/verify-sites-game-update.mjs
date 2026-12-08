@@ -7,15 +7,18 @@ import {chromium} from '@playwright/test';
 import {readArchive} from '../src/persistence/archive.ts';
 import {decodeGraph} from '../src/persistence/graph-codec.ts';
 
-const [mode, origin, expectedApp, scratchDir] = process.argv.slice(2);
-assert(['seed','record-seed','resume','fresh'].includes(mode) && /^https:\/\//.test(origin) && /^[a-f0-9]{64}$/.test(expectedApp) && scratchDir,
-  'Usage: node --import tsx tools/verify-sites-game-update.mjs <seed|record-seed|resume|fresh> <origin> <full app ID> <QA directory>');
+const [mode, destination, expectedApp, scratchDir] = process.argv.slice(2);
+const localFault = mode === 'local-retry';
+assert(['seed','record-seed','resume','fresh','local-retry'].includes(mode) &&
+  (localFault ? path.isAbsolute(destination) : /^https:\/\//.test(destination)) && /^[a-f0-9]{64}$/.test(expectedApp) && scratchDir,
+  'Usage: node --import tsx tools/verify-sites-game-update.mjs <seed|record-seed|resume|fresh|local-retry> <public origin or local packed root> <full app ID> <QA directory>');
 const root = path.resolve(scratchDir);
 const identityOption = process.argv.indexOf('--identity');
 const identityName = identityOption < 0 ? 'isolated-upgrade.json' : process.argv[identityOption+1];
 assert(typeof identityName==='string' && /^[a-z0-9-]+\.json$/.test(identityName));
 const identity = path.join(root, identityName);
-const profile = path.join(root, mode === 'fresh' ? 'fresh-chrome' : 'upgrade-chrome');
+const profile = path.join(root, mode === 'fresh' || localFault ? 'fresh-chrome' : 'upgrade-chrome');
+let origin = destination;
 await fs.mkdir(root, {recursive:true});
 let previous;
 if (mode === 'resume') {
@@ -26,6 +29,8 @@ if (mode === 'resume') {
 } else {
   await fs.mkdir(profile); // Refuse an existing profile for a newly generated test account.
 }
+const localHost = localFault ? await (await import('./qa-release-server.mjs')).startQaReleaseServer(destination) : null;
+if (localHost) origin = localHost.url;
 const context = await chromium.launchPersistentContext(profile, {
   executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true,
   args:['--no-proxy-server','--disable-background-timer-throttling','--disable-renderer-backgrounding'],
@@ -39,6 +44,17 @@ const unresolvedResources = new Set();
 const recoveredResources = [];
 const interrupted = [];
 const packFailures = [];
+let blockedMenuPack, faultCount=0, allowMenuPack=false;
+if (localFault) {
+  await context.route('**/assets/bundle-menu-*.bin', async route=>{
+    const url=new URL(route.request().url());
+    if (url.origin!==origin || allowMenuPack) return route.continue();
+    blockedMenuPack??=url.pathname;
+    if (url.pathname!==blockedMenuPack) return route.continue();
+    faultCount++;
+    return route.abort('connectionreset');
+  });
+}
 context.on('response', response=>{
   const url=new URL(response.url());
   if(url.origin===origin && url.pathname.includes('/assets/bundle-') && response.status()>=400)
@@ -104,7 +120,7 @@ const progress = setInterval(() => {
 },30000);
 async function verifyPublicGame() {
   await context.addInitScript({content:'globalThis.__name ??= (value) => value;'});
-  if (mode === 'seed' || mode === 'fresh') await context.addInitScript(() => {
+  if (mode === 'seed' || mode === 'fresh' || localFault) await context.addInitScript(() => {
     localStorage.setItem('sc2.graphics.v1',JSON.stringify({version:1,preset:'low',tier:'low',texture:'low'}));
   });
   const release = await publicRelease();
@@ -135,8 +151,13 @@ async function verifyPublicGame() {
   const retriedStartup = await startupRetry.isVisible();
   if (retriedStartup) {
     console.log('The public launcher offered a retry before the title');
+    if (localFault) {
+      assert(faultCount>=3,'Expected the local menu download to exhaust its shared retries');
+      allowMenuPack=true;
+    }
     await startupRetry.click();
   }
+  if (localFault) assert(retriedStartup,'Expected the actual startup retry button after the injected disconnects');
   await home.click({trial:true,timeout:360000});
   assert.equal(await page.locator('meta[name="sc2-app-build"]').getAttribute('content'),expectedApp);
   const worker = await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL);
@@ -225,6 +246,7 @@ async function verifyPublicGame() {
   assert(run?.state.runId && run.schema===32);
   const result={origin,expectedApp,sourceSchema:release.runSchema,validatedSchema:run.schema,storedSchema,schemaBeforeResume,worker,retriedStartup,
     runId:run.state.runId,seed:run.seed,race:run.config.race,difficulty:run.config.difficulty,battle,preparationRetries,errors,failed,recoveredResources,packFailures};
+  if (localFault) result.localFault={blockedMenuPack,faultCount,allowMenuPack};
   if (previous) for (const key of ['runId','seed','race','difficulty']) assert.equal(result[key],previous[key],key);
   if(mode!=='seed') {
     const proof=await page.evaluate(async manifestName=>{
@@ -261,4 +283,5 @@ try {
       failed:trace.wireFailures.filter(row=>row.error), notices:trace.notices.filter(n=>n.kind==='boundary'),issues:trace.issues}));
   }
   await context.close();
+  if (localHost) await localHost.close();
 }
