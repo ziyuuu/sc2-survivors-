@@ -135,7 +135,7 @@ export async function coldResumeFixture(account?: string) {
  return {raw, sha256: digest(raw), state: checkpointIdentity(saved.bundle.run.state)};
 }
 
-export async function verifyColdResumeFixture(raw: string) {
+export async function verifyColdResumeFixture(raw: string, includeDeath = false) {
  const slots = new FixtureSlots();
  await new SaveRepository(slots).commit(raw);
  const persistent = new SaveRepository(slots);
@@ -158,5 +158,14 @@ export async function verifyColdResumeFixture(raw: string) {
   hit = world.visualEvents.find(event => event.kind === 'hit' && event.weaponHit && event.hitSourceId !== undefined && actors.has(event.hitSourceId));
  }
  assert.ok(hit, 'No player weapon hit in eight seconds of fixed steps');
- return {startingTick, firstHitTick: world.tick, firstHit: {source: hit.hitSourceId, target: hit.entityId}, shots: world.stats.shots};
+ const first = {startingTick, firstHitTick: world.tick, firstHit: {source: hit.hitSourceId, target: hit.entityId}, shots: world.stats.shots};
+ if (!includeDeath) return first;
+ let death = world.visualEvents.find(event => event.kind === 'death');
+ while (!death && world.tick < startingTick + 10 / TUNING.step) {
+  world.step();
+  death = world.visualEvents.find(event => event.kind === 'death');
+ }
+ assert.ok(death, 'No natural death during the first ten seconds of this fixture');
+ return {...first, firstDeath: {tick: Math.round(death.time / TUNING.step), id: death.entityId,
+  unit: death.unitType, revealed: death.revealed}};
 }

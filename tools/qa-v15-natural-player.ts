@@ -103,6 +103,8 @@ export function installNaturalDriver(w: World, preferredCards: readonly BuildCar
  if (w.phase !== 'menu') throw Error('The natural route must start at the title');
  const originalStart = w.start, originalStep = w.step;
  let player: ReturnType<typeof createNaturalPlayer> | undefined;
+ let stage15Player: ReturnType<typeof createNaturalPlayer> | undefined;
+ const currentPlayer = () => w.stage === 15 && w.phase === 'battle' && stage15Player ? stage15Player : player;
  const stages: {stage: number; tick: number; time: number; shots: number; living: number;
   heroes: {id: string; rank: number}[]; families: FamilyId[]; branch?: string}[] = [];
  const observe = () => {
@@ -119,6 +121,7 @@ export function installNaturalDriver(w: World, preferredCards: readonly BuildCar
    if (w.stage !== 1 || w.tick !== 0 || w.runConfig?.seed !== seed || w.runConfig.contentPlan?.seed !== seed) {
     throw Error('The game did not start the planned natural route');
    }
+    stage15Player = undefined;
    player = createNaturalPlayer(w, preferredCards, offline);
    player.configure();
    observe();
@@ -126,16 +129,23 @@ export function installNaturalDriver(w: World, preferredCards: readonly BuildCar
   return started;
  };
  w.step = (...args) => {
-  if (player && ready() && w.phase === 'battle' && !w.paused) player.beforeStep();
+  const input = currentPlayer();
+  if (input && ready() && w.phase === 'battle' && !w.paused) input.beforeStep();
   return originalStep.apply(w, args);
  };
  w.listeners.add(observe);
  return {
+  prepareStage15() {
+   if (w.stage !== 14 || w.phase !== 'reward' || w.rewardRound !== 'random' || !player || offline || stage15Player) {
+    throw Error('The stage-15 comparison requires the finalized stage-14 browser shop');
+   }
+   stage15Player = createNaturalPlayer(w, preferredCards, false);
+  },
   // The host clicks the formal intermission button after this returns 'skip'.
   poll() {
    if (!player || !ready()) return;
    if (w.phase === 'reward') {player.intermission(); return 'skip';}
-   if (w.phase === 'battle' && !w.paused && w.requiresPlayerDecision) player.decisions();
+   if (w.phase === 'battle' && !w.paused && w.requiresPlayerDecision) currentPlayer()?.decisions();
   },
   report() {
    return {phase: w.phase, stage: w.stage, tick: w.tick, time: w.time, stages: [...stages],
@@ -219,16 +229,25 @@ type TimingMode = 'playable' | 'hidden' | 'loading' | 'confirmation' | 'pause' |
 type IntervalGroup = {stage: number; round: number; buckets?: Uint32Array; samples: number;
  maxMs: number; over50: number; over100: number; wallMs: Partial<Record<TimingMode, number>>};
 type Transition = {trigger: string; gate: 'new' | 'reinforcement' | 'endless'; fromStage: number; fromRound: number; toStage: number; toRound: number;
- startTick: number; at: number; prepareAt?: number; readyAt?: number; readySource?: string;
+ startTick: number; at: number; opening?: BattleOpening; prepareAt?: number; readyAt?: number; readySource?: string;
  confirmAt?: number; playableAt?: number; firstAdvanceAt?: number; firstAdvanceTick?: number; supersededAt?: number};
+type OpeningEvent = {at:number;tick:number;serial:number;source:number;target:number|null};
+type BattleOpening = {serial:number; scannedSerial:number; through:number; frames:number[];
+ firstShot?:OpeningEvent;firstHit?:OpeningEvent;firstHeavy?:{at:number;tick:number;model:string;serial:number}};
+type TimingView = {assetsPending:number;displayedFrame?:{calls:number};sourceCombatEffects?:{
+ sourceScene:{visible:boolean};player:{requests:Set<string>;modelCounts:Map<string,
+ {meshes:number;particles:number;ribbons:number;projections:number}>}}};
+const openingHeavyModels=['SiegeTankAttackImpact','SiegeTankSiegedAttackImpact','GhostNukeExplode',
+ 'RavagerCorrosiveBileImpact','LurkerAttackSpikeEx2','BanelingDeath','BattlecruiserAirAttackImpact'];
 
 /** Frame timestamps are rAF intervals. Readiness timestamps use the page wall clock. */
-export function installNaturalTiming(w: World, readiness: AssetReadinessCoordinator, view: {assetsPending: number}) {
+export function installNaturalTiming(w: World, readiness: AssetReadinessCoordinator, view: TimingView, captureOpenings=false) {
  const limit = 2000;
  const dialog = document.getElementById('player-services-dialog') as HTMLDialogElement | null;
  const groups = new Map<string, IntervalGroup>(), transitions: Transition[] = [];
  let group: IntervalGroup | undefined, mode: TimingMode | undefined;
  let pending: Transition | undefined, previousFrame: number | undefined, lastWall: number | undefined;
+ let openingTransition:Transition|undefined, openingProbeMs=0, openingProbeCalls=0;
  let rAF = 0, capture = false, active = true;
  const elapsed = (at: number) => lastWall === undefined ? 0 : Math.max(0, at - lastWall);
  const round = () => w.endless?.round ?? 0;
@@ -277,8 +296,47 @@ export function installNaturalTiming(w: World, readiness: AssetReadinessCoordina
   if (pending.firstAdvanceAt !== undefined && pending.playableAt !== undefined) pending = undefined;
  }
 
+ function sampleOpening(stamp:number,previous:number|undefined) {
+  const t=openingTransition,o=t?.opening;
+  if(!t||!o||t.firstAdvanceAt===undefined||t.toStage!==w.stage||t.toRound!==round()||
+   mode!=='playable'||w.stageElapsed>42)return;
+  const started=performance.now();
+  try{
+   o.through=w.stageElapsed;
+   if(previous!==undefined&&previous<=t.firstAdvanceAt+10000&&stamp>previous)o.frames.push(stamp-previous);
+   if(w.visualSerial>o.scannedSerial){
+    let index=w.visualEvents.length-1;
+    while(index>=0&&w.visualEvents[index].serial>o.scannedSerial)index--;
+    for(let cursor=index+1;cursor<w.visualEvents.length;cursor++){
+     const event=w.visualEvents[cursor], actor=w.entities.get(event.hitSourceId??event.entityId);
+     if(!o.firstShot&&event.kind==='attack'&&(event.sourceTeam==='player'||actor?.team==='player'))
+      o.firstShot={at:started,tick:Math.round(event.time*60),serial:event.serial,source:event.entityId,target:event.targetId??null};
+     if(!o.firstHit&&event.kind==='hit'&&event.hitSourceId!==undefined&&actor?.team==='player')
+      o.firstHit={at:started,tick:Math.round(event.time*60),serial:event.serial,source:event.hitSourceId,target:event.entityId};
+    }
+    o.scannedSerial=w.visualSerial;
+   }
+   const source=view.sourceCombatEffects;
+   if(o.firstHeavy||!source?.sourceScene.visible||!view.displayedFrame?.calls||
+    !openingHeavyModels.some(name=>source.player.modelCounts.has(name)))return;
+   // Accept only a fresh event-backed request with matching per-model output.
+   for(const key of source.player.requests){
+    const match=/^(event|bio|nuke):(\d+)(?::.*)?$/.exec(key);
+    if(!match||Number(match[2])<=o.serial)continue;
+    if(match[1]==='bio'&&!w.visualEvents.some(e=>e.serial===Number(match[2])&&e.bioEffect==='burst'))continue;
+    const model=match[1]==='bio'?'BanelingDeath':match[1]==='nuke'?'GhostNukeExplode':key.split(':').at(-1);
+    const counts=model&&openingHeavyModels.includes(model)?source.player.modelCounts.get(model):null;
+    if(model&&counts&&(counts.meshes||counts.particles||counts.ribbons||counts.projections)){
+     o.firstHeavy={at:started,tick:w.tick,model,serial:Number(match[2])};
+     break;
+    }
+   }
+  }finally{openingProbeCalls++;openingProbeMs+=performance.now()-started;}
+ }
+
  function frame(stamp: number) {
   observe(performance.now());
+  if(captureOpenings)sampleOpening(stamp,previousFrame);
   if (mode === 'playable' && group) {
    if (previousFrame !== undefined && stamp > previousFrame) {
     const interval = stamp - previousFrame;
@@ -310,6 +368,11 @@ export function installNaturalTiming(w: World, readiness: AssetReadinessCoordina
    pending = {trigger: action!, gate: action === 'menu-start' ? 'new' : action === 'skip' ? 'reinforcement' : 'endless',
     fromStage: w.stage, fromRound, toStage: destination[0], toRound: destination[1],
     startTick: action === 'menu-start' ? 0 : w.tick, at};
+   if(captureOpenings){
+    const serial=action==='menu-start'?0:w.visualSerial;
+    pending.opening={serial,scannedSerial:serial,through:0,frames:[]};
+    openingTransition=pending;
+   }
    transitions.push(pending);
    previousFrame = undefined;
    observe(at);
@@ -332,6 +395,16 @@ export function installNaturalTiming(w: World, readiness: AssetReadinessCoordina
  }
  const ms = (value: number) => Math.round(value * 1000) / 1000;
  const relative = (value: number | undefined, start: number) => value === undefined ? null : ms(value - start);
+ function openingReport(t:Transition) {
+  const o=t.opening;
+  if(!o)return undefined;
+  const event=<T extends {at:number}>(v:T|undefined)=>v?{...v,afterClickMs:relative(v.at,t.at)}:null;
+  const sorted=o.frames.slice().sort((a,b)=>a-b);
+  const pct=(p:number)=>sorted.length?ms(sorted[Math.ceil(p*sorted.length)-1]):null;
+  return {observedGameSeconds:ms(o.through),firstShot:event(o.firstShot),firstHit:event(o.firstHit),
+   firstObservedHeavy:event(o.firstHeavy),frames:{windowMs:10000,n:sorted.length,p95:pct(.95),p99:pct(.99),
+    max:pct(1),over50:sorted.filter(n=>n>50).length,over100:sorted.filter(n=>n>100).length}};
+ }
  w.listeners.add(readState);
  document.addEventListener('visibilitychange', visibility);
  document.addEventListener('click', click, true);
@@ -340,15 +413,21 @@ export function installNaturalTiming(w: World, readiness: AssetReadinessCoordina
   setCapture(value: boolean) {capture = value; previousFrame = undefined; readState();},
   report() {
    readState();
+   const departures=transitions.filter(t=>t.trigger==='skip'&&t.fromRound===0&&t.toRound===0);
    return {histogramBucketMs: 1, histogramMaxMs: limit, percentileMethod: 'nearest rank, bucket upper edge; null for empty or overflow',
+    campaignDepartures:captureOpenings?{attempted:departures.length,observed:departures.filter(t=>t.firstAdvanceAt!==undefined).length,
+     firstAdvanceTotalMs:ms(departures.reduce((n,t)=>n+(t.firstAdvanceAt===undefined?0:t.firstAdvanceAt-t.at),0))}:undefined,
+    openingProbe:captureOpenings?{calls:openingProbeCalls,callbackWallMs:ms(openingProbeMs)}:undefined,
     frames: [...groups.values()].map(g => ({stage: g.stage, round: g.round, samples: g.samples,
      p50: percentile(g, .5), p95: percentile(g, .95), p99: percentile(g, .99), maxMs: g.samples ? ms(g.maxMs) : null,
-     over50: g.over50, over100: g.over100, overflow: g.buckets?.[limit + 1] ?? 0,
+     over50: g.over50, over52: g.over50 - (g.buckets?.[51] ?? 0) - (g.buckets?.[52] ?? 0),
+     over100: g.over100, overflow: g.buckets?.[limit + 1] ?? 0,
      wallMs: Object.fromEntries(Object.entries(g.wallMs).map(([kind, elapsed]) => [kind, ms(elapsed)]))})),
     transitions: transitions.map(t => ({trigger: t.trigger, fromStage: t.fromStage, fromRound: t.fromRound, toStage: t.toStage,
      toRound: t.toRound, startTick: t.startTick, prepareMs: relative(t.prepareAt, t.at), readyMs: relative(t.readyAt, t.at),
      readySource: t.readySource ?? null, confirmMs: relative(t.confirmAt, t.at), playableMs: relative(t.playableAt, t.at),
      firstAdvanceMs: relative(t.firstAdvanceAt, t.at), firstAdvanceTick: t.firstAdvanceTick ?? null,
+     opening:openingReport(t),
      observedMs: relative(t.firstAdvanceAt !== undefined && t.playableAt !== undefined ? Math.max(t.firstAdvanceAt, t.playableAt)
       : t.supersededAt ?? lastWall, t.at)}))};
   },
