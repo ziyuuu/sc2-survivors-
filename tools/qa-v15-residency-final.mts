@@ -120,8 +120,8 @@ async function restore(root: string, edition: string, out: string, release: Rele
   source: title.source, renderer: title.gpu?.renderer, seed: 529, pids, long});
 }
 
-export async function reopenCheckpoint({root, out, edition, release, profile, source, renderer, seed, pids, long}: {
- root: string; out: string; edition: string; release: Release; profile: string; source: string;
+export async function reopenCheckpoint({root, assetRoot, out, edition, release, profile, source, renderer, seed, pids, long}: {
+ root: string; assetRoot?: string; out: string; edition: string; release: Release; profile: string; source: string;
  renderer: string; seed: number; pids: number[]; long: LiveCheckpoint;
 }) {
  const appBuild = release.appBuildId;
@@ -146,7 +146,7 @@ export async function reopenCheckpoint({root, out, edition, release, profile, so
   return;
  }
 
- const server = await startQaReleaseServer(root, Number(origin.port));
+ const server = await startQaReleaseServer(root, Number(origin.port),assetRoot);
  assert.equal(new URL(server.url).origin, origin.origin);
  let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | undefined;
  const newPids = new Set<number>();

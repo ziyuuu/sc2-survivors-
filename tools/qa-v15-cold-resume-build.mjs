@@ -7,8 +7,10 @@ import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 
-const [mainArg, controlArg, packedArg] = process.argv.slice(2);
-assert.ok(mainArg && controlArg, 'Usage: node tools/qa-v15-cold-resume-build.mjs <main worktree> <original control> [packed control]');
+const cli = process.argv.slice(2);
+const apparitions = cli.includes('--unit-apparitions');
+const [mainArg, controlArg, packedArg] = cli.filter(arg => arg !== '--unit-apparitions');
+assert.ok(mainArg && controlArg, 'Usage: node tools/qa-v15-cold-resume-build.mjs <main worktree> <original control> [packed control] [--unit-apparitions]');
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const main = await fs.realpath(mainArg);
 const control = await fs.realpath(controlArg);
@@ -65,22 +67,30 @@ try {
  await appendSources(proof, backendInputs);
  assert.equal(proof.digest('hex'), id, 'Frozen backend and published application hashes differ');
 
- const patch = path.join(repo, 'tools/fixtures/v15-cold-resume-skip-campaign-map.patch');
+ const patch = path.join(repo, apparitions ? 'tools/fixtures/v15-unit-apparition-demand.patch' : 'tools/fixtures/v15-cold-resume-skip-campaign-map.patch');
  const patchEnv = {...process.env, GIT_CEILING_DIRECTORIES: work};
+ const {build} = await import('vite');
+ async function compile(outDir) {
+  process.chdir(source);
+  try {
+   await build({root: source, base: './', publicDir: false, configLoader: 'runner', cacheDir: path.join(work, 'vite-cache'),
+    build: {target: 'es2022', sourcemap: false, assetsInlineLimit: 0, outDir, emptyOutDir: false}});
+  } finally {process.chdir(repo);}
+  const hash = createHash('sha256');
+  for (const file of await files(outDir)) hash.update(file).update(await fs.readFile(path.join(outDir, file)));
+  await appendSources(hash, backendInputs);
+  return hash.digest('hex');
+ }
+ if (apparitions) {
+  const rebuilt = await compile(path.join(work, 'reproduced-a'));
+  assert.equal(rebuilt, id, 'The frozen source no longer produces the published control bytes');
+  console.log(JSON.stringify({reproducedA: rebuilt}));
+ }
  await run('git', ['apply', '--check', patch], {cwd: source, env: patchEnv, windowsHide: true});
  await run('git', ['apply', patch], {cwd: source, env: patchEnv, windowsHide: true});
  await run(process.execPath, [path.join(repo, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', 'tsconfig.json'],
   {cwd: source, windowsHide: true});
- const {build} = await import('vite');
- process.chdir(source);
- try {
-  await build({root: source, base: './', publicDir: false, configLoader: 'runner', cacheDir: path.join(work, 'vite-cache'),
-   build: {target: 'es2022', sourcemap: false, assetsInlineLimit: 0, outDir: candidate, emptyOutDir: false}});
- } finally { process.chdir(repo); }
- const hash = createHash('sha256');
- for (const file of await files(candidate)) hash.update(file).update(await fs.readFile(path.join(candidate, file)));
- await appendSources(hash, backendInputs);
- const appBuildId = hash.digest('hex');
+ const appBuildId = await compile(candidate);
  assert.notEqual(appBuildId, id);
  const html = path.join(candidate, 'index.html');
  await fs.writeFile(html, (await fs.readFile(html, 'utf8')).replace('<head>', '<head>' + stamp(appBuildId)));

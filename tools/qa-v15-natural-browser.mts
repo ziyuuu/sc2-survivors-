@@ -4,28 +4,52 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs/promises';
 import {createConnection} from 'node:net';
 import path from 'node:path';
-import {promisify} from 'node:util';
+import {parseArgs,promisify} from 'node:util';
 import {chromium, type Page} from '@playwright/test';
 import {readArchive} from '../src/persistence/archive';
 import {action, bindRelease, reopenCheckpoint, systemMemory, waitForExit} from './qa-v15-residency-final.mts';
 import {startQaReleaseServer} from './qa-release-server.mjs';
 import {gpuProcessMemory, installStage17Runtime} from './qa-v15-stage17-runtime.mts';
+import {createCampaignStage15} from './qa-v15-campaign-stage15.mts';
 
-const [directory, edition, expectedBuild, seedText = '7', mode = 'run', priorName] = process.argv.slice(2);
+const {positionals,values}=parseArgs({allowPositionals:true,options:{'asset-root':{type:'string'}}});
+const [directory, edition, expectedBuild, seedText = '7', mode = 'run', priorName] = positionals;
 const seed = Number(seedText);
 assert.ok(directory && ['main', 'compact'].includes(edition) && /^[a-f0-9]{12,64}$/.test(expectedBuild) &&
- Number.isSafeInteger(seed) && seed > 0 && ['run', 'verify', 'stage17', 'stage17-reopen'].includes(mode),
- 'Usage: qa-v15-natural-browser.mts <formal-directory> <main|compact> <expected-app-build> [seed] [verify|stage17|stage17-reopen <run-name>]');
+ positionals.length<=6 && Number.isSafeInteger(seed) && seed > 0 &&
+ ['run', 'verify', 'stage17', 'stage17-reopen', 'stage15-control', 'campaign-stage15'].includes(mode),
+ 'Usage: qa-v15-natural-browser.mts <formal-directory> <main|compact> <expected-app-build> [seed] [verify|stage17|stage17-reopen <run-name>|stage15-control|campaign-stage15 <natural-stage14-archive>] [--asset-root <original-resource-directory>]');
 const previous = mode === 'stage17-reopen';
 const stage17 = previous || mode === 'stage17';
+const stage15 = mode==='stage15-control'||mode==='campaign-stage15';
+if(stage15)assert.equal(seed,7);
+if(mode==='campaign-stage15')assert.ok(priorName,'Candidate campaign requires the same edition’s natural stage-14 reference archive');
 if (previous) assert.ok(priorName && new RegExp(`^${edition}-${seed}-[0-9]+$`).test(priorName));
 const root = path.resolve(directory);
+const assetRoot=values['asset-root']===undefined?undefined:await fs.realpath(values['asset-root']);
 const release = JSON.parse(await fs.readFile(path.join(root, 'web-release.json'), 'utf8'));
 assert.ok(release.appBuildId.startsWith(expectedBuild) && typeof release.release === 'string');
 assert.equal(release.runSchema, 32);
 assert.equal(Boolean(release.packedWorker), edition === 'compact');
 const entry = await fs.readFile(path.join(root, 'index.html'), 'utf8');
 assert.ok(entry.includes(release.appBuildId) && entry.includes(release.manifest));
+if(assetRoot){
+ assert.equal(edition,'main','Independent asset directories are supported for original releases');
+ const programManifest=JSON.parse(await fs.readFile(path.join(root,release.manifest),'utf8'));
+ assert.equal(programManifest.release,release.release);
+ assert.ok((await fs.stat(path.join(assetRoot,'assets'))).isDirectory(),'Resource root must contain assets/');
+ const resourceReport=await fs.readFile(path.join(assetRoot,'web-release.json'),'utf8').catch(error=>{
+  if(error.code==='ENOENT')return null;
+  throw error;
+ });
+ if(resourceReport){
+  const assets=JSON.parse(resourceReport);
+  assert.ok(!assets.packedWorker);
+  assert.deepEqual([assets.release,assets.manifest],[release.release,release.manifest],'Resource release differs from the program');
+  const resourceManifest=JSON.parse(await fs.readFile(path.join(assetRoot,assets.manifest),'utf8'));
+  assert.deepEqual(programManifest,resourceManifest,'Program and resource manifests differ');
+ }
+}
 
 const execute = promisify(execFile);
 const runInputTool = async (mode: string) => (await execute(process.execPath,
@@ -41,7 +65,8 @@ const adapter = await runInputTool('adapter');
 const accountHash = createHash('sha256').update(account).digest('hex');
 if (mode === 'verify') {
  new Function(adapter);
- const line = JSON.stringify({edition, build: release.appBuildId, resource: release.release, seed, accountHash, slots: expectedGear.length});
+ const line = JSON.stringify({edition, build: release.appBuildId, resource: release.release, assetRoot,
+  seed, accountHash, slots: expectedGear.length});
  await new Promise<void>((resolve, reject) => process.stdout.write(line + '\n', error => error ? reject(error) : resolve()));
  process.exit(0);
 }
@@ -54,28 +79,31 @@ async function continueReady(page: Page) {
  await page.waitForFunction(() => !(window as any).qaReady.state.kind);
 }
 
-const out = path.resolve(stage17 ? 'reports/local/v15-stage17-20261208' : 'reports/local/v15-natural-browser-20261207',
+const out = path.resolve(stage17 ? 'reports/local/v15-stage17-20261208' : stage15
+ ? 'reports/local/v15-campaign-stage15-20261208' : 'reports/local/v15-natural-browser-20261207',
  previous ? priorName! : `${edition}-${seed}-${Date.now()}`);
 const profile = path.join(out, 'isolated-chrome');
 await fs.mkdir(out, {recursive: true});
+const stage15Witness=stage15?await createCampaignStage15(out,edition,mode==='campaign-stage15'?priorName:undefined):null;
 const historical = previous ? JSON.parse(await fs.readFile(path.join(out,'campaign.json'),'utf8')) : null;
 if (historical) {
  assert.strictEqual(historical.edition,edition);
  assert.strictEqual(historical.seed,seed);
  assert.deepEqual(historical.release,release);
+ assert.equal(historical.assetRoot,assetRoot);
  assert.ok(historical.rows.some((row:Record<string,unknown>) => row.label==='pair-A-windows'));
 }
 const rows: Record<string, unknown>[] = historical?.rows ?? [];
 const record = async (row: Record<string, unknown>) => {
  rows.push(row);
  const temp=path.join(out,'campaign-next.json');
- await fs.writeFile(temp, JSON.stringify({edition, release, seed, rows}, null, 2));
+ await fs.writeFile(temp, JSON.stringify({edition, release, assetRoot, seed, rows}, null, 2));
  await fs.rename(temp,path.join(out,'campaign.json'));
  console.log(JSON.stringify({label: row.label, phase: row.phase, stage: row.stage, tick: row.tick, time: row.time}));
 };
 const rememberedTitle=rows.find(row=>row.label==='title');
 if(previous) assert.ok(typeof rememberedTitle?.origin==='string');
-const server = await startQaReleaseServer(root,previous?Number(new URL(String(rememberedTitle?.origin)).port):0);
+const server = await startQaReleaseServer(root,previous?Number(new URL(String(rememberedTitle?.origin)).port):0,assetRoot);
 let browser: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | undefined;
 let page: Page | undefined;
 const pids = new Set<number>();
@@ -94,7 +122,7 @@ async function allChromePids() {
   '@(Get-Process chrome -ErrorAction SilentlyContinue).Id'],{windowsHide:true});
  return stdout.trim().split(/\s+/).filter(Boolean).map(Number);
 }
-const preexistingChrome = new Set(stage17 ? await allChromePids() : []);
+const preexistingChrome = new Set(stage17||stage15 ? await allChromePids() : []);
 async function installPairPlayer(target: Page) {
  await target.evaluate(() => {
   const g = window as any, w = g.qaWorld;
@@ -238,6 +266,7 @@ if(!previous) try {
  assert.ok(gpu.renderer && !/swiftshader|llvmpipe|software rasterizer/i.test(gpu.renderer));
  if (release.packedWorker) assert.ok(gpu.worker?.endsWith('/' + release.packedWorker));
  await bindRelease(page);
+ if(stage15Witness)await stage15Witness.bind(page);
  if (stage17) await installStage17Runtime(page);
  const system = async () => {
   const memory = await systemMemory(page!);
@@ -253,16 +282,16 @@ if(!previous) try {
  await action(page, 'menu-load-file').click();
  await (await chooser).setFiles({name: 'mature-account.json', mimeType: 'application/json', buffer: Buffer.from(account)});
  await continueReady(page);
- const imported = await page.evaluate(text => {
+ const imported = await page.evaluate(({text,captureOpenings}) => {
   const g = window as any, w = g.qaWorld, a = w.starship.account;
   const gear = Object.values(a.equipped.terran).map(id => a.items[String(id)]);
   new Function(text)();
   g.qaNatural = g.qaInstallNatural(w, () => !document.hidden && !g.qaReady.state.kind && !g.qaView.assetsPending &&
    !g.qaView.modelErrors.length && (!w.specialStages.active || w.specialStages.active.phase !== 'loading' && g.qaView.specialMapReady));
   g.qaNaturalEnemies = g.qaObserveNaturalEnemies(w);
-  g.qaNaturalTiming = g.qaInstallNaturalTiming(w, g.qaReady, g.qaView);
+  g.qaNaturalTiming = g.qaInstallNaturalTiming(w, g.qaReady, g.qaView, captureOpenings);
   return {phase: w.phase, hasRun: Boolean(a.run), gear};
- }, adapter);
+ }, {text:adapter,captureOpenings:stage15});
  assert.equal(imported.phase, 'menu');
  assert.equal(imported.hasRun, false);
  assert.deepEqual(imported.gear, expectedGear);
@@ -297,29 +326,46 @@ if(!previous) try {
   finally {await page.evaluate(() => (window as any).qaNaturalTiming.setCapture(false));}
  }
 
- const readBattle = () => page!.evaluate(() => {
-  const g = window as any, w = g.qaWorld, r = g.__SC2_REPORT__(), v = g.qaView;
-  g.qaNaturalEnemies.sample();
+ const readBattle = (light=false) => page!.evaluate(lite => {
+  const g = window as any, w = g.qaWorld, v = g.qaView;
   const special = w.specialStages.active;
-  return {...(g.qaNatural?.report() ?? {stage:w.stage,phase:w.phase,tick:w.tick,time:w.time}),
+  const current={stage:w.stage,phase:w.phase,tick:w.tick,time:w.time,
    stageSeconds:w.stageElapsed, readiness: g.qaReady.state, paused: w.paused,
    decision: w.requiresPlayerDecision, round: w.endless?.round ?? 0, endlessSeconds: w.endlessElapsed,
    pendingAssets: v.assetsPending,
    special: special ? {id: special.id, kind: special.kind, phase: special.phase, mapReady: v.specialMapReady,
     pendingAssets: v.assetsPending, modelErrors: v.modelErrors.length, visible: !document.hidden, error: v.specialLoadError} : null,
+   errors:[...v.modelErrors,...v.fx.errors,...v.pickups.errors]};
+  if(lite)return current;
+  const r = g.__SC2_REPORT__();
+  g.qaNaturalEnemies.sample();
+  return {...g.qaNatural?.report(),...current,
    shots: w.stats.shots, tracked: r.resourceMemory, graphics: r.graphics, errors: r.errors,
    models: {retained: v.retainedRequired.size, atlasBytes: v.animationAtlasBytes},
    gl: {...v.renderer.info.memory, programs: v.renderer.info.programs.length},
    audio: {pcmBytes: r.audio.pcmBytes, decoded: r.audio.decoded.length, decode: r.audio.decode}};
- });
+ }, light);
  const enemyObservations = () => page!.evaluate(() => (window as any).qaNaturalEnemies.report());
  let last = '', changedAt = performance.now(), nextSample = 0, lastStage = 0, lastRound = 0;
  let endlessFrom: number | undefined;
  let lastSpecial = '';
+ let stage14Memory=false;
  const specialRetries = new Set<string>();
  for (;;) {
   assert.deepEqual(errors, []);
-  const current = await readBattle();
+  let current = await readBattle(stage15Witness?.active);
+  const stage15Reading=await stage15Witness?.sample(page,current);
+  if(stage15Reading){
+   current=await readBattle();
+   await record({label:'natural-stage15-witness',...stage15Reading,...current,system:await system()});
+   if(mode==='stage15-control'&&current.phase==='battle'){
+    if(!await action(page,'restart').isVisible())await action(page,'pause').click();
+    await action(page,'restart').click();
+    await action(page,'menu-new').waitFor();
+    await record({label:'stage15-control-returned-title',...await readBattle(),system:await system()});
+    break;
+   }
+  }
   const special = current.special;
   const specialKey = special ? special.id + '/' + special.phase : '';
   if (specialKey !== lastSpecial) {
@@ -381,11 +427,15 @@ if(!previous) try {
    await page.locator('#native-starship [data-act=close]:visible').first().click();
    await action(page, 'menu-new').waitFor();
    await record({label: 'final-title', ...await readBattle(), system: await system()});
-   continuation = {root, out, edition, release, profile, source: server.url,
+  continuation = {root, assetRoot, out, edition, release, profile, source: server.url,
     renderer: gpu.renderer, seed, pids: [...pids], long: current};
    break;
   }
-  if (current.stage !== lastStage || current.time >= nextSample) {
+  if(stage15Witness&&current.stage===14&&current.stageSeconds>=80&&current.phase==='battle'&&!stage14Memory){
+   stage14Memory=true;
+   await record({label:'stage14-resident-memory',...current,system:await system()});
+  }
+  if (!stage15Witness?.active&&(current.stage !== lastStage || current.time >= nextSample)) {
    const observations = await enemyObservations();
    await record({label: 'stage-sample', ...current, timing: await readTiming(), enemyWindow: observations.at(-1),
     previousEnemyWindow: current.stage !== lastStage ? observations.at(-2) : undefined, system: await system()});
@@ -403,6 +453,7 @@ if(!previous) try {
    return g.qaNatural ? g.qaNatural.poll() : g.qaPairPlayer?.poll();
   });
   if (choice === 'skip') {
+   if (stage15Witness&&current.stage===14)await stage15Witness.prepare(page);
    if (stage17 && current.stage === 16) {
     const raw=await page.evaluate(() => {
      const g=window as any, w=g.qaWorld;
@@ -427,9 +478,10 @@ if(!previous) try {
    const resume = page.locator('.pause-actions [data-action=pause]:visible').first();
    if (await resume.isVisible()) await resume.click();
   }
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(stage15Witness?.active?150:400);
  }
 } catch (error) {
+ await stage15Witness?.saveArchive();
  await record({label: 'failure', error: String(error)});
  throw error;
 } finally {
@@ -437,7 +489,7 @@ if(!previous) try {
   if (page && !pids.size) for (const pid of (await systemMemory(page).catch(() => null))?.pids ?? []) pids.add(pid);
   await browser?.close();
   if (pids.size) {
-   if (handoff) await pairAfterClose(pids);
+   if (handoff||stage15) await pairAfterClose(pids);
    else {await waitForExit([...pids]); await record({label: 'chrome-exited', checkedPids: [...pids]});}
   }
  } catch(error) {

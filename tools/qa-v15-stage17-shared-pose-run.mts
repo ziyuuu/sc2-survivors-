@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {promisify} from 'node:util';
+import {chromium, type BrowserContext, type Page} from '@playwright/test';
+import {build} from 'esbuild';
+import {readArchive} from '../src/persistence/archive';
+import {action, bindRelease, systemMemory, waitForExit} from './qa-v15-residency-final.mts';
+import {confirmBrowserExit} from './qa-v15-rigid-growth-browser.mjs';
+import {startQaReleaseServer} from './qa-release-server.mjs';
+import {installStage17Runtime} from './qa-v15-stage17-runtime.mts';
+import {glbGroupCounts,groupTextureLayout,mapRows} from './qa-v15-stage17-pose-groups.mjs';
+import {textureLayout} from './qa-v15-stage17-shared-pose-gl.mjs';
+
+const [mode, directory, expectedApp, filename] = process.argv.slice(2);
+const frameWindow=mode.endsWith('frame-window');
+assert.ok(['--verify','--run','--verify-groups','--run-groups','--verify-frame-window','--frame-window'].includes(mode) && directory && /^[\da-f]{12,64}$/.test(expectedApp) && (filename||mode.startsWith('--verify')&&!frameWindow),
+ 'Usage: --verify|--run|--verify-groups|--run-groups|--verify-frame-window|--frame-window <original site root> <expected app id> [legal stage-16 reward archive]');
+const grouped=mode.endsWith('-groups');
+const root=await fs.realpath(directory), release=JSON.parse(await fs.readFile(path.join(root,'web-release.json'),'utf8'));
+const html=await fs.readFile(path.join(root,'index.html'),'utf8');
+assert.ok(release.appBuildId.startsWith(expectedApp)&&release.runSchema===32&&!release.packedWorker&&html.includes(release.appBuildId)&&html.includes(release.manifest));
+const moduleEntry=/<script type="module"[^>]+src="\.\/(assets\/index-[\w-]+\.js)"/.exec(html)?.[1];
+assert.ok(moduleEntry);
+const digest=(value:Buffer|string)=>createHash('sha256').update(value).digest('hex');
+const program=await fs.readFile(path.join(root,moduleEntry));
+const app={build:release.appBuildId,resource:release.release,entry:moduleEntry,entryHash:digest(program)};
+if(frameWindow){
+ const descriptor=/__SC2_REPORT__\s*=.{0,30000}/.exec(program.toString())?.[0]??'';
+ for(const contract of [/,phase:[\w$]+\.phase,/,/readiness:[\w$]+\.state/,/simulationBacklogSeconds:[\w$]+\.accumulator/,/,save:[\w$]+\.report\(\)/])
+  assert.match(descriptor,contract);
+}
+let recordedGroups:Record<string,ReturnType<typeof glbGroupCounts>>|undefined, expectedSizes:unknown;
+if(grouped){
+ const manifest=JSON.parse(await fs.readFile(path.join(root,release.manifest),'utf8'));
+ recordedGroups=Object.fromEntries(await Promise.all(['zergling.death','roach.death'].map(async key=>{
+  const asset=manifest.assets['model.'+key], bytes=await fs.readFile(path.join(root,asset.url));
+  assert.equal(digest(bytes),asset.sha256);
+  return [key,glbGroupCounts(bytes)];
+ })));
+ expectedSizes=[[35,14],[27,7]].map(counts=>Object.entries(recordedGroups!).flatMap(([key,parts],idx)=>parts.map(part=>{
+  const layout=groupTextureLayout(part.groups,counts[idx],16384), map=mapRows(layout,new Uint32Array(part.vertices),16384);
+  return {key,matrices:part.groups*counts[idx],matrixBytes:layout.bytes,mapBytes:map.data.byteLength,wholeVertexBytes:textureLayout(part.vertices,counts[idx],16384).bytes};
+ })).reduce((sum,part)=>({matrices:sum.matrices+part.matrices,matrixBytes:sum.matrixBytes+part.matrixBytes,mapBytes:sum.mapBytes+part.mapBytes,
+  wholeVertexBytes:sum.wholeVertexBytes+part.wholeVertexBytes}),{matrices:0,matrixBytes:0,mapBytes:0,wholeVertexBytes:0}));
+}
+const raw=filename?await fs.readFile(filename):null;
+const fixture=raw?readArchive(raw.toString()).bundle:null;
+const saved=fixture?.run;
+if(raw)assert.ok(saved&&saved.state.stage===16&&saved.state.phase==='reward'&&saved.config.seed===7&&saved.config.race==='terran');
+if(frameWindow)assert.equal(digest(raw!),'bf5d9a6841533d36172e76f673fdac6387b5eaaaa8f21962757f3285d1ebdb57');
+const browserCode=frameWindow?null:await build({bundle:true,write:false,platform:'browser',format:'iife',globalName:'qaSharedPoseModule',
+ entryPoints:['tools/qa-v15-stage17-shared-pose.mjs']});
+const source=browserCode?.outputFiles[0].text??'';
+if(!frameWindow)new Function(source);
+if(mode.startsWith('--verify')){
+ console.log(JSON.stringify({app,archive:raw&&digest(raw),bundleBytes:Buffer.byteLength(source),recordedGroups,expectedSizes}));process.exit(0);
+}
+assert.ok(saved&&raw&&fixture);
+assert.equal(Object.keys(fixture.equipment?.equipped.terran??{}).length,12);
+assert.ok(!process.env.SC2_V15_STAGE17_SHARE&&process.env.SC2_V15_STAGE17_SUBMISSIONS!=='1');
+const {stdout:adapter}=await promisify(execFile)(process.execPath,['--import','tsx','tools/qa-v15-natural-route.mts','adapter','7'],{maxBuffer:4*1024*1024,windowsHide:true});
+const out=await fs.mkdtemp(path.resolve('reports/local',frameWindow?'v15-stage17-tail-':'v15-stage17-shared-pose-'));
+const profile=path.join(out,'isolated-chrome'), server=await startQaReleaseServer(root);
+let browser:BrowserContext|undefined, page:Page|undefined, pids:number[]=[], phase='launch', error:unknown, cleanup:unknown;
+let pageIdentity:unknown, battleState:unknown, transfer:unknown;
+const pageErrors:string[]=[], samples:unknown[]=[], skipped:unknown[]=[];
+const report=()=>fs.writeFile(path.join(out,'result.json'),JSON.stringify({mode,app,archive:digest(raw),grouped,recordedGroups,expectedSizes,phase,error,pageIdentity,battleState,transfer,samples,skipped,pageErrors,cleanup},null,2));
+console.log(JSON.stringify({out,app,source:server.url}));
+try {
+ browser=await chromium.launchPersistentContext(profile,{channel:'chrome',viewport:{width:1280,height:800},deviceScaleFactor:1,
+  args:['--no-proxy-server','--enable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+ page=browser.pages()[0]??await browser.newPage();
+ page.on('pageerror',e=>pageErrors.push(String(e)));
+ await page.addInitScript({content:frameWindow
+  ?`globalThis.__name??=value=>value;localStorage.setItem('sc2.camera.v2',JSON.stringify({landscape:{zoom:1,pitch:50,mode:'fixed'}}));`
+  :`globalThis.__name??=value=>value;\n${source}\nglobalThis.qaSharedPoseModule=qaSharedPoseModule;\nqaSharedPoseModule.installSharedPose(globalThis,${grouped});`});
+ await page.goto(server.url,{waitUntil:'domcontentloaded'});
+ await action(page,'menu-new').click({trial:true,timeout:260000});
+ pids=(await systemMemory(page)).pids;
+ assert.equal(await page.locator('meta[name=sc2-app-build]').getAttribute('content'),release.appBuildId);
+ await bindRelease(page);
+ await installStage17Runtime(page);
+ await page.evaluate(text=>new Function(text)(),adapter);
+ pageIdentity=await page.evaluate(()=>{
+  const g=window as any,gl=g.qaView.renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),r=g.__SC2_REPORT__();
+  const gpu=String(gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER));
+  if(/swiftshader|llvmpipe|software/i.test(gpu)||r.combatDetail!=='full'||r.resolution.quality!=='native'||r.resolution.width!==1280||r.resolution.height!==800)
+   throw Error('Expected hardware native full effects');
+  return {gpu,resolution:r.resolution,detail:r.combatDetail};
+ });
+ if(!frameWindow){
+  phase='minimal native GPU transfer';
+  transfer=await page.evaluate(()=>{const g=window as any;return g.qaSharedPoseModule.checkSharedPoseTransfer(g.qaView.renderer.getContext());});
+ }
+ phase='legal checkpoint import';
+ await action(page,'settings').click();
+ await page.locator('[data-action=settings-tab][data-tab=saves]').click();
+ const chooser=page.waitForEvent('filechooser'); await action(page,'menu-load-file').click();
+ await (await chooser).setFiles({name:'natural-stage16-end.json',mimeType:'application/json',buffer:raw});
+ await page.waitForFunction(()=>['ready','error'].includes((window as any).qaReady.state.phase),null,{timeout:510000,polling:150});
+ const ready=await page.evaluate(()=>(window as any).qaReady.state);
+ assert.equal(ready.phase,'ready',JSON.stringify(ready));
+ await action(page,'flow-continue').click();
+ await page.waitForFunction(()=>!(window as any).qaReady.state.kind);
+ const restored=readArchive(await page.evaluate(()=>(window as any).qaPairSession.exportJSON())).bundle;
+ const sourceState=structuredClone(saved.state), restoredState=structuredClone(restored.run?.state);
+ assert.ok(restoredState);
+ for(const key of ['tick','runId','rewardRound','rngState','wallet','rewards','heroes','stats','runConfig','expedition'] as const)
+  assert.deepEqual(restoredState[key],sourceState[key],key);
+ assert.deepEqual(structuredClone(restored.equipment),structuredClone(fixture.equipment));
+ await page.evaluate(()=>{
+  const g=window as any,w=g.qaWorld;
+  g.qaNatural?.dispose();g.qaNatural=undefined;
+  g.qaPairPlayer=g.qaInstallNaturalCheckpoint(w,()=>!document.hidden&&!g.qaReady.state.kind&&!g.qaView.assetsPending&&!g.qaView.modelErrors.length&&
+   (!w.specialStages.active||w.specialStages.active.phase!=='loading'&&g.qaView.specialMapReady));
+  g.qaStage17.arm();
+ });
+ await action(page,'skip').click();
+ const windows=frameWindow?[]:[45,75];
+ phase='actual stage 17 run';
+ let lastTick=-1, progress=performance.now();
+ for(;;){
+  assert.deepEqual(pageErrors,[]);
+  const state=await page.evaluate(second=>{
+   const g=window as any,w=g.qaWorld,v=g.qaView;
+   g.qaPairPlayer.poll();
+   const special=w.specialStages.active;
+   const playable=w.stage===17&&w.phase==='battle'&&!w.paused&&!w.interfacePaused&&!w.requiresPlayerDecision&&!special&&!g.qaReady.state.kind&&!v.assetsPending;
+   const capture=second!==null&&playable&&w.stageElapsed>=second;
+   const counts=['zergling.death','roach.death'].map(key=>v.gpu.get(key)?.count??0);
+   if(capture&&w.stageElapsed-second>3)throw Error('No eligible fixed-frame before the end of the window: '+JSON.stringify({counts,seconds:w.stageElapsed}));
+   const record={stage:w.stage,phase:w.phase,tick:w.tick,seconds:w.stageElapsed,decision:w.requiresPlayerDecision,paused:w.paused,pending:v.assetsPending,
+    special:special?.phase,ready:g.qaReady.state,mapReady:v.specialMapReady,modelErrors:v.modelErrors};
+   if(!capture||counts.some(n=>n===0))return record;
+   return g.qaSharedPoseModule.measureSharedPose(v,w,12).then((sample:unknown)=>({...record,sample}),(cause:unknown)=>{
+    if(String(cause).includes('No real target draw'))return {...record,skipSample:String(cause)};
+    throw cause;
+   });
+  },windows[0]??null);
+  assert.notEqual(state.ready.phase,'error',JSON.stringify(state.ready));
+  assert.deepEqual(state.modelErrors,[]);
+  if(state.skipSample)skipped.push({tick:state.tick,seconds:state.seconds,reason:state.skipSample});
+  if(state.sample){samples.push({requestedSecond:windows.shift(),...state.sample});await report();console.log(JSON.stringify({stage:17,tick:state.tick,samples:samples.length}));}
+  if(state.stage===17&&state.seconds>=90)break;
+  assert.ok(!['lost','finished'].includes(state.phase)&&state.stage<=17);
+  if(state.special==='loot'&&state.mapReady&&!state.pending&&!state.ready.kind){
+   if(await action(page,'special-claim').isVisible())await action(page,'special-claim').click();
+   await action(page,'special-return').click();
+  }else if(state.phase==='battle'&&state.paused&&!state.decision&&!state.pending&&!state.special&&!state.ready.kind){
+   const resume=page.locator('.pause-actions [data-action=pause]:visible').first();if(await resume.isVisible())await resume.click();
+  }
+  if(state.tick!==lastTick){lastTick=state.tick;progress=performance.now();}
+  assert.ok(performance.now()-progress<510000,'Stage 17 stopped progressing');
+  await page.waitForTimeout(frameWindow?400:200);
+ }
+ assert.equal(samples.length,frameWindow?0:2);
+ battleState=await page.evaluate(frameWindow=>{
+  const g=window as any;g.qaStage17.stop();const {firstHit,windows,resources}=g.qaStage17.report();
+  return {firstHit,states:g.qaStage17.states,...(frameWindow?{windows,resources}:null)};
+ },frameWindow);
+ phase='finished';
+} catch(cause){error={phase,cause:String(cause),state:await page?.evaluate(()=>({tick:(window as any).qaWorld?.tick,ready:(window as any).qaReady?.state})).catch(()=>null)};throw cause;}
+finally{
+ try{await browser?.close();}finally{await server.close();}
+ if(pids.length)await waitForExit(pids);
+ cleanup=await confirmBrowserExit(profile,Number(new URL(server.url).port),[{system:{processes:pids.map(id=>({id}))}}]);
+ await report();
+}

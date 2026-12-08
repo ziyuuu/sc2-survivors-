@@ -1,0 +1,318 @@
+diff --git a/src/app/asset-readiness.ts b/src/app/asset-readiness.ts
+index bcdd627..7209599 100644
+--- a/src/app/asset-readiness.ts
++++ b/src/app/asset-readiness.ts
+@@ -2,6 +2,7 @@ import {applyPendingTextureTier,pruneRetiredTextureBindings,textureReport} from
+ import {releaseGpuDecoder} from '../render/loaders/gpu-textures';
+ import {optimizedGraphics,runtimeBudget} from '../platform/graphics-profile';
+ import {stageContentAssets} from './stage-content-assets';
++import {newRunNeedsUnitApparitions,snapshotNeedsUnitApparitions,worldNeedsUnitApparitions} from './unit-apparition-plan';
+ import {audioPreloadBanks} from './audio-preload-plan';
+ import type {BackgroundPreparation} from './background-preparation';
+ import {campaignMapAssets,campaignPreloadAssets,type CampaignMapRecipe} from '../data/campaign-map';
+@@ -93,6 +94,17 @@ export class AssetReadinessCoordinator {
+    if(generation!==this.generation)return false;
+    const desiredMap=request.snapshot?.config.campaignMap??request.campaignMap;
+    const lesson=!!(request.tutorial||desiredMap?.lesson||!request.tutorialExit&&this.world.campaignRecipe?.lesson);
++   const needsApparitions=()=>lesson||request.tutorialExit||(kind==='load'?snapshotNeedsUnitApparitions(request.snapshot):
++    kind==='new'?newRunNeedsUnitApparitions(this.world,request.race,!!request.contentPlan):
++    worldNeedsUnitApparitions(this.world)||this.view.hasUnitApparitionCorpses);
++   const prepareApparitions=this.world.starship?.enabled;
++   if(prepareApparitions){
++    if(this.view.unitApparitionsMissing||!needsApparitions()){
++     await this.view.waitForPendingAssets();
++     if(generation!==this.generation)return false;
++    }
++    this.view.setUnitApparitionDemand(needsApparitions());
++   }
+    const rescueRace=request.snapshot?.config.race??request.race??this.world.expedition.race,rescue=RESCUE_PRESENTATION[rescueRace];
+    if(!this.view.initialAssetsLoaded){
+     const allMapAssets=[...campaignPreloadAssets(),...(Object.keys(MAP_VISUAL_PROFILES) as CampaignTheme[]).flatMap(environmentAssetIds)];
+@@ -134,6 +146,7 @@ export class AssetReadinessCoordinator {
+    else await prepareAudio();
+    if(generation!==this.generation)return false;
+    report('gpu',.76,0)(0,1,'准备战场');
++   if(prepareApparitions)this.view.setUnitApparitionDemand(needsApparitions());
+    if(desiredMap)await this.view.prepareCampaignAssets(desiredMap);
+    if(generation!==this.generation)return false;
+    const prepareKey=this.view.preparationKey;
+@@ -161,6 +174,7 @@ export class AssetReadinessCoordinator {
+    if(kind==='endless'&&!this.world.previewEndlessTransition())throw Error('无尽战场落点或状态校验失败');
+    if(kind==='load'&&request.snapshot)this.world.restoreRun(request.snapshot,true);
+    if(this.view.modelErrors.length)throw Error(this.view.modelErrors.at(-1));
++   if(prepareApparitions)this.view.confirmUnitApparitionPreparation();
+    this.update({phase:'ready',done:1,total:1,progress:1,label:(kind==='reinforcement'?'资源就绪':'就绪 · 请确认继续')+(httpAssetStatus()?.warning?' · 本次资源未能全部缓存，下次可能需补下载':'')});const token=this.readyToken;if(generation===this.generation&&token)this.onReady(kind,token);return true;
+   }catch(error){if(generation===this.generation){this.generation++;entrance.abort();this.update({phase:'error',error:String((error as Error).message),label:'资源准备失败'});}return false;}finally{if(ownsView){if(generation!==this.generation)this.view.modelErrors=errorsBefore;this.view.preparationControl=undefined;this.view.entryPreparation=false;releaseGpuDecoder();}release?.();}
+  }
+diff --git a/src/app/bootstrap.ts b/src/app/bootstrap.ts
+index 3138194..a93e681 100644
+--- a/src/app/bootstrap.ts
++++ b/src/app/bootstrap.ts
+@@ -78,7 +78,7 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
+  let previous=performance.now(),wasSimulating=false;
+  view.manageViewport();bindGameViewport(()=>{view.resize();hud.update();},()=>{input.reset();hud.minimap.resetInput();gamepad.reset();previous=performance.now();wasSimulating=false;});
+  const resetPresentation=()=>{input.reset();gamepad.reset();audio.resumeAt(world);view.resetRun();driver.reset();wasSimulating=false;previous=performance.now();if(debug)debug.speed=1;};
+- hud.saveUI=new SaveControls(session,()=>{if(session.checkpointMode&&!session.hasLiveContinuation&&session.canResume){hud.loadPreview=session.prepareLoad();hud.onPrepareLoad();return;}if(session.resume()){resetPresentation();void audio.start();}hud.update();},()=>hud.update());session.onChange=()=>hud.update();
++ hud.saveUI=new SaveControls(session,()=>{if(session.checkpointMode&&!session.hasLiveContinuation&&session.canResume){hud.loadPreview=session.prepareLoad();hud.onPrepareLoad();return;}if(session.resume()){resetPresentation();if(view.needsUnitApparitionPreparation())void readiness.prepare('reinforcement');void audio.start();}hud.update();},()=>hud.update());session.onChange=()=>hud.update();
+  let preparedNew:NewRunPreview|null=null;
+  let preparedTutorialExit:{runId:World['runId'];map:import('../data/campaign-map').CampaignMapRecipe}|null=null;
+  hud.onCancelFlow=()=>{preparedTutorialExit=null;preparedNew=null;hud.pendingStageAdvance=false;session.cancelPreparedNewRun();session.cancelPreparedLoad();};
+@@ -119,6 +119,7 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
+  const commitFlow=async()=>{if(committing)return;committing=true;try{const kind=readiness.state.kind,token=readiness.readyToken;if(!kind||!token)return;
+   if(['reinforcement','endless'].includes(kind)&&!await session.saveBeforeAdvance()){readiness.fail(session.message);hud.update();return;}
+   if(token!==readiness.readyToken)return;
++  if((kind==='reinforcement'||kind==='endless')&&view.needsUnitApparitionPreparation()){void readiness.retry();return;}
+   if(kind==='new'){if(!preparedNew||!session.commitNewRun(preparedNew.id,token,readiness.readyToken??'')){hud.flowError='未能开始新游戏，请重试。';readiness.cancel();hud.update();return;}hud.coverPreference.recordStartedRun(preparedNew.race);preparedNew=null;resetPresentation();if(!await session.saveBeforeAdvance()){readiness.cancel();world.paused=true;hud.update();return;}readiness.cancel();void audio.start();}
+   else if(kind==='load'){if(!hud.loadPreview||!session.commitLoad(hud.loadPreview.id,token,readiness.readyToken??'')){hud.flowError='存档无法读取。';readiness.cancel();hud.update();return;}hud.loadPreview=null;hud.settingsOpen=false;hud.menuPage='title';resetPresentation();readiness.cancel();if(world.campaignRecipe?.lesson&&world.starship.account.tutorial?.status==='skipped')queueMicrotask(()=>hud.onTutorialExit());}
+   else if(kind==='endless'){const plan=world.previewEndlessTransition();if(!plan){readiness.fail('无尽落点或窗口修订已变化，请重试');return;}const readyToken=`${plan.requestId}:${plan.expectedRevision}:${plan.mapHash}`;if(!world.registerEndlessReadyToken(readyToken)||!world.commitEndlessTransition(plan.requestId,plan.expectedRevision,readyToken)){readiness.fail('无尽转场未提交，当前整备保持不变');return;}resetPresentation();readiness.cancel();session.requestSave();void audio.start();}
+@@ -148,7 +149,8 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
+   const race=snapshot?.config.race??(world.phase==='menu'?hud.menuRace:world.expedition.race),preset=world.permanentProfile.getPreset(race,hud.menuPreset);
+   const hero=!snapshot&&world.phase==='menu'&&preset&&talentRank(preset.levels,race,'hero_support')?(hud.starterHeroChoice??HERO_IDS_BY_RACE[race][0]):null;
+   const map=snapshot?.config.campaignMap??(world.phase==='reward'?world.runConfig?.campaignMap:undefined);
+-  const key=JSON.stringify([view.contextEpoch,view.cacheEpoch,world.phase,hud.menuPage,race,hero,map,hud.loadPreview?.id,snapshot?.state.runId,snapshot?.state.time,world.stage,world.expedition.shopRevision]);
++  const equipmentRevision=world.phase==='menu'?(snapshot?.starship?.runtime.account??world.starship.account).revision:null;
++  const key=JSON.stringify([view.contextEpoch,view.cacheEpoch,world.phase,hud.menuPage,race,hero,map,hud.loadPreview?.id,snapshot?.state.runId,snapshot?.state.time,world.stage,world.expedition.shopRevision,equipmentRevision]);
+   if(key!==choiceKey){choiceKey=key;background.select(world.phase==='battle'||world.phase==='reward'?view.battleBackgroundJobs((cancelled,priority)=>background.checkpoint(cancelled,priority,true)):view.backgroundJobs(race,hero,map,snapshot??undefined));}
+  };
+  for(const event of ['pointerdown','keydown','wheel'])document.addEventListener(event,()=>background.input(),{capture:true,passive:true});
+diff --git a/src/render/scene/battle-renderer.ts b/src/render/scene/battle-renderer.ts
+index 9a58507..c1bc0c5 100644
+--- a/src/render/scene/battle-renderer.ts
++++ b/src/render/scene/battle-renderer.ts
+@@ -104,6 +104,7 @@ import {AIR_HEIGHT} from '../../data/terrain';
+ import {TUNING} from '../../data/game';
+ import {World} from '../../simulation/world';
+ import type {RunSnapshot} from '../../simulation/persistence/run-snapshot';
++import {snapshotNeedsUnitApparitions,worldNeedsUnitApparitions} from '../../app/unit-apparition-plan';
+ import {equipmentOpeningModels,equipmentRuntimeModels} from '../../simulation/starship/asset-plan';
+ import type {PresetSlot} from '../../simulation/progression/permanent-profile';
+ import {selectEquipmentEffects} from '../../simulation/starship/selection';
+@@ -340,8 +341,28 @@ export class BattleRenderer {
+  }
+  private validatedPrograms=new Set<number>();
+  contextEpoch=0;
+- get preparationKey(){return [this.contextEpoch,...this.gpu.keys(),...this.preparedCommon,this.mapViews.size,this.fortTemplates.size,this.fortDeathTemplates.size].join('|');}
++ get preparationKey(){return [this.contextEpoch,this.unitApparitionsEnabled,...this.gpu.keys(),...this.preparedCommon,this.mapViews.size,this.fortTemplates.size,this.fortDeathTemplates.size].join('|');}
+  private screenWarmed=new Set<THREE.InstancedMesh>();
++ private unitApparitionsEnabled=true;
++ private unitApparitionsUnprepared=false;
++ setUnitApparitionDemand(required:boolean){
++  if(!this.world.starship.enabled)return;
++  this.unitApparitionsEnabled=required;
++  for(const batch of this.gpu.values())if(required){
++   if(batch.enableApparitions(this.scene)&&batch.apparitionMeshes.some(mesh=>!this.screenWarmed.has(mesh)))this.unitApparitionsUnprepared=true;
++  }else batch.detachApparitions();
++ }
++ get unitApparitionsMissing(){return this.world.starship.enabled&&(!this.unitApparitionsEnabled||this.unitApparitionsUnprepared);}
++ get hasUnitApparitionCorpses(){return [...this.corpses.values()].some(c=>(c.apparition?.opacity??1)<1);}
++ confirmUnitApparitionPreparation(){if(this.unitApparitionsEnabled)this.unitApparitionsUnprepared=false;}
++ needsUnitApparitionPreparation(){
++  return this.unitApparitionsMissing&&(worldNeedsUnitApparitions(this.world)||this.hasUnitApparitionCorpses);
++ }
++ private useUnitApparitionsForBatch(){
++  const world=this.world;
++  if(!world.starship.enabled)return !!(world.expedition.unity||world.expedition.archaeology?.spirit);
++  return this.entryPreparation||world.phase==='menu'?this.unitApparitionsEnabled:worldNeedsUnitApparitions(world);
++ }
+  /** Exercise every decoded unit in the real half-float HDR target, then output once.
+   * Direct scene-to-canvas warming compiles ACES/sRGB variants that gameplay no
+   * longer uses, and fails to exercise the actual half-float presentation chain. */
+@@ -503,7 +524,7 @@ export class BattleRenderer {
+   return result;
+  }
+  private retireOptional(key:string){
+-  for(const [id,batch] of this.gpu)if(id===key||id.startsWith(key+'.')){for(const mesh of batch.allMeshes)this.screenWarmed.delete(mesh);batch.dispose();this.gpu.delete(id);this.variantLoads.delete(id);this.backgroundModels.delete(id);this.unitLastUsed.delete(id);}
++  for(const [id,batch] of this.gpu)if(id===key||id.startsWith(key+'.')){for(const mesh of [...batch.meshes,...batch.apparitionMeshes])this.screenWarmed.delete(mesh);batch.dispose();this.gpu.delete(id);this.variantLoads.delete(id);this.backgroundModels.delete(id);this.unitLastUsed.delete(id);}
+   // Source caches are weak. Forgetting a shared URL here would force duplicate
+   // decodes while another unit/effect still owns that same source.
+   if(this.batches.delete(key as UnitType))this.loadedModels--;this.variantLoads.delete(key);this.backgroundModels.delete(key);
+@@ -556,7 +577,7 @@ export class BattleRenderer {
+     const gltf=await loadUnitMaterialGltf(new ManagedGLTFLoader(),url,assetKey+suffix,true);prepareFloatSkinIndices(gltf.scene);if(key.startsWith('fun-'))await prepareFortMaterials(gltf);if(!suffix&&!gltf.animations.length)throw Error('原版动作缺失：'+key);
+     await wait();const base=prepared.get(key),reference=key.startsWith('elite.')?this.gpu.get(key.endsWith('.assault')?'viking.assault':type)?.bodyHeight:undefined;
+     const batch=await AnimatedBatch.create(gltf,root,key==='interceptor'?.55:key==='arc.fort'?3.1:key==='arc.archon'?2.7:heights[type],base?.normalization,suffix?1:TUNING.unitScale,suffix?((key.startsWith('fun-')||key==='overlord')?key+suffix:undefined):key,suffix?undefined:reference,{cancelled,yield:wait,sliceMs:2});
+-    if(this.world.starship.enabled||this.world.expedition.unity||this.world.expedition.archaeology?.spirit)batch.enableApparitions(root);prepared.set(key+suffix,batch);
++    if(this.useUnitApparitionsForBatch())batch.enableApparitions(root);prepared.set(key+suffix,batch);
+     if(!suffix&&key===type){const box=new THREE.Box3().setFromObject(gltf.scene),size=box.getSize(new THREE.Vector3());ordinary={gltf:{animations:gltf.animations},meshes:[],data:[],scale:heights[type]*TUNING.unitScale/Math.max(.001,size.y),center:box.getCenter(new THREE.Vector3()),minY:box.min.y,clips:mapAnimations(gltf.animations)};gltf.scene.traverse(n=>{if(n instanceof THREE.Mesh)for(const m of Array.isArray(n.material)?n.material:[n.material])if(m.map)ordinaryTextures++;});}
+     if(!suffix&&(key==='hero.raynor'||key==='hero.nova'))batch.actions.skill=batch.actions.attack;
+    }
+@@ -753,8 +774,10 @@ export class BattleRenderer {
+   const combat= combatPreloadPlan({race,stage:snapshot?.state.stage??1,difficulty:snapshot?.config.difficulty??this.world.difficulty,plannedHeroes:snapshot?.config.contentPlan?[]:undefined,models,identities:[hero,snapshot?.state,selectEquipmentEffects(equippedItems(this.world.starship.account,race))]});
+   const commonAssets=this.commonAssetIds(combat);
+   const selectedModels=[...models].slice(0,24);this.backgroundDesired=new Set(selectedModels.map(([key])=>key));
++  const titleApparitions=this.world.runId?worldNeedsUnitApparitions(this.world):snapshotNeedsUnitApparitions(snapshot);
+   const addModel=(key:string,type:UnitType)=>jobs.push({key:'unit:'+key,isReady:()=>this.gpu.has(key),run:async()=>{
+    if(!this.gpu.has(key)&&this.backgroundModels.size>=24){const stale=[...this.backgroundModels].find(k=>!this.backgroundDesired.has(k));if(stale&&!this.initialAssetsLoaded&&this.world.phase==='menu')this.retireOptional(stale);else return;}
++   if(this.world.phase==='menu')this.setUnitApparitionDemand(titleApparitions);
+    await MeshoptSimplifier.ready;
+    await prepareEmbeddedAssetIds([...modelPreloadAssets([[displayAssetModelKey(key),type]]),...unitMaterialDependencies(displayAssetModelKey(key)),...unitMaterialDependencies(displayAssetModelKey(key)+'.death')]);
+    if(!await this.ensureUnitVariant(key,type,true))throw Error('Optional model unavailable');
+@@ -805,7 +828,7 @@ export class BattleRenderer {
+   this.initialAssetsLoaded=true;
+  }
+  preparationControl?:PosePreparationControl;
+- private createAnimatedBatch(gltf:GLTF,scene:THREE.Scene,height:number,normalization?:THREE.Matrix4,unitScale=1,profile?:string,referenceBodyHeight?:number){const epoch=this.contextEpoch,control=this.preparationControl;return AnimatedBatch.create(gltf,scene,height,normalization,unitScale,profile,referenceBodyHeight,{...control,cancelled:()=>this.contextEpoch!==epoch||!!control?.cancelled?.()}).then(batch=>{if(this.world.starship.enabled||this.world.expedition.unity||this.world.expedition.archaeology?.spirit)batch.enableApparitions(scene);return batch;});}
++ private createAnimatedBatch(gltf:GLTF,scene:THREE.Scene,height:number,normalization?:THREE.Matrix4,unitScale=1,profile?:string,referenceBodyHeight?:number){const epoch=this.contextEpoch,control=this.preparationControl;return AnimatedBatch.create(gltf,scene,height,normalization,unitScale,profile,referenceBodyHeight,{...control,cancelled:()=>this.contextEpoch!==epoch||!!control?.cancelled?.()}).then(batch=>{if(this.useUnitApparitionsForBatch())batch.enableApparitions(scene);return batch;});}
+  private variantLoads=new Map<string,Promise<boolean>>();private variantQueue=Promise.resolve();assetsPending=0;
+  async waitForPendingAssets(){await this.variantQueue;while(this.mapSwitching)await this.mapJob;if(this.assetsPending>0)throw Error('仍有资源未完成准备');}
+  ensureUnitVariant(key:string,type:UnitType,optional=false):Promise<boolean>{if(key==='thor')type='thor';const silent=optional||this.entryPreparation;key=displayLoadModelKey(key,type);this.touchUnit(key);if(key.startsWith('elite.')){if(!this.gpu.has(type))void this.ensureUnitVariant(type,type,optional);if(key.endsWith('.assault')&&!this.gpu.has('viking.assault'))void this.ensureUnitVariant('viking.assault','viking',optional);}const existing=this.variantLoads.get(key);if(existing){const stream=this.streamingLoads?.get(key);if(stream&&!optional&&!stream.promoted){stream.promoted=true;this.assetsPending++;}return existing;}if(this.gpu.has(key))return Promise.resolve(true);this.modelErrors=this.modelErrors.filter(error=>!error.startsWith(key+':'));
+diff --git a/src/render/units/animated-batch.ts b/src/render/units/animated-batch.ts
+index f72b7a8..6872e11 100644
+--- a/src/render/units/animated-batch.ts
++++ b/src/render/units/animated-batch.ts
+@@ -30,9 +30,9 @@ const object=new THREE.Object3D();
+  */
+ export class AnimatedBatch {
+  meshes:THREE.InstancedMesh[]=[];attributes:THREE.InstancedBufferAttribute[]=[];
+- readonly apparitionMeshes:THREE.InstancedMesh[]=[];private apparitionCount=0;
++ readonly apparitionMeshes:THREE.InstancedMesh[]=[];private apparitionCount=0;private apparitionsAttached=false;
+  private apparitionAttributes:THREE.InstancedBufferAttribute[]=[];
+- get allMeshes(){return [...this.meshes,...this.apparitionMeshes];}
++ get allMeshes(){return [...this.meshes,...(this.apparitionsAttached?this.apparitionMeshes:[])];}
+  aimAttributes:THREE.InstancedBufferAttribute[]=[];turretPivot=new THREE.Vector3();
+  blendAttributes:THREE.InstancedBufferAttribute[]=[]; weapon=new THREE.Vector3(0,.8,.5);
+  weaponTracks=new Map<string,THREE.Vector3[]>();
+@@ -116,7 +116,8 @@ export class AnimatedBatch {
+  }
+  /** Extra colour pass only, sharing the original poses, geometry and slot data.
+   * Real bodies retain their original materials and depth/shadow behaviour. */
+- enableApparitions(scene:THREE.Scene){if(this.apparitionMeshes.length)return;
++ enableApparitions(scene:THREE.Scene){if(this.apparitionsAttached)return false;this.apparitionsAttached=true;
++  if(this.apparitionMeshes.length){for(const mesh of this.apparitionMeshes)scene.add(mesh);return true;}
+   for(const base of this.meshes){const originals=Array.isArray(base.material)?base.material:[base.material],materials=originals.map(original=>{
+    const material=original.clone();material.transparent=true;material.depthWrite=false;material.forceSinglePass=true;material.userData.visualRole='effect';
+    material.onBeforeCompile=(shader,renderer)=>{original.onBeforeCompile(shader,renderer);if(shader.uniforms.umApparitionPass)shader.uniforms.umApparitionPass.value=1;};
+@@ -124,13 +125,16 @@ export class AnimatedBatch {
+   });
+    const mesh=new THREE.InstancedMesh(base.geometry,materials.length===1?materials[0]:materials,CAPACITY);mesh.instanceMatrix=base.instanceMatrix;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.count=0;mesh.userData.visualRole='effect';mesh.name='equipment-apparition';scene.add(mesh);this.apparitionMeshes.push(mesh);
+   }
++  return true;
+  }
++ // The clone and base share the instance buffer. The batch alone owns disposal.
++ detachApparitions(){if(!this.apparitionsAttached)return;this.apparitionsAttached=false;for(const mesh of this.apparitionMeshes){mesh.removeFromParent();mesh.count=0;mesh.visible=false;}}
+  /** Explicit backing ownership for the safe-boundary idle cache. Geometry and
+   * texture Sources are deduplicated by object identity across all unit groups. */
+  retainedResources(out=new Map<object,number>()){
+   const array=(a:ArrayBufferView|undefined)=>{if(a)out.set(a.buffer,a.buffer.byteLength);};
+   const texture=(t:THREE.Texture)=>{const images=Array.isArray(t.source.data)?t.source.data:[t.source.data];for(const image of images){if(image?.data&&ArrayBuffer.isView(image.data))array(image.data);else if(image?.width&&image?.height&&!t.mipmaps.length)out.set(image,image.width*image.height*4);}for(const mip of t.mipmaps)if('data'in mip&&ArrayBuffer.isView(mip.data))array(mip.data);};
+-  for(const mesh of this.allMeshes){array(mesh.instanceMatrix.array);array(mesh.instanceColor?.array);for(const attribute of Object.values(mesh.geometry.attributes))array(attribute instanceof THREE.InterleavedBufferAttribute?attribute.data.array:attribute.array);array(mesh.geometry.index?.array);for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){for(const value of Object.values(material))if(value instanceof THREE.Texture)texture(value);for(const t of unitMaterialTextures(material))texture(t);}}
++  for(const mesh of [...this.meshes,...this.apparitionMeshes]){array(mesh.instanceMatrix.array);array(mesh.instanceColor?.array);for(const attribute of Object.values(mesh.geometry.attributes))array(attribute instanceof THREE.InterleavedBufferAttribute?attribute.data.array:attribute.array);array(mesh.geometry.index?.array);for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){for(const value of Object.values(material))if(value instanceof THREE.Texture)texture(value);for(const t of unitMaterialTextures(material))texture(t);}}
+   for(const indices of this.lodIndices){array(indices.full.array);array(indices.low.array);}
+   for(const t of [...this.ownedPoseTextures,...this.materialSurfaces.map(s=>s.texture)])texture(t);
+   return out;
+diff --git a/src/simulation/persistence/run-snapshot.ts b/src/simulation/persistence/run-snapshot.ts
+index 500c334..f5c407c 100644
+--- a/src/simulation/persistence/run-snapshot.ts
++++ b/src/simulation/persistence/run-snapshot.ts
+@@ -22,6 +22,10 @@ export interface RunSnapshot {
+  state:RunData;statuses:{serial:number;entries:CombatStatus[]};specials:EnemySpecialsSnapshot;
+ }
+ 
++// Preparation can keep the full legacy closure without changing archived data.
++const migratedRuns=new WeakSet<object>();
++export function wasMigratedRun(snapshot:Readonly<RunSnapshot>){return migratedRuns.has(snapshot);}
++
+ function restoreRefittedHeroes(snapshot:RunSnapshot):RunSnapshot{
+  const state=snapshot.state,arc=state?.expedition?.archaeology;
+  if(!arc||!(state.entities instanceof Map)||!(state.heroes instanceof Map)||!state.heroes.size)return snapshot;
+@@ -41,7 +45,7 @@ function restoreRefittedHeroes(snapshot:RunSnapshot):RunSnapshot{
+ 
+ export function migrateRun(snapshot:RunSnapshot):RunSnapshot{
+  const version=Number(snapshot?.schema);
+- if(version===RUN_SCHEMA)return restoreRefittedHeroes(snapshot);
++ if(version===RUN_SCHEMA){const result=restoreRefittedHeroes(snapshot);if(migratedRuns.has(snapshot))migratedRuns.add(result);return result;}
+  if(![26,27,28,29,30,31].includes(version))return snapshot;
+  const exp=snapshot.state?.expedition;
+  if(version===26&&exp?.zergSwarm)throw Error('旧续局版本含无效增殖状态');
+@@ -51,5 +55,5 @@ export function migrateRun(snapshot:RunSnapshot):RunSnapshot{
+  if(version<31&&(exp?.unity||exp?.build?.counts?.['protoss-unity']!==undefined))throw Error('旧续局版本含无效合一状态');
+  if(version<30&&(exp?.psionic||exp?.build?.counts?.['protoss-psionic']!==undefined))throw Error('旧续局版本含无效灵能状态');
+  if(version<29&&(exp?.plague||exp?.build?.counts?.['zerg-plague']!==undefined||snapshot.state?.weaponFlights?.some(p=>p.source.plagueOrigin)))throw Error('旧续局版本含无效瘟疫状态');
+- return {...snapshot,schema:RUN_SCHEMA};
++ const result:RunSnapshot={...snapshot,schema:RUN_SCHEMA};migratedRuns.add(result);return result;
+ }
+diff --git a/src/simulation/special-stages/bridge.ts b/src/simulation/special-stages/bridge.ts
+index 45a9f57..9688f25 100644
+--- a/src/simulation/special-stages/bridge.ts
++++ b/src/simulation/special-stages/bridge.ts
+@@ -15,11 +15,16 @@ import {SPECIAL_STAGE_NAMES} from './state';
+ import {specialCommandState,resumeSpecialCommands,rebaseSpecialActor,restoreSpecialBody} from './combat-state';
+ interface Parked {
+  fields:Record<string,unknown>;terrain:World['terrain'];obstacles:World['obstacles'];
+- starship:World['starship'];enemySpecials:World['enemySpecials'];autoWaves:unknown;
++ starship:World['starship'];enemySpecials:World['enemySpecials'];autoWaves:unknown;diagnostic:boolean;
++ presentation:Pick<World,'entities'|'expedition'|'weaponFlights'>;
+  positions:Map<number,{x:number;z:number;slot:number;trailIndex:number}>;wallet:{minerals:number;gas:number};
+ }
+ const parked=new WeakMap<World,Parked>(),terrains=new Map<SpecialStageKind,SpecialTerrain>();
+ export const specialSuspended=(w:World)=>parked.has(w);
++export function formalSpecialParentPresentation(w:World){
++ const state=parked.get(w);
++ return state&&!state.diagnostic?{state:state.presentation,equipment:state.starship}:undefined;
++}
+ function terrain(kind:SpecialStageKind){let t=terrains.get(kind);if(!t){t=new SpecialTerrain(kind);terrains.set(kind,t);}return t;}
+ /** A copied equipped body must keep the native layer that produced its current pools. */
+ function transferNativeStats(from:World['starship'],source:Entity,to:World['starship'],target:Entity){
+@@ -33,7 +38,7 @@ export function parkNormalWorld(w:World,a:SpecialActive,members:Entity[]){
+  const oldStarship=w.starship,selected=new Set(members.map(u=>u.id)),children=[...w.entities.values()].filter(u=>u.hp>0&&u.summonOwnerId!==undefined&&selected.has(u.summonOwnerId)&&u.summonKind==='interceptor');
+  const originals=[...members,...children];
+  const data=structuredClone({members:originals,absorptions:w.terranElites.absorptions.filter(r=>selected.has(r.hunter)),expedition:w.expedition,heroes:w.heroes,wallet:w.wallet,upgrades:w.upgrades,account:oldStarship.account,runConfig:w.runConfig,membersMap:oldStarship.members,boundMembers:oldStarship.boundMembers,nativeHeroes:oldStarship.nativeHeroes,numbers:oldStarship.numbers,cycles:oldStarship.cycles,captured:oldStarship.captured,advanced:oldStarship.advancedBodies,bounty:oldStarship.bounty});
+- const saved:Parked={fields,terrain:w.terrain,obstacles:w.obstacles,starship:oldStarship,enemySpecials:w.enemySpecials,autoWaves:record.autoWaves,positions:new Map(members.map(u=>[u.id,{x:u.x,z:u.z,slot:u.slot,trailIndex:u.trailIndex}])),wallet:{...w.wallet}};
++ const saved:Parked={fields,terrain:w.terrain,obstacles:w.obstacles,starship:oldStarship,enemySpecials:w.enemySpecials,autoWaves:record.autoWaves,diagnostic:w.diagnosticRun,presentation:{entities:w.entities,expedition:w.expedition,weaponFlights:w.weaponFlights},positions:new Map(members.map(u=>[u.id,{x:u.x,z:u.z,slot:u.slot,trailIndex:u.trailIndex}])),wallet:{...w.wallet}};
+  parked.set(w,saved);
+  Object.assign(w,fresh,{specialStages:fields.specialStages,expedition:data.expedition,heroes:data.heroes,wallet:data.wallet,upgrades:data.upgrades,runConfig:data.runConfig,difficulty:fields.difficulty,stage:fields.stage,time:fields.time,tick:fields.tick,runId:fields.runId,nextId:fields.nextId,phase:'battle',paused:false});
+  w.terranElites.absorptions=data.absorptions;
+diff --git a/src/app/unit-apparition-plan.ts b/src/app/unit-apparition-plan.ts
+new file mode 100644
+index 0000000..bc79005
+--- /dev/null
++++ b/src/app/unit-apparition-plan.ts
+@@ -0,0 +1,49 @@
++import type {Race} from '../data/races';
++import {RUN_SCHEMA, wasMigratedRun, type RunSnapshot} from '../simulation/persistence/run-snapshot';
++import {formalSpecialParentPresentation} from '../simulation/special-stages/bridge';
++import {equippedItems} from '../simulation/starship/inventory';
++import {selectEquipmentEffects} from '../simulation/starship/selection';
++import type {StarshipRuntime} from '../simulation/starship/runtime';
++import type {RunData} from '../simulation/persistence/run-fields';
++import type {World} from '../simulation/world';
++
++const projectionEffects=new Set(['phantom','phase','recall_phantom']);
++type State=Pick<RunData,'entities'|'expedition'|'weaponFlights'>;
++type Equipment=Pick<StarshipRuntime,'enabled'|'account'|'effects'|'active'|'projections'|'life'>;
++
++function needsApparitions(race:Race,planned:boolean,equipment:Equipment|undefined,state?:State){
++ if(race!=='terran'||!planned||!equipment?.enabled)return true;
++ if(equipment.projections.size||equipment.life.pending.size||equipment.active?.effects.some(e=>projectionEffects.has(e.key)))return true;
++ if(equipment.effects.some(e=>projectionEffects.has(e.key))||
++  selectEquipmentEffects(equippedItems(equipment.account,race)).some(e=>projectionEffects.has(e.key)))return true;
++ const expedition=state?.expedition;
++ if(!state)return false;
++ if(expedition?.race!=='terran'||expedition.psionic||expedition.unity||expedition.archaeology)return true;
++ if(state.weaponFlights.some(f=>f.source.psi?.spirit||f.source.temporaryKind==='unity-echo'))return true;
++ for(const unit of state.entities.values())if(unit.psi?.spirit||unit.temporaryKind==='unity-echo')return true;
++ return false;
++}
++
++export function snapshotNeedsUnitApparitions(snapshot:Readonly<RunSnapshot>|undefined){
++ if(!snapshot||snapshot.schema!==RUN_SCHEMA||wasMigratedRun(snapshot)||snapshot.sandbox||!snapshot.autoWaves||snapshot.config.campaignMap?.lesson)return true;
++ const gear=snapshot.starship?.runtime,run=gear?.account.run;
++ if(!run||run.ended||run.id!==snapshot.state.runId||run.race!==snapshot.config.race)return true;
++ return needsApparitions(snapshot.config.race,!!snapshot.config.contentPlan,gear,snapshot.state);
++}
++
++export function worldNeedsUnitApparitions(world:World){
++ const run=world.starship.account.run;
++ // Official challenges disable normal waves while keeping the parent's race and equipment.
++ const parent=world.specialStages.active?formalSpecialParentPresentation(world):undefined;
++ const diagnostic=world.specialStages.active?!parent:world.diagnosticRun;
++ if(diagnostic||world.campaignRecipe?.lesson||
++  !run||run.ended||run.id!==world.runId||run.race!==world.expedition.race)return true;
++ const race=world.expedition.race,planned=!!world.runConfig?.contentPlan;
++ return needsApparitions(race,planned,world.starship,world)||
++  !!parent&&needsApparitions(race,planned,parent.equipment,parent.state);
++}
++
++export function newRunNeedsUnitApparitions(world:World,race:Race|undefined,planned:boolean){
++ if(!race||world.diagnosticRun)return true;
++ return needsApparitions(race,planned,world.starship);
++}
