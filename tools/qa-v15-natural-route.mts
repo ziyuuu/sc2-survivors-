@@ -105,6 +105,8 @@ if (plan === 'account') {
   define: {'import.meta.env.PROD': 'true', 'import.meta.env.VITE_FUN_LAB': 'undefined'}});
  process.stdout.write(bundled.outputFiles[0].text + '\nglobalThis.qaInstallNatural=(world,isReady)=>' +
   'NaturalPlayer.installNaturalDriver(world,' + JSON.stringify(TERRAN_PATHS.bio) + ',isReady,' + seed + ');\n' +
+  'globalThis.qaInstallNaturalCheckpoint=(world,isReady)=>NaturalPlayer.installNaturalCheckpointDriver(world,' +
+  JSON.stringify(TERRAN_PATHS.bio) + ',isReady);\n' +
   'globalThis.qaObserveNaturalEnemies=NaturalPlayer.observeNaturalEnemies;\n' +
   'globalThis.qaInstallNaturalTiming=NaturalPlayer.installNaturalTiming;\n');
 } else {

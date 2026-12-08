@@ -147,6 +147,25 @@ export function installNaturalDriver(w: World, preferredCards: readonly BuildCar
  };
 }
 
+/** Start a fresh copy of the same tactics after the last stage-16 shop choices.
+ * Both arms start the controller at the same real reward boundary. */
+export function installNaturalCheckpointDriver(w: World, cards: readonly BuildCardId[], ready: () => boolean) {
+ if (w.stage !== 16 || w.phase !== 'reward' || w.rewardRound !== 'random') {
+  throw Error('Expected the final stage-16 intermission');
+ }
+ const player = createNaturalPlayer(w, cards, false), step = w.step;
+ w.step = (...args) => {
+  if (w.stage === 17 && w.phase === 'battle' && !w.paused && ready()) player.beforeStep();
+  return step.apply(w, args);
+ };
+ return {
+  poll() {
+   if (w.stage === 17 && w.phase === 'battle' && !w.paused && w.requiresPlayerDecision && ready()) player.decisions();
+  },
+  dispose() {w.step = step;},
+ };
+}
+
 type BirthSeen = {group: 'normal-six' | 'experience'; type: string; origin?: string; count: number;
  first: {id: number; tick: number; stageSeconds: number; endlessSeconds: number; alive: boolean; plannedStage?: number; plannedRound?: number}};
 type EnemyObservation = {stage: number; round: number; firstTick: number; lastTick: number; firstTime: number;
