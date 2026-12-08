@@ -22,6 +22,10 @@ export interface RunSnapshot {
  state:RunData;statuses:{serial:number;entries:CombatStatus[]};specials:EnemySpecialsSnapshot;
 }
 
+// Preparation can keep the full legacy closure without changing archived data.
+const migratedRuns=new WeakSet<object>();
+export function wasMigratedRun(snapshot:Readonly<RunSnapshot>){return migratedRuns.has(snapshot);}
+
 function restoreRefittedHeroes(snapshot:RunSnapshot):RunSnapshot{
  const state=snapshot.state,arc=state?.expedition?.archaeology;
  if(!arc||!(state.entities instanceof Map)||!(state.heroes instanceof Map)||!state.heroes.size)return snapshot;
@@ -41,7 +45,7 @@ function restoreRefittedHeroes(snapshot:RunSnapshot):RunSnapshot{
 
 export function migrateRun(snapshot:RunSnapshot):RunSnapshot{
  const version=Number(snapshot?.schema);
- if(version===RUN_SCHEMA)return restoreRefittedHeroes(snapshot);
+ if(version===RUN_SCHEMA){const result=restoreRefittedHeroes(snapshot);if(migratedRuns.has(snapshot))migratedRuns.add(result);return result;}
  if(![26,27,28,29,30,31].includes(version))return snapshot;
  const exp=snapshot.state?.expedition;
  if(version===26&&exp?.zergSwarm)throw Error('旧续局版本含无效增殖状态');
@@ -51,5 +55,5 @@ export function migrateRun(snapshot:RunSnapshot):RunSnapshot{
  if(version<31&&(exp?.unity||exp?.build?.counts?.['protoss-unity']!==undefined))throw Error('旧续局版本含无效合一状态');
  if(version<30&&(exp?.psionic||exp?.build?.counts?.['protoss-psionic']!==undefined))throw Error('旧续局版本含无效灵能状态');
  if(version<29&&(exp?.plague||exp?.build?.counts?.['zerg-plague']!==undefined||snapshot.state?.weaponFlights?.some(p=>p.source.plagueOrigin)))throw Error('旧续局版本含无效瘟疫状态');
- return {...snapshot,schema:RUN_SCHEMA};
+ const result:RunSnapshot={...snapshot,schema:RUN_SCHEMA};migratedRuns.add(result);return result;
 }

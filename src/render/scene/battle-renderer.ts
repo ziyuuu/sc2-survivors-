@@ -104,6 +104,7 @@ import {AIR_HEIGHT} from '../../data/terrain';
 import {TUNING} from '../../data/game';
 import {World} from '../../simulation/world';
 import type {RunSnapshot} from '../../simulation/persistence/run-snapshot';
+import {snapshotNeedsUnitApparitions,worldNeedsUnitApparitions} from '../../app/unit-apparition-plan';
 import {equipmentOpeningModels,equipmentRuntimeModels} from '../../simulation/starship/asset-plan';
 import type {PresetSlot} from '../../simulation/progression/permanent-profile';
 import {selectEquipmentEffects} from '../../simulation/starship/selection';
@@ -340,8 +341,28 @@ export class BattleRenderer {
  }
  private validatedPrograms=new Set<number>();
  contextEpoch=0;
- get preparationKey(){return [this.contextEpoch,...this.gpu.keys(),...this.preparedCommon,this.mapViews.size,this.fortTemplates.size,this.fortDeathTemplates.size].join('|');}
+ get preparationKey(){return [this.contextEpoch,this.unitApparitionsEnabled,...this.gpu.keys(),...this.preparedCommon,this.mapViews.size,this.fortTemplates.size,this.fortDeathTemplates.size].join('|');}
  private screenWarmed=new Set<THREE.InstancedMesh>();
+ private unitApparitionsEnabled=true;
+ private unitApparitionsUnprepared=false;
+ setUnitApparitionDemand(required:boolean){
+  if(!this.world.starship.enabled)return;
+  this.unitApparitionsEnabled=required;
+  for(const batch of this.gpu.values())if(required){
+   if(batch.enableApparitions(this.scene)&&batch.apparitionMeshes.some(mesh=>!this.screenWarmed.has(mesh)))this.unitApparitionsUnprepared=true;
+  }else batch.detachApparitions();
+ }
+ get unitApparitionsMissing(){return this.world.starship.enabled&&(!this.unitApparitionsEnabled||this.unitApparitionsUnprepared);}
+ get hasUnitApparitionCorpses(){return [...this.corpses.values()].some(c=>(c.apparition?.opacity??1)<1);}
+ confirmUnitApparitionPreparation(){if(this.unitApparitionsEnabled)this.unitApparitionsUnprepared=false;}
+ needsUnitApparitionPreparation(){
+  return this.unitApparitionsMissing&&(worldNeedsUnitApparitions(this.world)||this.hasUnitApparitionCorpses);
+ }
+ private useUnitApparitionsForBatch(){
+  const world=this.world;
+  if(!world.starship.enabled)return !!(world.expedition.unity||world.expedition.archaeology?.spirit);
+  return this.entryPreparation||world.phase==='menu'?this.unitApparitionsEnabled:worldNeedsUnitApparitions(world);
+ }
  /** Exercise every decoded unit in the real half-float HDR target, then output once.
   * Direct scene-to-canvas warming compiles ACES/sRGB variants that gameplay no
   * longer uses, and fails to exercise the actual half-float presentation chain. */
@@ -503,7 +524,7 @@ export class BattleRenderer {
   return result;
  }
  private retireOptional(key:string){
-  for(const [id,batch] of this.gpu)if(id===key||id.startsWith(key+'.')){for(const mesh of batch.allMeshes)this.screenWarmed.delete(mesh);batch.dispose();this.gpu.delete(id);this.variantLoads.delete(id);this.backgroundModels.delete(id);this.unitLastUsed.delete(id);}
+  for(const [id,batch] of this.gpu)if(id===key||id.startsWith(key+'.')){for(const mesh of [...batch.meshes,...batch.apparitionMeshes])this.screenWarmed.delete(mesh);batch.dispose();this.gpu.delete(id);this.variantLoads.delete(id);this.backgroundModels.delete(id);this.unitLastUsed.delete(id);}
   // Source caches are weak. Forgetting a shared URL here would force duplicate
   // decodes while another unit/effect still owns that same source.
   if(this.batches.delete(key as UnitType))this.loadedModels--;this.variantLoads.delete(key);this.backgroundModels.delete(key);
@@ -556,7 +577,7 @@ export class BattleRenderer {
     const gltf=await loadUnitMaterialGltf(new ManagedGLTFLoader(),url,assetKey+suffix,true);prepareFloatSkinIndices(gltf.scene);if(key.startsWith('fun-'))await prepareFortMaterials(gltf);if(!suffix&&!gltf.animations.length)throw Error('原版动作缺失：'+key);
     await wait();const base=prepared.get(key),reference=key.startsWith('elite.')?this.gpu.get(key.endsWith('.assault')?'viking.assault':type)?.bodyHeight:undefined;
     const batch=await AnimatedBatch.create(gltf,root,key==='interceptor'?.55:key==='arc.fort'?3.1:key==='arc.archon'?2.7:heights[type],base?.normalization,suffix?1:TUNING.unitScale,suffix?((key.startsWith('fun-')||key==='overlord')?key+suffix:undefined):key,suffix?undefined:reference,{cancelled,yield:wait,sliceMs:2});
-    if(this.world.starship.enabled||this.world.expedition.unity||this.world.expedition.archaeology?.spirit)batch.enableApparitions(root);prepared.set(key+suffix,batch);
+    if(this.useUnitApparitionsForBatch())batch.enableApparitions(root);prepared.set(key+suffix,batch);
     if(!suffix&&key===type){const box=new THREE.Box3().setFromObject(gltf.scene),size=box.getSize(new THREE.Vector3());ordinary={gltf:{animations:gltf.animations},meshes:[],data:[],scale:heights[type]*TUNING.unitScale/Math.max(.001,size.y),center:box.getCenter(new THREE.Vector3()),minY:box.min.y,clips:mapAnimations(gltf.animations)};gltf.scene.traverse(n=>{if(n instanceof THREE.Mesh)for(const m of Array.isArray(n.material)?n.material:[n.material])if(m.map)ordinaryTextures++;});}
     if(!suffix&&(key==='hero.raynor'||key==='hero.nova'))batch.actions.skill=batch.actions.attack;
    }
@@ -753,8 +774,10 @@ export class BattleRenderer {
   const combat= combatPreloadPlan({race,stage:snapshot?.state.stage??1,difficulty:snapshot?.config.difficulty??this.world.difficulty,plannedHeroes:snapshot?.config.contentPlan?[]:undefined,models,identities:[hero,snapshot?.state,selectEquipmentEffects(equippedItems(this.world.starship.account,race))]});
   const commonAssets=this.commonAssetIds(combat);
   const selectedModels=[...models].slice(0,24);this.backgroundDesired=new Set(selectedModels.map(([key])=>key));
+  const titleApparitions=this.world.runId?worldNeedsUnitApparitions(this.world):snapshotNeedsUnitApparitions(snapshot);
   const addModel=(key:string,type:UnitType)=>jobs.push({key:'unit:'+key,isReady:()=>this.gpu.has(key),run:async()=>{
    if(!this.gpu.has(key)&&this.backgroundModels.size>=24){const stale=[...this.backgroundModels].find(k=>!this.backgroundDesired.has(k));if(stale&&!this.initialAssetsLoaded&&this.world.phase==='menu')this.retireOptional(stale);else return;}
+   if(this.world.phase==='menu')this.setUnitApparitionDemand(titleApparitions);
    await MeshoptSimplifier.ready;
    await prepareEmbeddedAssetIds([...modelPreloadAssets([[displayAssetModelKey(key),type]]),...unitMaterialDependencies(displayAssetModelKey(key)),...unitMaterialDependencies(displayAssetModelKey(key)+'.death')]);
    if(!await this.ensureUnitVariant(key,type,true))throw Error('Optional model unavailable');
@@ -805,7 +828,7 @@ export class BattleRenderer {
   this.initialAssetsLoaded=true;
  }
  preparationControl?:PosePreparationControl;
- private createAnimatedBatch(gltf:GLTF,scene:THREE.Scene,height:number,normalization?:THREE.Matrix4,unitScale=1,profile?:string,referenceBodyHeight?:number){const epoch=this.contextEpoch,control=this.preparationControl;return AnimatedBatch.create(gltf,scene,height,normalization,unitScale,profile,referenceBodyHeight,{...control,cancelled:()=>this.contextEpoch!==epoch||!!control?.cancelled?.()}).then(batch=>{if(this.world.starship.enabled||this.world.expedition.unity||this.world.expedition.archaeology?.spirit)batch.enableApparitions(scene);return batch;});}
+ private createAnimatedBatch(gltf:GLTF,scene:THREE.Scene,height:number,normalization?:THREE.Matrix4,unitScale=1,profile?:string,referenceBodyHeight?:number){const epoch=this.contextEpoch,control=this.preparationControl;return AnimatedBatch.create(gltf,scene,height,normalization,unitScale,profile,referenceBodyHeight,{...control,cancelled:()=>this.contextEpoch!==epoch||!!control?.cancelled?.()}).then(batch=>{if(this.useUnitApparitionsForBatch())batch.enableApparitions(scene);return batch;});}
  private variantLoads=new Map<string,Promise<boolean>>();private variantQueue=Promise.resolve();assetsPending=0;
  async waitForPendingAssets(){await this.variantQueue;while(this.mapSwitching)await this.mapJob;if(this.assetsPending>0)throw Error('仍有资源未完成准备');}
  ensureUnitVariant(key:string,type:UnitType,optional=false):Promise<boolean>{if(key==='thor')type='thor';const silent=optional||this.entryPreparation;key=displayLoadModelKey(key,type);this.touchUnit(key);if(key.startsWith('elite.')){if(!this.gpu.has(type))void this.ensureUnitVariant(type,type,optional);if(key.endsWith('.assault')&&!this.gpu.has('viking.assault'))void this.ensureUnitVariant('viking.assault','viking',optional);}const existing=this.variantLoads.get(key);if(existing){const stream=this.streamingLoads?.get(key);if(stream&&!optional&&!stream.promoted){stream.promoted=true;this.assetsPending++;}return existing;}if(this.gpu.has(key))return Promise.resolve(true);this.modelErrors=this.modelErrors.filter(error=>!error.startsWith(key+':'));
