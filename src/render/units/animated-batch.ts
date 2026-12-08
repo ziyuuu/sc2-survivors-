@@ -30,9 +30,9 @@ const object=new THREE.Object3D();
  */
 export class AnimatedBatch {
  meshes:THREE.InstancedMesh[]=[];attributes:THREE.InstancedBufferAttribute[]=[];
- readonly apparitionMeshes:THREE.InstancedMesh[]=[];private apparitionCount=0;
+ readonly apparitionMeshes:THREE.InstancedMesh[]=[];private apparitionCount=0;private apparitionsAttached=false;
  private apparitionAttributes:THREE.InstancedBufferAttribute[]=[];
- get allMeshes(){return [...this.meshes,...this.apparitionMeshes];}
+ get allMeshes(){return [...this.meshes,...(this.apparitionsAttached?this.apparitionMeshes:[])];}
  aimAttributes:THREE.InstancedBufferAttribute[]=[];turretPivot=new THREE.Vector3();
  blendAttributes:THREE.InstancedBufferAttribute[]=[]; weapon=new THREE.Vector3(0,.8,.5);
  weaponTracks=new Map<string,THREE.Vector3[]>();
@@ -116,7 +116,8 @@ export class AnimatedBatch {
  }
  /** Extra colour pass only, sharing the original poses, geometry and slot data.
   * Real bodies retain their original materials and depth/shadow behaviour. */
- enableApparitions(scene:THREE.Scene){if(this.apparitionMeshes.length)return;
+ enableApparitions(scene:THREE.Scene){if(this.apparitionsAttached)return false;this.apparitionsAttached=true;
+  if(this.apparitionMeshes.length){for(const mesh of this.apparitionMeshes)scene.add(mesh);return true;}
   for(const base of this.meshes){const originals=Array.isArray(base.material)?base.material:[base.material],materials=originals.map(original=>{
    const material=original.clone();material.transparent=true;material.depthWrite=false;material.forceSinglePass=true;material.userData.visualRole='effect';
    material.onBeforeCompile=(shader,renderer)=>{original.onBeforeCompile(shader,renderer);if(shader.uniforms.umApparitionPass)shader.uniforms.umApparitionPass.value=1;};
@@ -124,13 +125,16 @@ export class AnimatedBatch {
   });
    const mesh=new THREE.InstancedMesh(base.geometry,materials.length===1?materials[0]:materials,CAPACITY);mesh.instanceMatrix=base.instanceMatrix;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.count=0;mesh.userData.visualRole='effect';mesh.name='equipment-apparition';scene.add(mesh);this.apparitionMeshes.push(mesh);
   }
+  return true;
  }
+ // The clone and base share the instance buffer. The batch alone owns disposal.
+ detachApparitions(){if(!this.apparitionsAttached)return;this.apparitionsAttached=false;for(const mesh of this.apparitionMeshes){mesh.removeFromParent();mesh.count=0;mesh.visible=false;}}
  /** Explicit backing ownership for the safe-boundary idle cache. Geometry and
   * texture Sources are deduplicated by object identity across all unit groups. */
  retainedResources(out=new Map<object,number>()){
   const array=(a:ArrayBufferView|undefined)=>{if(a)out.set(a.buffer,a.buffer.byteLength);};
   const texture=(t:THREE.Texture)=>{const images=Array.isArray(t.source.data)?t.source.data:[t.source.data];for(const image of images){if(image?.data&&ArrayBuffer.isView(image.data))array(image.data);else if(image?.width&&image?.height&&!t.mipmaps.length)out.set(image,image.width*image.height*4);}for(const mip of t.mipmaps)if('data'in mip&&ArrayBuffer.isView(mip.data))array(mip.data);};
-  for(const mesh of this.allMeshes){array(mesh.instanceMatrix.array);array(mesh.instanceColor?.array);for(const attribute of Object.values(mesh.geometry.attributes))array(attribute instanceof THREE.InterleavedBufferAttribute?attribute.data.array:attribute.array);array(mesh.geometry.index?.array);for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){for(const value of Object.values(material))if(value instanceof THREE.Texture)texture(value);for(const t of unitMaterialTextures(material))texture(t);}}
+  for(const mesh of [...this.meshes,...this.apparitionMeshes]){array(mesh.instanceMatrix.array);array(mesh.instanceColor?.array);for(const attribute of Object.values(mesh.geometry.attributes))array(attribute instanceof THREE.InterleavedBufferAttribute?attribute.data.array:attribute.array);array(mesh.geometry.index?.array);for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){for(const value of Object.values(material))if(value instanceof THREE.Texture)texture(value);for(const t of unitMaterialTextures(material))texture(t);}}
   for(const indices of this.lodIndices){array(indices.full.array);array(indices.low.array);}
   for(const t of [...this.ownedPoseTextures,...this.materialSurfaces.map(s=>s.texture)])texture(t);
   return out;

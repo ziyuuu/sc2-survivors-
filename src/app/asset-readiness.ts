@@ -2,6 +2,7 @@ import {applyPendingTextureTier,pruneRetiredTextureBindings,textureReport} from 
 import {releaseGpuDecoder} from '../render/loaders/gpu-textures';
 import {optimizedGraphics,runtimeBudget} from '../platform/graphics-profile';
 import {stageContentAssets} from './stage-content-assets';
+import {newRunNeedsUnitApparitions,snapshotNeedsUnitApparitions,worldNeedsUnitApparitions} from './unit-apparition-plan';
 import {audioPreloadBanks} from './audio-preload-plan';
 import type {BackgroundPreparation} from './background-preparation';
 import {campaignMapAssets,campaignPreloadAssets,type CampaignMapRecipe} from '../data/campaign-map';
@@ -93,6 +94,17 @@ export class AssetReadinessCoordinator {
    if(generation!==this.generation)return false;
    const desiredMap=request.snapshot?.config.campaignMap??request.campaignMap;
    const lesson=!!(request.tutorial||desiredMap?.lesson||!request.tutorialExit&&this.world.campaignRecipe?.lesson);
+   const needsApparitions=()=>lesson||request.tutorialExit||(kind==='load'?snapshotNeedsUnitApparitions(request.snapshot):
+    kind==='new'?newRunNeedsUnitApparitions(this.world,request.race,!!request.contentPlan):
+    worldNeedsUnitApparitions(this.world)||this.view.hasUnitApparitionCorpses);
+   const prepareApparitions=this.world.starship?.enabled;
+   if(prepareApparitions){
+    if(this.view.unitApparitionsMissing||!needsApparitions()){
+     await this.view.waitForPendingAssets();
+     if(generation!==this.generation)return false;
+    }
+    this.view.setUnitApparitionDemand(needsApparitions());
+   }
    const rescueRace=request.snapshot?.config.race??request.race??this.world.expedition.race,rescue=RESCUE_PRESENTATION[rescueRace];
    if(!this.view.initialAssetsLoaded){
     const allMapAssets=[...campaignPreloadAssets(),...(Object.keys(MAP_VISUAL_PROFILES) as CampaignTheme[]).flatMap(environmentAssetIds)];
@@ -134,6 +146,7 @@ export class AssetReadinessCoordinator {
    else await prepareAudio();
    if(generation!==this.generation)return false;
    report('gpu',.76,0)(0,1,'准备战场');
+   if(prepareApparitions)this.view.setUnitApparitionDemand(needsApparitions());
    if(desiredMap)await this.view.prepareCampaignAssets(desiredMap);
    if(generation!==this.generation)return false;
    const prepareKey=this.view.preparationKey;
@@ -161,6 +174,7 @@ export class AssetReadinessCoordinator {
    if(kind==='endless'&&!this.world.previewEndlessTransition())throw Error('无尽战场落点或状态校验失败');
    if(kind==='load'&&request.snapshot)this.world.restoreRun(request.snapshot,true);
    if(this.view.modelErrors.length)throw Error(this.view.modelErrors.at(-1));
+   if(prepareApparitions)this.view.confirmUnitApparitionPreparation();
    this.update({phase:'ready',done:1,total:1,progress:1,label:(kind==='reinforcement'?'资源就绪':'就绪 · 请确认继续')+(httpAssetStatus()?.warning?' · 本次资源未能全部缓存，下次可能需补下载':'')});const token=this.readyToken;if(generation===this.generation&&token)this.onReady(kind,token);return true;
   }catch(error){if(generation===this.generation){this.generation++;entrance.abort();this.update({phase:'error',error:String((error as Error).message),label:'资源准备失败'});}return false;}finally{if(ownsView){if(generation!==this.generation)this.view.modelErrors=errorsBefore;this.view.preparationControl=undefined;this.view.entryPreparation=false;releaseGpuDecoder();}release?.();}
  }

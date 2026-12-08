@@ -78,7 +78,7 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
  let previous=performance.now(),wasSimulating=false;
  view.manageViewport();bindGameViewport(()=>{view.resize();hud.update();},()=>{input.reset();hud.minimap.resetInput();gamepad.reset();previous=performance.now();wasSimulating=false;});
  const resetPresentation=()=>{input.reset();gamepad.reset();audio.resumeAt(world);view.resetRun();driver.reset();wasSimulating=false;previous=performance.now();if(debug)debug.speed=1;};
- hud.saveUI=new SaveControls(session,()=>{if(session.checkpointMode&&!session.hasLiveContinuation&&session.canResume){hud.loadPreview=session.prepareLoad();hud.onPrepareLoad();return;}if(session.resume()){resetPresentation();void audio.start();}hud.update();},()=>hud.update());session.onChange=()=>hud.update();
+ hud.saveUI=new SaveControls(session,()=>{if(session.checkpointMode&&!session.hasLiveContinuation&&session.canResume){hud.loadPreview=session.prepareLoad();hud.onPrepareLoad();return;}if(session.resume()){resetPresentation();if(view.needsUnitApparitionPreparation())void readiness.prepare('reinforcement');void audio.start();}hud.update();},()=>hud.update());session.onChange=()=>hud.update();
  let preparedNew:NewRunPreview|null=null;
  let preparedTutorialExit:{runId:World['runId'];map:import('../data/campaign-map').CampaignMapRecipe}|null=null;
  hud.onCancelFlow=()=>{preparedTutorialExit=null;preparedNew=null;hud.pendingStageAdvance=false;session.cancelPreparedNewRun();session.cancelPreparedLoad();};
@@ -119,6 +119,7 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
  const commitFlow=async()=>{if(committing)return;committing=true;try{const kind=readiness.state.kind,token=readiness.readyToken;if(!kind||!token)return;
   if(['reinforcement','endless'].includes(kind)&&!await session.saveBeforeAdvance()){readiness.fail(session.message);hud.update();return;}
   if(token!==readiness.readyToken)return;
+  if((kind==='reinforcement'||kind==='endless')&&view.needsUnitApparitionPreparation()){void readiness.retry();return;}
   if(kind==='new'){if(!preparedNew||!session.commitNewRun(preparedNew.id,token,readiness.readyToken??'')){hud.flowError='未能开始新游戏，请重试。';readiness.cancel();hud.update();return;}hud.coverPreference.recordStartedRun(preparedNew.race);preparedNew=null;resetPresentation();if(!await session.saveBeforeAdvance()){readiness.cancel();world.paused=true;hud.update();return;}readiness.cancel();void audio.start();}
   else if(kind==='load'){if(!hud.loadPreview||!session.commitLoad(hud.loadPreview.id,token,readiness.readyToken??'')){hud.flowError='存档无法读取。';readiness.cancel();hud.update();return;}hud.loadPreview=null;hud.settingsOpen=false;hud.menuPage='title';resetPresentation();readiness.cancel();if(world.campaignRecipe?.lesson&&world.starship.account.tutorial?.status==='skipped')queueMicrotask(()=>hud.onTutorialExit());}
   else if(kind==='endless'){const plan=world.previewEndlessTransition();if(!plan){readiness.fail('无尽落点或窗口修订已变化，请重试');return;}const readyToken=`${plan.requestId}:${plan.expectedRevision}:${plan.mapHash}`;if(!world.registerEndlessReadyToken(readyToken)||!world.commitEndlessTransition(plan.requestId,plan.expectedRevision,readyToken)){readiness.fail('无尽转场未提交，当前整备保持不变');return;}resetPresentation();readiness.cancel();session.requestSave();void audio.start();}
@@ -148,7 +149,8 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
   const race=snapshot?.config.race??(world.phase==='menu'?hud.menuRace:world.expedition.race),preset=world.permanentProfile.getPreset(race,hud.menuPreset);
   const hero=!snapshot&&world.phase==='menu'&&preset&&talentRank(preset.levels,race,'hero_support')?(hud.starterHeroChoice??HERO_IDS_BY_RACE[race][0]):null;
   const map=snapshot?.config.campaignMap??(world.phase==='reward'?world.runConfig?.campaignMap:undefined);
-  const key=JSON.stringify([view.contextEpoch,view.cacheEpoch,world.phase,hud.menuPage,race,hero,map,hud.loadPreview?.id,snapshot?.state.runId,snapshot?.state.time,world.stage,world.expedition.shopRevision]);
+  const equipmentRevision=world.phase==='menu'?(snapshot?.starship?.runtime.account??world.starship.account).revision:null;
+  const key=JSON.stringify([view.contextEpoch,view.cacheEpoch,world.phase,hud.menuPage,race,hero,map,hud.loadPreview?.id,snapshot?.state.runId,snapshot?.state.time,world.stage,world.expedition.shopRevision,equipmentRevision]);
   if(key!==choiceKey){choiceKey=key;background.select(world.phase==='battle'||world.phase==='reward'?view.battleBackgroundJobs((cancelled,priority)=>background.checkpoint(cancelled,priority,true)):view.backgroundJobs(race,hero,map,snapshot??undefined));}
  };
  for(const event of ['pointerdown','keydown','wheel'])document.addEventListener(event,()=>background.input(),{capture:true,passive:true});

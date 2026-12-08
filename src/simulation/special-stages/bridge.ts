@@ -15,11 +15,16 @@ import {SPECIAL_STAGE_NAMES} from './state';
 import {specialCommandState,resumeSpecialCommands,rebaseSpecialActor,restoreSpecialBody} from './combat-state';
 interface Parked {
  fields:Record<string,unknown>;terrain:World['terrain'];obstacles:World['obstacles'];
- starship:World['starship'];enemySpecials:World['enemySpecials'];autoWaves:unknown;
+ starship:World['starship'];enemySpecials:World['enemySpecials'];autoWaves:unknown;diagnostic:boolean;
+ presentation:Pick<World,'entities'|'expedition'|'weaponFlights'>;
  positions:Map<number,{x:number;z:number;slot:number;trailIndex:number}>;wallet:{minerals:number;gas:number};
 }
 const parked=new WeakMap<World,Parked>(),terrains=new Map<SpecialStageKind,SpecialTerrain>();
 export const specialSuspended=(w:World)=>parked.has(w);
+export function formalSpecialParentPresentation(w:World){
+ const state=parked.get(w);
+ return state&&!state.diagnostic?{state:state.presentation,equipment:state.starship}:undefined;
+}
 function terrain(kind:SpecialStageKind){let t=terrains.get(kind);if(!t){t=new SpecialTerrain(kind);terrains.set(kind,t);}return t;}
 /** A copied equipped body must keep the native layer that produced its current pools. */
 function transferNativeStats(from:World['starship'],source:Entity,to:World['starship'],target:Entity){
@@ -33,7 +38,7 @@ export function parkNormalWorld(w:World,a:SpecialActive,members:Entity[]){
  const oldStarship=w.starship,selected=new Set(members.map(u=>u.id)),children=[...w.entities.values()].filter(u=>u.hp>0&&u.summonOwnerId!==undefined&&selected.has(u.summonOwnerId)&&u.summonKind==='interceptor');
  const originals=[...members,...children];
  const data=structuredClone({members:originals,absorptions:w.terranElites.absorptions.filter(r=>selected.has(r.hunter)),expedition:w.expedition,heroes:w.heroes,wallet:w.wallet,upgrades:w.upgrades,account:oldStarship.account,runConfig:w.runConfig,membersMap:oldStarship.members,boundMembers:oldStarship.boundMembers,nativeHeroes:oldStarship.nativeHeroes,numbers:oldStarship.numbers,cycles:oldStarship.cycles,captured:oldStarship.captured,advanced:oldStarship.advancedBodies,bounty:oldStarship.bounty});
- const saved:Parked={fields,terrain:w.terrain,obstacles:w.obstacles,starship:oldStarship,enemySpecials:w.enemySpecials,autoWaves:record.autoWaves,positions:new Map(members.map(u=>[u.id,{x:u.x,z:u.z,slot:u.slot,trailIndex:u.trailIndex}])),wallet:{...w.wallet}};
+ const saved:Parked={fields,terrain:w.terrain,obstacles:w.obstacles,starship:oldStarship,enemySpecials:w.enemySpecials,autoWaves:record.autoWaves,diagnostic:w.diagnosticRun,presentation:{entities:w.entities,expedition:w.expedition,weaponFlights:w.weaponFlights},positions:new Map(members.map(u=>[u.id,{x:u.x,z:u.z,slot:u.slot,trailIndex:u.trailIndex}])),wallet:{...w.wallet}};
  parked.set(w,saved);
  Object.assign(w,fresh,{specialStages:fields.specialStages,expedition:data.expedition,heroes:data.heroes,wallet:data.wallet,upgrades:data.upgrades,runConfig:data.runConfig,difficulty:fields.difficulty,stage:fields.stage,time:fields.time,tick:fields.tick,runId:fields.runId,nextId:fields.nextId,phase:'battle',paused:false});
  w.terranElites.absorptions=data.absorptions;
