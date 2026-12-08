@@ -27,8 +27,8 @@
     "bytes": 4526957,
     "encoding": "Approved original MP3, unchanged; outside existing packed bundles"
   },
-  "packedWorker": "sites-sw.3f0fbd7ad701d2e54cd1.js",
-  "packedWorkerSha256": "3f0fbd7ad701d2e54cd129e9afc65ccec32e6db47574a87b337ee64afb25cd79",
+  "packedWorker": "sites-sw.2ffb87c09c971ae98155.js",
+  "packedWorkerSha256": "2ffb87c09c971ae98155713dd0530eda58f85f4946cdd4d333afbef3511c9110",
   "packedWorkerProtocol": 1,
   "applicationVersion": "1.2.0-local.ios.1"
 }

@@ -1,5 +1,6 @@
 // Exercise the public URL with an isolated QA profile, including a same-origin in-place upgrade.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {chromium} from '@playwright/test';
@@ -7,16 +8,21 @@ import {readArchive} from '../src/persistence/archive.ts';
 import {decodeGraph} from '../src/persistence/graph-codec.ts';
 
 const [mode, origin, expectedApp, scratchDir] = process.argv.slice(2);
-assert(['seed','resume','fresh'].includes(mode) && /^https:\/\//.test(origin) && /^[a-f0-9]{64}$/.test(expectedApp) && scratchDir,
-  'Usage: node --import tsx tools/verify-sites-game-update.mjs <seed|resume|fresh> <origin> <full app ID> <QA directory>');
+assert(['seed','record-seed','resume','fresh'].includes(mode) && /^https:\/\//.test(origin) && /^[a-f0-9]{64}$/.test(expectedApp) && scratchDir,
+  'Usage: node --import tsx tools/verify-sites-game-update.mjs <seed|record-seed|resume|fresh> <origin> <full app ID> <QA directory>');
 const root = path.resolve(scratchDir);
-const identity = path.join(root,'isolated-upgrade.json');
+const identityOption = process.argv.indexOf('--identity');
+const identityName = identityOption < 0 ? 'isolated-upgrade.json' : process.argv[identityOption+1];
+assert(typeof identityName==='string' && /^[a-z0-9-]+\.json$/.test(identityName));
+const identity = path.join(root, identityName);
 const profile = path.join(root, mode === 'fresh' ? 'fresh-chrome' : 'upgrade-chrome');
 await fs.mkdir(root, {recursive:true});
 let previous;
 if (mode === 'resume') {
   previous = JSON.parse(await fs.readFile(identity,'utf8'));
   assert.equal(previous.origin, origin);
+} else if (mode === 'record-seed') {
+  assert((await fs.stat(profile)).isDirectory(), 'Expected the existing pre-update QA profile');
 } else {
   await fs.mkdir(profile); // Refuse an existing profile for a newly generated test account.
 }
@@ -26,10 +32,23 @@ const context = await chromium.launchPersistentContext(profile, {
   viewport:{width:1280,height:800},deviceScaleFactor:1,
 });
 const page = context.pages()[0] ?? await context.newPage();
+const transport = process.argv.includes('--transport')
+  ? await (await import('./qa-v19-sites-transport.mjs')).observePackedTransport(context,origin) : null;
 const errors = [], failed = [];
 const unresolvedResources = new Set();
 const recoveredResources = [];
 const interrupted = [];
+const packFailures = [];
+context.on('response', response=>{
+  const url=new URL(response.url());
+  if(url.origin===origin && url.pathname.includes('/assets/bundle-') && response.status()>=400)
+    packFailures.push({path:url.pathname,status:response.status()});
+});
+context.on('requestfailed', request=>{
+  const url=new URL(request.url());
+  if(url.origin===origin && url.pathname.includes('/assets/bundle-'))
+    packFailures.push({path:url.pathname,reason:request.failure()?.errorText});
+});
 page.on('pageerror', e=>errors.push(e.message));
 page.on('requestfailed', request=>{
   const url = new URL(request.url());
@@ -83,14 +102,31 @@ const progress = setInterval(() => {
       actions:[...document.querySelectorAll('button[data-action]')].filter(b=>b.offsetWidth&&b.offsetHeight).slice(0,8).map(b=>b.dataset.action)};
   }).then(value=>console.log('Public page',JSON.stringify(value))).catch(()=>{});
 },30000);
-try {
+async function verifyPublicGame() {
   await context.addInitScript({content:'globalThis.__name ??= (value) => value;'});
-  if (mode !== 'resume') await context.addInitScript(() => {
+  if (mode === 'seed' || mode === 'fresh') await context.addInitScript(() => {
     localStorage.setItem('sc2.graphics.v1',JSON.stringify({version:1,preset:'low',tier:'low',texture:'low'}));
   });
   const release = await publicRelease();
   assert.equal(release.appBuildId,expectedApp);
   console.log('Public release',release.appBuildId.slice(0,12),release.runSchema,mode);
+  if (mode === 'record-seed') {
+    // An earlier public game actually completed a wave. Record the existing same-origin save as the upgrade witness.
+    const raw=await currentCheckpoint();
+    assert.equal(typeof raw,'string','Expected an existing played checkpoint');
+    const {bundle}=readArchive(raw);
+    const run=bundle.run,state=run?.state;
+    assert(run && state?.runId && ['reward','battle'].includes(state.phase) && state.stage>=1 && state.tick>0 && state.stats.shots>0);
+    assert.equal(run.schema,release.runSchema);
+    const worker=await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL);
+    assert.equal(new URL(worker).pathname,'/'+release.packedWorker);
+    const result={origin,expectedApp,storedSchema:run.schema,worker,runId:state.runId,seed:run.seed,race:run.config.race,
+      difficulty:run.config.difficulty,checkpoint:{stage:state.stage,phase:state.phase,tick:state.tick,shots:state.stats.shots,
+        sha256:createHash('sha256').update(raw).digest('hex')}};
+    await fs.writeFile(identity,JSON.stringify(result),{flag:'wx'});
+    console.log(JSON.stringify(result));
+    return;
+  }
   const doc = await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:150000});
   assert.equal(doc.status(),200);
   const home = action('menu-new');
@@ -107,8 +143,14 @@ try {
   assert.equal(new URL(worker).pathname,'/'+(release.packedWorker??'sites-sw.js'));
   let schemaBeforeResume;
   if (mode === 'resume') {
-    const before=decodeGraph(JSON.parse(await currentCheckpoint()).data).run;
+    const raw=await currentCheckpoint();
+    const before=decodeGraph(JSON.parse(raw).data).run;
     assert.equal(before.state.runId,previous.runId);
+    if (previous.checkpoint) {
+      assert.equal(createHash('sha256').update(raw).digest('hex'),previous.checkpoint.sha256);
+      assert.equal(before.state.tick,previous.checkpoint.tick);
+      assert.equal(before.state.phase,previous.checkpoint.phase);
+    }
     schemaBeforeResume=before.schema;
     await action('save-continue').click();
   } else {
@@ -131,7 +173,25 @@ try {
       continue;
     }
     if (!skipped && await skip.isVisible()) {await skip.click();skipped=true;continue;}
-    if (await confirm.isVisible() && state.ready==='ready') {await confirm.click();continue;}
+    if (previous?.checkpoint?.phase==='reward' && state.phase==='reward' && state.ready==='idle' && await action('skip').isVisible()) {
+      await action('skip').click();
+      continue;
+    }
+    if (state.ready==='ready' && await confirm.isVisible()) {
+      try {
+        await confirm.click({timeout:2000});
+      } catch (error) {
+        if (error.name!=='TimeoutError') throw error;
+        // The game can accept the ready screen automatically between the visibility check and the click.
+        const entered=await page.evaluate(saved=>{
+          const report=globalThis.__SC2_REPORT__?.();
+          return report?.readiness?.phase==='idle' && (report.phase==='battle' ||
+            (saved?.phase==='reward' && report.phase==='reward' && report.stage===saved.stage));
+        },previous?.checkpoint??null);
+        if (!entered) throw error;
+      }
+      continue;
+    }
     if (state.phase==='battle' && !['loading','gpu','ready'].includes(state.ready)) break;
     await page.waitForTimeout(200);
   }
@@ -143,10 +203,13 @@ try {
   },null,{timeout:180000});
   const resume = page.locator('.pause-actions [data-action="pause"]:visible').first();
   if(await resume.isVisible()) await resume.click();
-  await page.waitForFunction(()=>{const r=globalThis.__SC2_REPORT__?.();return r?.phase==='battle' && r.time>=3 && r.stats.shots>0;},null,{timeout:180000});
+  const priorShots=previous?.checkpoint?.shots??0;
+  await page.waitForFunction(prior=>{const r=globalThis.__SC2_REPORT__?.();return r?.phase==='battle' && r.time>=3 && r.stats.shots>prior;},priorShots,{timeout:180000});
   const battle=await page.evaluate(()=>{const r=globalThis.__SC2_REPORT__();return {stage:r.stage,time:r.time,shots:r.stats.shots,models:r.models,
     draws:r.drawCalls,tier:r.graphics?.preset,errors:r.errors};});
-  assert(battle.shots>0 && battle.stage===1);
+  assert(battle.shots>priorShots);
+  const oldCheckpoint=previous?.checkpoint;
+  assert.equal(battle.stage,oldCheckpoint ? oldCheckpoint.stage + Number(oldCheckpoint.phase==='reward') : 1);
   assert.deepEqual(errors,[]);
   assert.deepEqual([...unresolvedResources],[],'Failed public resource without a later successful response');
   if (!(await action('restart').isVisible())) await action('pause').click();
@@ -161,7 +224,7 @@ try {
   const run=bundle.run;
   assert(run?.state.runId && run.schema===32);
   const result={origin,expectedApp,sourceSchema:release.runSchema,validatedSchema:run.schema,storedSchema,schemaBeforeResume,worker,retriedStartup,
-    runId:run.state.runId,seed:run.seed,race:run.config.race,difficulty:run.config.difficulty,battle,preparationRetries,errors,failed,recoveredResources};
+    runId:run.state.runId,seed:run.seed,race:run.config.race,difficulty:run.config.difficulty,battle,preparationRetries,errors,failed,recoveredResources,packFailures};
   if (previous) for (const key of ['runId','seed','race','difficulty']) assert.equal(result[key],previous[key],key);
   if(mode!=='seed') {
     const proof=await page.evaluate(async manifestName=>{
@@ -179,14 +242,23 @@ try {
   }
   if(mode==='seed') await fs.writeFile(identity,JSON.stringify(result),{flag:'wx'});
   console.log(JSON.stringify(result));
+}
+try {
+  await verifyPublicGame();
 } catch (error) {
   const screen = await page.evaluate(()=>({
     path:location.pathname, title:document.title, text:document.body?.innerText?.slice(0,380),
     worker:navigator.serviceWorker.controller?.scriptURL,
   })).catch(()=>null);
-  console.error('Public UI at failure',JSON.stringify({screen,errors,failed,interrupted}));
+  console.error('Public UI at failure',JSON.stringify({screen,errors,failed,interrupted,packFailures}));
   throw error;
 } finally {
   clearInterval(progress);
+  if (transport) {
+    const trace = await transport();
+    await fs.writeFile(path.join(root,'pack-transfer-diagnostic.json'),JSON.stringify(trace));
+    console.log('Public pack transfer',JSON.stringify({workers:trace.workers, transfers:trace.transfers, completed:trace.completed,
+      failed:trace.wireFailures.filter(row=>row.error), notices:trace.notices.filter(n=>n.kind==='boundary'),issues:trace.issues}));
+  }
   await context.close();
 }
