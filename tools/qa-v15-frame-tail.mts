@@ -11,7 +11,8 @@ import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 
 const [mode, rootArg = 'C:/Users/zyuu/.codex/worktrees/v14-main-integration/星际/dist/v15-20261207-control', pinnedApp, tier = 'low'] = process.argv.slice(2);
-const growthMode = ['--growth-check', '--growth-focus', '--growth-light', '--growth-shop', '--growth-witness'].includes(mode);
+const renderWork = mode==='--render-work' || mode==='--render-check';
+const growthMode = renderWork || ['--growth-check', '--growth-focus', '--growth-light', '--growth-shop', '--growth-witness'].includes(mode);
 const shopMode = mode === '--growth-shop';
 assert.ok(growthMode || ['--check', '--events', '--run', '--first-work'].includes(mode), 'Choose a check or measurement mode');
 const root = path.resolve(rootArg);
@@ -254,6 +255,17 @@ async function playOnce() {
   }
   if (!packed) assert.deepEqual([checked.resolution.width, checked.resolution.height], [1280, 800]);
   if (growthMode) residency.before = await processResidency(page);
+  if(renderWork){
+   assert.ok(!gateDepth&&!process.env.SC2_QA_EFFECT_POOL&&!process.env.SC2_QA_EQUIVALENT_VERTICES);
+   const {bindRenderWork}=await import('./qa-v15-render-work-runtime.mts');
+   const probe=await bindRenderWork(page,12);
+   mark('normal dense battle with sparse render diagnostics');
+   await page.locator('.pause-actions [data-action=pause]:visible').first().click({timeout:8000});
+   await page.waitForTimeout(28000);
+   await fs.writeFile(path.join(out,'render-work.json'),JSON.stringify(await probe.finish()));
+   assert.deepEqual(pageErrors,[]);
+   mark('capture finished');return;
+  }
   if (shopMode) {
    mark('trusted shop departure, first display, first fixed step and first hit');
    await page.evaluate(watchShopDeparture);
@@ -375,7 +387,7 @@ async function playOnce() {
  }
 }
 
-if (mode === '--run' || mode === '--first-work' || growthMode && mode !== '--growth-check') await playOnce();
+if (mode === '--run' || mode === '--first-work' || growthMode && mode !== '--growth-check' && mode!=='--render-check') await playOnce();
 else if (mode === '--events') {
  const world = restoreDenseArchive(raw.toString());
  const snapshot = () => new Map([...world.entities].map(([id, unit]) => [id, {id, type: unit.unitType,

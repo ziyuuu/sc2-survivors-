@@ -1,0 +1,68 @@
+diff --git a/src/render/effects/source/draw-batch.ts b/src/render/effects/source/draw-batch.ts
+--- a/src/render/effects/source/draw-batch.ts
++++ b/src/render/effects/source/draw-batch.ts
+@@ -9,16 +9,31 @@
+ /** Source effects grow their draw storage; a crowded scene cannot drop a core emitter. */
+ export class SourceDrawBatch {
+  mesh!:THREE.InstancedMesh;surface!:UnitMaterialSurface|DisplacementSurface;
+- private tints!:THREE.InstancedBufferAttribute;private slots!:THREE.InstancedBufferAttribute;private paletteCapacity=0;private colors!:THREE.InstancedBufferAttribute;private uvs!:THREE.InstancedBufferAttribute;private segmented!:THREE.InstancedBufferAttribute;private capacity=0;
++ private instanceFields!:THREE.InstancedInterleavedBuffer;
++ private colors!:THREE.InterleavedBufferAttribute;
++ private uvs!:THREE.InterleavedBufferAttribute;
++ private tints!:THREE.InterleavedBufferAttribute;
++ private segmented!:THREE.InterleavedBufferAttribute;
++ private slots!:THREE.InterleavedBufferAttribute;
++ private paletteCapacity=0;private capacity=0;
+  readonly quads:SourceQuad[]=[];growths=0;
+  constructor(private scene:THREE.Scene,private material:SourceMaterialResource|DisplacementResource){this.grow(64);}
+  private grow(size:number,paletteSize=64){
+   const previousPalette=this.paletteCapacity;
+   this.paletteCapacity=Math.max(64,2**Math.ceil(Math.log2(paletteSize)));
+   const old=this.mesh,oldSurface=this.surface;this.capacity=Math.max(64,2**Math.ceil(Math.log2(size)));
+-  const geometry=new THREE.PlaneGeometry(1,1);this.colors=new THREE.InstancedBufferAttribute(new Float32Array(this.capacity*4),4).setUsage(THREE.DynamicDrawUsage);this.uvs=new THREE.InstancedBufferAttribute(new Float32Array(this.capacity*4),4).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('sourceColor',this.colors);this.tints=new THREE.InstancedBufferAttribute(new Float32Array(this.capacity*3),3).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('sourceTint',this.tints);geometry.setAttribute('sourceUv',this.uvs);
+-  this.segmented=new THREE.InstancedBufferAttribute(new Float32Array(this.capacity),1).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('sourceSegmentedUv',this.segmented);
+-  this.slots=new THREE.InstancedBufferAttribute(new Float32Array(this.capacity),1).setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('sourceMaterialSlot',this.slots);
++  const geometry=new THREE.PlaneGeometry(1,1);
++  this.instanceFields=new THREE.InstancedInterleavedBuffer(new Float32Array(this.capacity*13),13).setUsage(THREE.DynamicDrawUsage);
++  this.colors=new THREE.InterleavedBufferAttribute(this.instanceFields,4,0);
++  this.uvs=new THREE.InterleavedBufferAttribute(this.instanceFields,4,4);
++  this.tints=new THREE.InterleavedBufferAttribute(this.instanceFields,3,8);
++  this.segmented=new THREE.InterleavedBufferAttribute(this.instanceFields,1,11);
++  this.slots=new THREE.InterleavedBufferAttribute(this.instanceFields,1,12);
++  geometry.setAttribute('sourceColor',this.colors);
++  geometry.setAttribute('sourceTint',this.tints);
++  geometry.setAttribute('sourceUv',this.uvs);
++  geometry.setAttribute('sourceSegmentedUv',this.segmented);
++  geometry.setAttribute('sourceMaterialSlot',this.slots);
+   // Capacity-only growth retains the warmed program and the material palette.
+   this.surface=oldSurface&&previousPalette===this.paletteCapacity?oldSurface:'source'in this.material?new DisplacementSurface(this.material,this.paletteCapacity,true):sourceSurface(this.material,geometry,this.paletteCapacity,true);this.mesh=new THREE.InstancedMesh(geometry,this.surface.material,this.capacity);this.mesh.name='source-combat-particles';this.mesh.userData.combatEffect=true;this.mesh.userData.visualRole='effect';this.mesh.count=0;this.mesh.frustumCulled=false;this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.mesh.renderOrder=2;if('source'in this.material){this.mesh.layers.set(DISPLACEMENT_LAYER);this.mesh.userData.displacement=true;this.mesh.renderOrder=this.material.source.priority;}this.scene.add(this.mesh);
+   if(old){old.removeFromParent();old.geometry.dispose();old.dispose();if(oldSurface!==this.surface){oldSurface.material.dispose();oldSurface.texture.dispose();}this.growths++;}
+@@ -45,7 +60,9 @@
+    this.tints.setXYZ(i,...(q.tint??[0,0,0] as const));this.colors.setXYZW(i,c[0],c[1],c[2],c[3]);this.uvs.setXYZW(i,uv[0],uv[1],uv[2],uv[3]);
+    this.segmented.setX(i,q.segmentedUv?1:0);this.slots.setX(i,indices[i]);
+   }
+-  commitInstances(this.mesh,this.quads.length);uploadActive(this.colors,this.quads.length);uploadActive(this.tints,this.quads.length);uploadActive(this.uvs,this.quads.length);uploadActive(this.segmented,this.quads.length);uploadActive(this.slots,this.quads.length);this.surface.flush();
++  commitInstances(this.mesh,this.quads.length);
++  uploadActive(this.instanceFields,this.quads.length);
++  this.surface.flush();
+  }
+  dispose(){this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.dispose();this.surface.material.dispose();this.surface.texture.dispose();}
+  report(){return {active:this.quads.length,submitted:this.mesh.count,dropped:Math.max(0,this.quads.length-this.mesh.count),capacity:this.capacity,growths:this.growths,paletteCapacity:this.paletteCapacity};}
+diff --git a/src/render/units/instance-updates.ts b/src/render/units/instance-updates.ts
+--- a/src/render/units/instance-updates.ts
++++ b/src/render/units/instance-updates.ts
+@@ -1,10 +1,11 @@
+-import type {BufferAttribute,InstancedMesh} from 'three';
++import type {BufferAttribute,InstancedMesh,InterleavedBuffer} from 'three';
+ /** Upload only live instances. Counts are elements, ranges are scalar components. */
+ export let requestedUploadBytes=0;
+ export function resetUploadStats(){requestedUploadBytes=0;}
+-export function uploadActive(attribute:BufferAttribute,count:number){
++export function uploadActive(attribute:BufferAttribute|InterleavedBuffer,count:number){
+  attribute.clearUpdateRanges();
+- const components=Math.min(attribute.array.length,Math.max(0,count)*attribute.itemSize);
++ const width='itemSize' in attribute?attribute.itemSize:attribute.stride;
++ const components=Math.min(attribute.array.length,Math.max(0,count)*width);
+  if(!components)return;
+  attribute.addUpdateRange(0,components);attribute.needsUpdate=true;
+  requestedUploadBytes+=components*attribute.array.BYTES_PER_ELEMENT;

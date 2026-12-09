@@ -19,10 +19,11 @@ const [mode, directory, expectedApp, filename] = process.argv.slice(2);
 const vertexWindow=mode.endsWith('vertex-window');
 const cpuWindow=mode==='--cpu-window';
 const routeWindow=mode==='--route-window';
-const sustainedWindow=vertexWindow||cpuWindow||routeWindow;
+const renderWindow=mode.endsWith('render-window');
+const sustainedWindow=vertexWindow||cpuWindow||routeWindow||renderWindow;
 const frameWindow=mode.endsWith('frame-window')||sustainedWindow;
-assert.ok(['--verify','--run','--verify-groups','--run-groups','--verify-frame-window','--frame-window','--vertex-window','--verify-vertex-window','--cpu-window','--route-window'].includes(mode) && directory && /^[\da-f]{12,64}$/.test(expectedApp) && (filename||mode.startsWith('--verify')&&!frameWindow),
- 'Usage: --verify|--run|--verify-groups|--run-groups|--verify-frame-window|--frame-window|--verify-vertex-window|--vertex-window|--cpu-window|--route-window <site root> <expected app id> [legal stage-16 reward archive]');
+assert.ok(['--verify','--run','--verify-groups','--run-groups','--verify-frame-window','--frame-window','--vertex-window','--verify-vertex-window','--cpu-window','--route-window','--verify-render-window','--render-window'].includes(mode) && directory && /^[\da-f]{12,64}$/.test(expectedApp) && (filename||mode.startsWith('--verify')&&!frameWindow),
+ 'Usage: --verify|--run|--verify-groups|--run-groups|--verify-frame-window|--frame-window|--verify-vertex-window|--vertex-window|--cpu-window|--route-window|--verify-render-window|--render-window <site root> <expected app id> [legal stage-16 reward archive]');
 const grouped=mode.endsWith('-groups');
 const root=await fs.realpath(directory), release=JSON.parse(await fs.readFile(path.join(root,'web-release.json'),'utf8'));
 const html=await fs.readFile(path.join(root,'index.html'),'utf8');
@@ -82,6 +83,7 @@ const profile=path.join(out,'isolated-chrome'), server=await startQaReleaseServe
 let browser:BrowserContext|undefined, page:Page|undefined, pids:number[]=[], phase='launch', error:unknown, cleanup:unknown;
 let pageIdentity:unknown, battleState:unknown, transfer:unknown;
 let stopCpu:(()=>Promise<unknown>)|undefined, cpuProfile:unknown, routeStudy:unknown, routeArmed=false;
+let stopNeighbour:(()=>Promise<unknown>)|undefined, renderStudy:Awaited<ReturnType<typeof import('./qa-v15-render-work-runtime.mts')['bindRenderWork']>>|undefined;
 const pageErrors:string[]=[], samples:unknown[]=[], skipped:unknown[]=[];
 let passCapture:Awaited<ReturnType<typeof import('./qa-v15-late-gpu-capture.mjs')['bindLateGpuCapture']>>|undefined;
 const report=()=>fs.writeFile(path.join(out,'result.json'),JSON.stringify({mode,app,archive:digest(raw),grouped,recordedGroups,expectedSizes,phase,error,pageIdentity,battleState,transfer,samples,cpuProfile,routeStudy,skipped,pageErrors,cleanup},null,2));
@@ -153,6 +155,15 @@ try {
  });
  const effects=process.env.SC2_QA_EFFECT_POOL
   ?await (await import('./qa-v15-common-effect-pool.mjs')).attachEffectPoolStudy(page,17):null;
+ if(renderWindow){
+  assert.ok(!effects&&!process.env.SC2_QA_PASS_FLUSH&&!depthFirstUse&&!gateDepth,'Run only the render and isolated neighbour windows');
+  const paired=process.env.SC2_QA_RENDER_SIM==='1';
+  renderStudy=await (await import('./qa-v15-render-work-runtime.mts')).bindRenderWork(page,17,paired?[[40,56]]:[]);
+  if(paired){
+   const {installNeighbourTargetWindow}=await import('./qa-v15-neighbour-target-probe.mjs');
+   stopNeighbour=await installNeighbourTargetWindow(page,{stage:17,startTick:92400,endTick:93300,stride:13});
+  }
+ }
  const splitPasses=process.env.SC2_QA_PASS_FLUSH;
  const passWindows=splitPasses==='detail'?[[92936,93011],[94230,94321]]:[[92910,93145],[94180,94330]];
  if(splitPasses){
@@ -187,6 +198,10 @@ try {
   },windows[0]??null);
   assert.notEqual(state.ready.phase,'error',JSON.stringify(state.ready));
   assert.deepEqual(state.modelErrors,[]);
+  if(stopNeighbour&&state.tick>=93300){
+   const stop=stopNeighbour;stopNeighbour=undefined;
+   await fs.writeFile(path.join(out,'neighbour-target.json'),JSON.stringify(await stop()));
+  }
   if(routeWindow && state.stage===17 && state.phase==='battle' && !state.ready.kind && !state.pending){
    if(!routeArmed) {
     assert.ok(state.tick<92400);
@@ -229,6 +244,13 @@ try {
  if(cpuWindow)assert.ok(cpuProfile,'The CPU sample did not cover the requested combat interval');
  if(routeWindow)assert.ok(routeStudy && (routeStudy as {calls:number}).calls>0,'No route sample was recorded');
  if(gateDepth)assert.ok(gateReleased,'Preparation probes were not removed before the combat window');
+ if(renderStudy){
+  await fs.writeFile(path.join(out,'render-work.json'),JSON.stringify(await renderStudy.finish()));
+  if(!packed&&process.env.SC2_QA_RENDER_CAMERA==='1'){
+   const camera=await renderStudy.camera().catch(cause=>({status:'capture failed',error:String(cause)}));
+   await fs.writeFile(path.join(out,'camera-work.json'),JSON.stringify(camera));
+  }
+ }
  if(passCapture){
   await fs.writeFile(path.join(out,'passes.json'),JSON.stringify(await page.evaluate(()=>(window as any).qaEndPassFlush())));
   const gpuTrace=await passCapture.finish();passCapture=undefined;
@@ -255,6 +277,7 @@ try {
 } catch(cause){error={phase,cause:String(cause),state:await page?.evaluate(()=>({tick:(window as any).qaWorld?.tick,ready:(window as any).qaReady?.state})).catch(()=>null)};throw cause;}
 finally{
  if(stopCpu)await stopCpu().catch(()=>{});
+ if(stopNeighbour)await stopNeighbour().catch(()=>{});
  try{if(passCapture)await passCapture.finish().catch(()=>{});}finally{try{await browser?.close();}finally{await server.close();}}
  if(pids.length)await waitForExit(pids);
  cleanup=await confirmBrowserExit(profile,Number(new URL(server.url).port),[{system:{processes:pids.map(id=>({id}))}}]);
