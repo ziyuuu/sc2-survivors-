@@ -108,7 +108,7 @@ export class CameraController{
   return {zoom:.6,pitch:60};
  }
  pose(point:Vector3){const pitch=this.currentPitch*Math.PI/180;this.camera.position.copy(point).add(this.offset.set(0,Math.sin(pitch),Math.cos(pitch)).multiplyScalar(this.distance));this.camera.lookAt(point);this.camera.updateMatrixWorld();this.refreshFrustum();}
- private refreshFrustum(){this.matrix.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);this.frustum.setFromProjectionMatrix(this.matrix);}
+ refreshFrustum(){this.matrix.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);this.frustum.setFromProjectionMatrix(this.matrix);}
  /** Conservative prism includes tall/flying bodies and authored effects around their source. */
  visible(p:{x:number;z:number},ground:number,radius=12,height=24){this.bounds.min.set(p.x-radius,ground-2,p.z-radius);this.bounds.max.set(p.x+radius,ground+height,p.z+radius);return this.frustum.intersectsBox(this.bounds);}
  report(){return {projection:'perspective',mode:this.mode,orientation:this.orientation,cameraMode:this.cameraMode,pitchDegrees:this.currentPitch,requestedPitchDegrees:this.pitch,tiltFromVerticalDegrees:90-this.currentPitch,autoTarget:{zoom:this.autoZoom,pitch:this.autoPitch},fieldOfViewDegrees:CAMERA_FOV,distance:this.distance,verticalSpanAtTarget:this.span,zoom:this.zoom,effectiveZoom:this.current,preferences:structuredClone(this.preferences),safe:{...this.safe},target:this.target.toArray(),bounds:{...this.projectionBounds},cameraZoom:this.camera.zoom};}
