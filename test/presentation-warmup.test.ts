@@ -118,3 +118,37 @@ test('failed or context-lost prewarming never publishes ready batches and restor
  try{for(const lost of [false,true]){const f=fixture(!lost,lost);await assert.rejects(BattleRenderer.prototype.warmPresentationBatches.call(f.view),lost?/上下文丢失/:/pipeline failed/);assert.equal(f.view.screenWarmed.size,0);assert.equal(f.current,f.target);f.meshes.forEach((m,i)=>assert.equal(m.visible,i%2===0));assert.deepEqual(f.camera.position.toArray(),[3,4,5]);}}
  finally{globalThis.requestAnimationFrame=before;}
 });
+
+test('physical unit batches share one full-size contact draw per context and restore their live state',async t=>{
+ const previous=globalThis.requestAnimationFrame;globalThis.requestAnimationFrame=callback=>{queueMicrotask(()=>callback(0));return 0;};
+ t.after(()=>{globalThis.requestAnimationFrame=previous;});
+ for(const fault of ['none','cancel','draw'] as const){
+  const f=fixture(),view=f.view,matrices=f.meshes.map(mesh=>mesh.instanceMatrix.array.slice());
+  for(const mesh of f.meshes)mesh.material.userData.visualRole='body';
+  f.meshes[1].userData.visualRole='effect';
+  (f.meshes[2].material as THREE.Material).transparent=true;
+  view.contextEpoch=7;view.unitContactEpoch=new WeakMap([[f.meshes[0],7]]);
+  view.viewportWidth=800;view.viewportHeight=600;view.renderer.getPixelRatio=()=>0.75;
+  view.cameraController.refreshFrustum=()=>{};
+  view.preparationControl={cancelled:()=>fault==='cancel'};
+  const groups:number[][]=[];
+  view.contact.enabled=true;
+  view.contact.render=(_scene:THREE.Scene,_camera:THREE.Camera,width:number,height:number)=>{
+   assert.deepEqual([width,height],[600,450]);
+   groups.push(f.meshes.flatMap((mesh,i)=>mesh.visible&&mesh.count===1?[i]:[]));
+   if(fault==='draw')throw Error('depth draw failed');
+  };
+  const warm=()=>BattleRenderer.prototype.warmPresentationBatches.call(view);
+  if(fault==='none'){
+   await warm();await warm();assert.deepEqual(groups,[[3,4,5,6,7,8]]);
+   view.contextEpoch++;await warm();assert.deepEqual(groups[1],[0,3,4,5,6,7,8]);
+   view.contact.enabled=false;view.contextEpoch++;await warm();assert.equal(groups.length,2);
+  }else{
+   await assert.rejects(warm(),fault==='cancel'?/取消/:/depth draw failed/);
+   assert.equal(groups.length,fault==='cancel'?0:1);
+   assert.equal(view.unitContactEpoch.has(f.meshes[3]),false);assert.equal(view.screenWarmed.size,0);
+  }
+  f.meshes.forEach((mesh,i)=>{assert.equal(mesh.visible,i%2===0);assert.equal(mesh.count,i+1);assert.deepEqual(mesh.instanceMatrix.array,matrices[i]);});
+  assert.equal(f.current,f.target);assert.deepEqual(f.camera.position.toArray(),[3,4,5]);
+ }
+});

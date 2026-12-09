@@ -54,7 +54,7 @@ import {SceneLighting} from './scene-lighting';
 import {SceneShadows} from './scene-shadows';
 import {SceneContact} from './scene-contact';
 import {ScreenRefraction} from './screen-refraction';
-import {bindSourceDepth} from '../materials/posed-depth';
+import {bindSourceDepth,physicalSurface} from '../materials/posed-depth';
 import {ProtossEliteEffects} from '../effects/protoss-elite-effects';
 import {revisedZergElite} from '../../simulation/combat/zerg-elite-runtime';
 import {ZergEliteEffects} from '../effects/zerg-elite-effects';
@@ -155,6 +155,9 @@ const ordinaryLodKeys=new Set<string>(EXPANSION_FAMILIES.flatMap(family=>[family
 for(const key of ['tank.siege','tank.morph','hellion.hellbat','viking.assault'])ordinaryLodKeys.add(key);
 const _obj=new THREE.Object3D(),_color=new THREE.Color(),_vec=new THREE.Vector3();
 const UNIT_CAPACITY=1024; // Rescue guardians may temporarily exceed the ambient-wave cap.
+function unitCastsContact(mesh:THREE.InstancedMesh){
+ return mesh.userData.visualRole!=='effect'&&(Array.isArray(mesh.material)?mesh.material.some(physicalSurface):physicalSurface(mesh.material));
+}
 export class BattleRenderer {
  private colossusPose?:ColossusPose;
  private colossusAnimation=new ColossusAnimation();
@@ -330,7 +333,11 @@ export class BattleRenderer {
    for(const root of extraRoots)warmScene.add(root);this.sceneShadows.prepare(warmScene);this.contact.prepare(warmScene);
    await this.compilePresentation(warmScene,this.camera);
    await this.preloadTextures(warmScene,true);
-   this.renderer.setRenderTarget(target);this.contact.render(warmScene,this.camera,2,2);this.renderer.render(warmScene,this.camera);
+   this.renderer.setRenderTarget(target);this.contact.render(warmScene,this.camera,2,2);
+   if(this.contact.enabled&&!this.renderer.getContext().isContextLost()){
+    for(const {mesh} of restored)if(mesh.geometry.hasAttribute('unitPose')&&!mesh.frustumCulled&&unitCastsContact(mesh))this.unitContactEpoch.set(mesh,this.contextEpoch);
+   }
+   this.renderer.render(warmScene,this.camera);
   }finally{
    warmScene.traverse(node=>{if(node instanceof THREE.DirectionalLight||node instanceof THREE.SpotLight||node instanceof THREE.PointLight){node.shadow.map?.dispose();node.shadow.mapPass?.dispose();}});
    this.renderer.setRenderTarget(previous);target.dispose();
@@ -343,6 +350,7 @@ export class BattleRenderer {
  contextEpoch=0;
  get preparationKey(){return [this.contextEpoch,this.unitApparitionsEnabled,...this.gpu.keys(),...this.preparedCommon,this.mapViews.size,this.fortTemplates.size,this.fortDeathTemplates.size].join('|');}
  private screenWarmed=new Set<THREE.InstancedMesh>();
+ private unitContactEpoch=new WeakMap<THREE.InstancedMesh,number>();
  private unitApparitionsEnabled=true;
  private unitApparitionsUnprepared=false;
  setUnitApparitionDemand(required:boolean){
@@ -370,7 +378,10 @@ export class BattleRenderer {
   this.sceneShadows.prepare();this.contact.prepare(this.scene);
   const pending=[...this.gpu.entries()].flatMap(([key,batch])=>batch.allMeshes.filter(mesh=>!this.screenWarmed.has(mesh)).map(mesh=>({key,mesh})));
   if(this.world.starship.enabled)for(const mesh of this.equipmentDrops.meshes)if(!this.screenWarmed.has(mesh))pending.push({key:mesh.name,mesh});
-  if(!pending.length){if(!background)this.warmLightingFrame(counterattack);return 0;}
+  const epoch=this.contextEpoch,control=this.preparationControl;
+  const depthMeshes=this.contact.enabled?[...this.gpu.values()].flatMap(batch=>batch.meshes.filter(mesh=>
+   this.unitContactEpoch.get(mesh)!==epoch&&mesh.parent===this.scene&&unitCastsContact(mesh))):[];
+  if(!pending.length&&!depthMeshes.length){if(!background)this.warmLightingFrame(counterattack);return 0;}
   const identity=new THREE.Matrix4(),white=new THREE.Color(0xffffff),renderer=this.renderer;
   const target=renderer.getRenderTarget(),position=this.camera.position.clone(),quaternion=this.camera.quaternion.clone(),equipmentVisible=this.equipmentDrops.root.visible;
   // Exercise the real screen pipeline without redrawing the entire map for each
@@ -399,11 +410,27 @@ export class BattleRenderer {
     progress(Math.min(i+8,pending.length),pending.length,group.at(-1)!.key);
     await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
    }
-  }finally{for(const [node,visible] of screenVisibility)node.visible=visible;this.equipmentDrops.root.visible=equipmentVisible;renderer.setRenderTarget(target);this.camera.position.copy(position);this.camera.quaternion.copy(quaternion);this.camera.updateMatrixWorld();}
+   if(epoch!==this.contextEpoch||control?.cancelled?.())throw Error('战场准备已取消');
+   if(depthMeshes.length&&this.contact.enabled){
+    // A color draw can leave the native posed contact-depth input unused.
+    // Exercise all missing unit surfaces in one pass while the scene is hidden.
+    const instances=depthMeshes.map(mesh=>({mesh,count:mesh.count,first:mesh.instanceMatrix.array.slice(0,16)}));
+    try{
+     for(const {mesh} of instances){mesh.visible=true;mesh.count=1;mesh.setMatrixAt(0,identity);mesh.instanceMatrix.needsUpdate=true;}
+     this.cameraController.pose(new THREE.Vector3());
+     const ratio=renderer.getPixelRatio();
+     this.contact.render(this.scene,this.camera,this.viewportWidth*ratio,this.viewportHeight*ratio);
+    }finally{
+     for(const {mesh,count,first} of instances){mesh.count=count;mesh.instanceMatrix.array.set(first,0);mesh.instanceMatrix.needsUpdate=true;}
+    }
+   }
+  }finally{for(const [node,visible] of screenVisibility)node.visible=visible;this.equipmentDrops.root.visible=equipmentVisible;renderer.setRenderTarget(target);this.camera.position.copy(position);this.camera.quaternion.copy(quaternion);this.camera.updateMatrixWorld();if(depthMeshes.length)this.cameraController.refreshFrustum();}
   // The final lighting frame waits once for all earlier GPU submissions too.
   // Only then record the batches as ready; no per-submesh GPU round trips.
   if(background)await this.waitForGpu();else this.warmLightingFrame(counterattack);
   if(renderer.getContext().isContextLost())throw Error('WebGL 上下文丢失，预热未完成');
+  if(epoch!==this.contextEpoch||control?.cancelled?.())throw Error('战场准备已取消');
+  if(this.contact.enabled)for(const mesh of depthMeshes)this.unitContactEpoch.set(mesh,epoch);
   for(const {mesh} of pending)this.screenWarmed.add(mesh);
   return pending.length;
  }
