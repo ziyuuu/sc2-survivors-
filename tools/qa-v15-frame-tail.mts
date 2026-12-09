@@ -313,6 +313,16 @@ async function playOnce() {
     await page.locator('#topbar [data-action=pause]:visible:enabled').click({timeout: 2500});
    await page.waitForFunction(() => (window as any).qaWorld.paused, null, {timeout: 4000, polling: 100});
    residency.after = await processResidency(page);
+   if (process.env.SC2_QA_EQUIVALENT_VERTICES === '1' && mode === '--growth-light') {
+    const {sampleEquivalentVertices} = await import('./qa-v15-equivalent-vertices.mjs');
+    const strategies = process.env.SC2_QA_IDENTITY_BIND === 'both' ? ['indices','bind'] :
+     [process.env.SC2_QA_IDENTITY_BIND === '1' ? 'bind' : 'indices'];
+    for(const strategy of strategies) {
+     const study = await sampleEquivalentVertices(page, strategy);
+     assert.equal(study.stage, 12);
+     await fs.writeFile(path.join(out, strategy === 'bind' ? 'identity-bind.json' : 'equivalent-vertices.json'), JSON.stringify(study));
+    }
+   }
    if (mode === '--growth-focus' && checked.detail === 'full') {
     mark('paused real-scene pixel comparison outside measured frames');
     pixels = await page.evaluate(sampleGrowthPixels);

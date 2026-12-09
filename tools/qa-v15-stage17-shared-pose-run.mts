@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {gunzipSync} from 'node:zlib';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {promisify} from 'node:util';
@@ -15,17 +16,31 @@ import {glbGroupCounts,groupTextureLayout,mapRows} from './qa-v15-stage17-pose-g
 import {textureLayout} from './qa-v15-stage17-shared-pose-gl.mjs';
 
 const [mode, directory, expectedApp, filename] = process.argv.slice(2);
-const frameWindow=mode.endsWith('frame-window');
-assert.ok(['--verify','--run','--verify-groups','--run-groups','--verify-frame-window','--frame-window'].includes(mode) && directory && /^[\da-f]{12,64}$/.test(expectedApp) && (filename||mode.startsWith('--verify')&&!frameWindow),
- 'Usage: --verify|--run|--verify-groups|--run-groups|--verify-frame-window|--frame-window <original site root> <expected app id> [legal stage-16 reward archive]');
+const vertexWindow=mode.endsWith('vertex-window');
+const cpuWindow=mode==='--cpu-window';
+const routeWindow=mode==='--route-window';
+const sustainedWindow=vertexWindow||cpuWindow||routeWindow;
+const frameWindow=mode.endsWith('frame-window')||sustainedWindow;
+assert.ok(['--verify','--run','--verify-groups','--run-groups','--verify-frame-window','--frame-window','--vertex-window','--verify-vertex-window','--cpu-window','--route-window'].includes(mode) && directory && /^[\da-f]{12,64}$/.test(expectedApp) && (filename||mode.startsWith('--verify')&&!frameWindow),
+ 'Usage: --verify|--run|--verify-groups|--run-groups|--verify-frame-window|--frame-window|--verify-vertex-window|--vertex-window|--cpu-window|--route-window <site root> <expected app id> [legal stage-16 reward archive]');
 const grouped=mode.endsWith('-groups');
 const root=await fs.realpath(directory), release=JSON.parse(await fs.readFile(path.join(root,'web-release.json'),'utf8'));
 const html=await fs.readFile(path.join(root,'index.html'),'utf8');
-assert.ok(release.appBuildId.startsWith(expectedApp)&&release.runSchema===32&&!release.packedWorker&&html.includes(release.appBuildId)&&html.includes(release.manifest));
+const packed=!!release.packedWorker;
+assert.ok(release.appBuildId.startsWith(expectedApp)&&release.runSchema===32&&(!packed||sustainedWindow)&&html.includes(release.appBuildId)&&html.includes(release.manifest));
 const moduleEntry=/<script type="module"[^>]+src="\.\/(assets\/index-[\w-]+\.js)"/.exec(html)?.[1];
 assert.ok(moduleEntry);
 const digest=(value:Buffer|string)=>createHash('sha256').update(value).digest('hex');
-const program=await fs.readFile(path.join(root,moduleEntry));
+let program=await fs.readFile(path.join(root,moduleEntry));
+if(packed){
+ assert.ok(program.toString().includes(release.packedWorker));
+ assert.equal(digest(await fs.readFile(path.join(root,release.packedWorker))),release.packedWorkerSha256);
+ const compressed=program.toString().match(/sc2-entry\.[\da-f]{16}\.js\.gz/)?.[0];
+ assert.ok(compressed);
+ const gz=await fs.readFile(path.join(root,'assets',compressed));
+ assert.equal(digest(gz),release.compressedEntrySha256);
+ program=gunzipSync(gz);
+}
 const app={build:release.appBuildId,resource:release.release,entry:moduleEntry,entryHash:digest(program)};
 if(frameWindow){
  const descriptor=/__SC2_REPORT__\s*=.{0,30000}/.exec(program.toString())?.[0]??'';
@@ -66,15 +81,20 @@ const out=await fs.mkdtemp(path.resolve('reports/local',frameWindow?'v15-stage17
 const profile=path.join(out,'isolated-chrome'), server=await startQaReleaseServer(root);
 let browser:BrowserContext|undefined, page:Page|undefined, pids:number[]=[], phase='launch', error:unknown, cleanup:unknown;
 let pageIdentity:unknown, battleState:unknown, transfer:unknown;
+let stopCpu:(()=>Promise<unknown>)|undefined, cpuProfile:unknown, routeStudy:unknown, routeArmed=false;
 const pageErrors:string[]=[], samples:unknown[]=[], skipped:unknown[]=[];
 let passCapture:Awaited<ReturnType<typeof import('./qa-v15-late-gpu-capture.mjs')['bindLateGpuCapture']>>|undefined;
-const report=()=>fs.writeFile(path.join(out,'result.json'),JSON.stringify({mode,app,archive:digest(raw),grouped,recordedGroups,expectedSizes,phase,error,pageIdentity,battleState,transfer,samples,skipped,pageErrors,cleanup},null,2));
+const report=()=>fs.writeFile(path.join(out,'result.json'),JSON.stringify({mode,app,archive:digest(raw),grouped,recordedGroups,expectedSizes,phase,error,pageIdentity,battleState,transfer,samples,cpuProfile,routeStudy,skipped,pageErrors,cleanup},null,2));
 console.log(JSON.stringify({out,app,source:server.url}));
 try {
  browser=await chromium.launchPersistentContext(profile,{channel:'chrome',viewport:{width:1280,height:800},deviceScaleFactor:1,
   args:['--no-proxy-server','--enable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
  page=browser.pages()[0]??await browser.newPage();
  page.on('pageerror',e=>pageErrors.push(String(e)));
+ if(packed)await page.addInitScript(()=>{
+  localStorage.setItem('sc2.combatDetail','low');
+  localStorage.setItem('sc2.graphics.v1',JSON.stringify({version:1,preset:'low',tier:'low',texture:'low'}));
+ });
  await page.addInitScript({content:frameWindow
   ?`globalThis.__name??=value=>value;localStorage.setItem('sc2.camera.v2',JSON.stringify({landscape:{zoom:1,pitch:50,mode:'fixed'}}));`
   :`globalThis.__name??=value=>value;\n${source}\nglobalThis.qaSharedPoseModule=qaSharedPoseModule;\nqaSharedPoseModule.installSharedPose(globalThis,${grouped});`});
@@ -95,13 +115,15 @@ try {
   await page.evaluate((await import('./qa-v15-depth-first-use.mjs')).installDepthFirstUse,{stage:17,warm});
  }
  await page.evaluate(text=>new Function(text)(),adapter);
- pageIdentity=await page.evaluate(()=>{
+ pageIdentity=await page.evaluate(({packed,worker})=>{
   const g=window as any,gl=g.qaView.renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),r=g.__SC2_REPORT__();
   const gpu=String(gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER));
-  if(/swiftshader|llvmpipe|software/i.test(gpu)||r.combatDetail!=='full'||r.resolution.quality!=='native'||r.resolution.width!==1280||r.resolution.height!==800)
-   throw Error('Expected hardware native full effects');
-  return {gpu,resolution:r.resolution,detail:r.combatDetail};
- });
+  const active=navigator.serviceWorker.controller;
+  if(packed&&(active?.scriptURL!==new URL(worker,location.href).href||active.state!=='activated'))throw Error('Expected the packed release Worker');
+  if(/swiftshader|llvmpipe|software/i.test(gpu)||r.combatDetail!==(packed?'low':'full')||r.resolution.quality!==(packed?'performance':'native')||r.resolution.width!==(packed?896:1280)||r.resolution.height!==(packed?560:800))
+   throw Error('Unexpected hardware renderer or quality for this edition: '+JSON.stringify([gpu,r.resolution,r.combatDetail]));
+  return {gpu,resolution:r.resolution,detail:r.combatDetail,worker:active?.scriptURL};
+ },{packed,worker:release.packedWorker??''});
  if(!frameWindow){
   phase='minimal native GPU transfer';
   transfer=await page.evaluate(()=>{const g=window as any;return g.qaSharedPoseModule.checkSharedPoseTransfer(g.qaView.renderer.getContext());});
@@ -165,6 +187,24 @@ try {
   },windows[0]??null);
   assert.notEqual(state.ready.phase,'error',JSON.stringify(state.ready));
   assert.deepEqual(state.modelErrors,[]);
+  if(routeWindow && state.stage===17 && state.phase==='battle' && !state.ready.kind && !state.pending){
+   if(!routeArmed) {
+    assert.ok(state.tick<92400);
+    const {observeRouteReuse}=await import('./qa-v15-combat-cpu-profile.mjs');
+    await page.evaluate(source=>{const g=window as any;g.qaFinishRoutes=new Function('return ('+source+')')()(g.qaWorld,92400,93300);},observeRouteReuse.toString());
+    routeArmed=true;
+   }else if(state.tick>=93300){
+    routeStudy=await page.evaluate(()=>{const g=window as any;return g.qaFinishRoutes();});
+    break;
+   }
+  }
+  if((cpuWindow||vertexWindow&&process.env.SC2_QA_SUSTAIN_CPU==='1') && state.stage===17 && state.phase==='battle' && !state.ready.kind && !state.pending){
+   if(!cpuProfile && !stopCpu && state.seconds>=40 && state.seconds<55) {
+    stopCpu=await (await import('./qa-v15-combat-cpu-profile.mjs')).startCombatCpuProfile(page);
+   } else if(stopCpu && state.seconds>=55) {
+    const finish=stopCpu;stopCpu=undefined;cpuProfile=await finish();
+   }
+  }
   if(gateDepth&&!gateReleased&&state.stage===17&&state.phase==='battle'&&!state.paused&&!state.ready.kind&&!state.pending&&!state.special){
    assert.ok(state.seconds<25,'Combat window began with preparation probes attached');
    const depth=await page.evaluate(()=>(window as any).qaEndDepthFirstUse());
@@ -173,7 +213,7 @@ try {
   }
   if(state.skipSample)skipped.push({tick:state.tick,seconds:state.seconds,reason:state.skipSample});
   if(state.sample){samples.push({requestedSecond:windows.shift(),...state.sample});await report();console.log(JSON.stringify({stage:17,tick:state.tick,samples:samples.length}));}
-  if(state.stage===17&&state.seconds>=90)break;
+  if((cpuWindow&&cpuProfile)||(state.stage===17&&state.seconds>=90))break;
   assert.ok(!['lost','finished'].includes(state.phase)&&state.stage<=17);
   if(state.special==='loot'&&state.mapReady&&!state.pending&&!state.ready.kind){
    if(await action(page,'special-claim').isVisible())await action(page,'special-claim').click();
@@ -186,6 +226,8 @@ try {
   await page.waitForTimeout(frameWindow?400:200);
  }
  assert.equal(samples.length,frameWindow?0:2);
+ if(cpuWindow)assert.ok(cpuProfile,'The CPU sample did not cover the requested combat interval');
+ if(routeWindow)assert.ok(routeStudy && (routeStudy as {calls:number}).calls>0,'No route sample was recorded');
  if(gateDepth)assert.ok(gateReleased,'Preparation probes were not removed before the combat window');
  if(passCapture){
   await fs.writeFile(path.join(out,'passes.json'),JSON.stringify(await page.evaluate(()=>(window as any).qaEndPassFlush())));
@@ -202,9 +244,17 @@ try {
   }
   return {firstHit,states:g.qaStage17.states,...(frameWindow?{windows,resources}:null)};
  },frameWindow);
+ if(vertexWindow){
+  const {sampleEquivalentVertices}=await import('./qa-v15-equivalent-vertices.mjs');
+  const result=await sampleEquivalentVertices(page,process.env.SC2_QA_IDENTITY_BIND==='1'?'bind':'indices');
+  assert.equal(result.stage,17);
+  samples.push(result);
+  await page.screenshot({path:path.join(out,'field.png')});
+ }
  phase='finished';
 } catch(cause){error={phase,cause:String(cause),state:await page?.evaluate(()=>({tick:(window as any).qaWorld?.tick,ready:(window as any).qaReady?.state})).catch(()=>null)};throw cause;}
 finally{
+ if(stopCpu)await stopCpu().catch(()=>{});
  try{if(passCapture)await passCapture.finish().catch(()=>{});}finally{try{await browser?.close();}finally{await server.close();}}
  if(pids.length)await waitForExit(pids);
  cleanup=await confirmBrowserExit(profile,Number(new URL(server.url).port),[{system:{processes:pids.map(id=>({id}))}}]);
