@@ -43,7 +43,7 @@ const htmlHash=createHash('sha256');let handle;
 try{handle=await fs.open(temporary,'w');const write=async text=>{const bytes=Buffer.from(text);await handle.writeFile(bytes);htmlHash.update(bytes);};
  await write(prefix);
  for(const [index,chunk]of pack.chunks.entries())await write(`<script type="application/json" data-sc2-resource-chunk="${index}">${JSON.stringify(chunk)}</script>`);
- await write(`<script>${js}</script></body></html>`);await handle.close();handle=null;await fs.rename(temporary,output);}
+ await write(`<script>window.__SC2_SINGLE_FILE__=true;</script><script>${js}</script></body></html>`);await handle.close();handle=null;await fs.rename(temporary,output);}
 catch(error){await handle?.close();await fs.rm(temporary,{force:true});throw error;}
 const stat=await fs.stat(output);console.log(`Standalone offline Demo: ${stat.size} bytes (${(stat.size/1048576).toFixed(2)} MiB), ${resources.length} losslessly embedded assets; no debug control API.`);
 

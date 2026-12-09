@@ -14,7 +14,7 @@ export interface SaveBackend {
 
 export class IndexedSaveBackend implements SaveBackend {
  private db:Promise<IDBDatabase>;
- constructor(factory:IDBFactory){this.db=new Promise((resolve,reject)=>{const request=factory.open('sc2-survivors-saves',1);request.onupgradeneeded=()=>request.result.createObjectStore('snapshots');request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};request.onerror=()=>reject(request.error??Error('无法打开本地存档'));request.onblocked=()=>reject(Error('存档被其他窗口占用，请关闭其他游戏窗口'));});}
+ constructor(factory:IDBFactory,database='sc2-survivors-saves'){this.db=new Promise((resolve,reject)=>{const request=factory.open(database,1);request.onupgradeneeded=()=>request.result.createObjectStore('snapshots');request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};request.onerror=()=>reject(request.error??Error('无法打开本地存档'));request.onblocked=()=>reject(Error('存档被其他窗口占用，请关闭其他游戏窗口'));});}
 
  async read(){
   const db=await this.db;

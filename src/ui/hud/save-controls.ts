@@ -1,10 +1,10 @@
 import type {RunSession} from '../../app/run-session';
-import {button,modal} from '../presentation/reference-primitives';
+import {button,esc,modal} from '../presentation/reference-primitives';
 export class SaveControls {
  private exportFailed=false;
  constructor(private session:RunSession,private resume:()=>void,private update:()=>void){}
  get canResume(){return this.session.canResume;}
- get failed(){return !this.session.memoryOnly&&(this.session.saveFailed||/原文件已保留|停止覆盖|无法读取本地存档/.test(this.session.startupNotice));}
+ get failed(){return !this.session.memoryOnly&&(this.session.saveFailed||!this.session.storageNotice&&/原文件已保留|停止覆盖|无法读取本地存档/.test(this.session.startupNotice));}
  status(_exportAvailable=false){return '';}
  private failureText(){
   const reason=this.session.message||this.session.startupNotice;
@@ -17,7 +17,7 @@ export class SaveControls {
  render(mode:'menu'|'pause'|'settings'|'reward'|'ended',ready=true){
   if(this.session.memoryOnly||mode!=='settings')return '';
   const s=this.session,canRead=s.world.phase==='menu';
-  return `<div class="save-controls" aria-label="存档">${this.failed?`<p role="alert">${this.failureText()}</p>`:''}${this.exportFailed?'<p role="alert">导出失败，请重试。</p>':''}<div class="save-actions">${button('读取存档','menu-load-local','',canRead&&s.canResume&&ready?'':'disabled')}${button('保存进度','save-now','',s.busy?'disabled':'')}${button('导入存档','menu-load-file','',canRead?'':'disabled')}${button('导出存档','save-export')}</div></div>`;
+  return `<div class="save-controls" aria-label="存档">${s.storageNotice?`<p role="status">${esc(s.storageNotice)}</p>`:''}${this.failed?`<p role="alert">${this.failureText()}</p>`:''}${this.exportFailed?'<p role="alert">导出失败，请重试。</p>':''}<div class="save-actions">${button('读取存档','menu-load-local','',canRead&&s.canResume&&ready?'':'disabled')}${s.temporarySave?'':button('保存进度','save-now','',s.busy?'disabled':'')}${button('导入存档','menu-load-file','',canRead?'':'disabled')}${button('导出存档','save-export')}</div></div>`;
  }
  handle(action:string){
   if(!action.startsWith('save-'))return false;

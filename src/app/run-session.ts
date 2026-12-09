@@ -20,29 +20,42 @@ import {abandonEquipmentRun,canBeginEquipmentRun} from '../simulation/starship/i
 
 export interface LoadPreview {id:string;source:'local'|'import';summary:string;snapshot:RunSnapshot|null}
 export interface NewRunPreview {contentPlan?:RunContentPlan;id:string;race:Race;difficulty:Difficulty;preset:PresetSlot;hero:HeroId|null;expectedRevision:number;expectedEquipmentRevision:number;campaignMap?:CampaignMapRecipe}
-export async function openSaveProfile(factory?:IDBFactory,check?:(bundle:SaveBundle,profile:PermanentProfile)=>void){
- let tutorialEligible=false;
- let repository:SaveRepository|null=null,notice='',run:RunSnapshot|null=null,savedAt=0,archiveProfile:string|undefined,progress:ShopProgressSnapshot|undefined,equipment:EquipmentAccount|undefined,management:ManagementState|undefined;
- let profile=new PermanentProfile();
- try{
+type SaveStorageMode='default'|'separate'|'temporary';
+const temporarySaveNotice='进度仅保留在本页。请在设置中导出存档。';
+export async function openSaveProfile(factory?:IDBFactory,check?:(bundle:SaveBundle,profile:PermanentProfile)=>void,singleFile=false){
+ async function open(database?:string){
   if(!factory)throw Error('浏览器本地存储不可用');
-  repository=new SaveRepository(new IndexedSaveBackend(factory));
+  const repository=new SaveRepository(new IndexedSaveBackend(factory,database));
+  let profile=new PermanentProfile();
   const loaded=await repository.load(bundle=>{
    const candidate=new PermanentProfile();
    if(!candidate.importJSON(bundle.profile))throw Error('永久档案无效');
    check?.(bundle,candidate);profile=candidate;
   });
-  tutorialEligible='empty' in loaded&&loaded.empty===true;
-  notice=loaded.notice;savedAt=loaded.savedAt;
-  if(loaded.bundle){
-   run=loaded.bundle.run;archiveProfile=loaded.bundle.profile;progress=loaded.bundle.shopProgress;equipment=loaded.bundle.equipment;management=loaded.bundle.management;
+  return {repository,loaded,profile};
+ }
+ let source:Awaited<ReturnType<typeof open>>|undefined,notice='',storageMode:SaveStorageMode='default';
+ // The single file reopens any independent progress before considering the original slots.
+ const separate=singleFile&&factory?await open('sc2-survivors-saves-single-file-recovery-v1').catch(()=>undefined):undefined;
+ if(separate?.loaded.bundle){source=separate;storageMode='separate';}
+ else{
+  try{source=await open();}
+  catch(e){notice='无法读取本地存档，请使用导入／导出。'+String((e as Error).message);}
+  if(singleFile&&!source?.loaded.bundle&&!source?.loaded.empty){
+   if(separate&&!separate.loaded.bundle&&separate.loaded.empty){source=separate;storageMode='separate';}
+   else{source=undefined;storageMode='temporary';}
   }
- }catch(e){notice='无法读取本地存档，请使用导入／导出。'+String((e as Error).message);repository=null;}
- return {repository,profile,notice,run,savedAt,archiveProfile,progress,equipment,management,tutorialEligible};
+ }
+ const loaded=source?.loaded,bundle=loaded?.bundle;
+ return {repository:source?.repository??null,profile:source?.profile??new PermanentProfile(),notice:loaded?.notice??notice,
+  run:bundle?.run??null,savedAt:loaded?.savedAt??0,archiveProfile:bundle?.profile,progress:bundle?.shopProgress,
+  equipment:bundle?.equipment,management:bundle?.management,tutorialEligible:!!loaded&&!loaded.bundle&&loaded.empty,storageMode,singleFile};
 }
 export class RunSession {
  get memoryOnly(){return this.isolated;}
  get checkpointMode(){return this.world.starship.enabled&&!this.memoryOnly;}
+ get temporarySave(){return this.storageMode==='temporary';}
+ get storageNotice(){return this.temporarySave?temporarySaveNotice:this.storageMode==='separate'?'旧存档已保留。新进度单独保存。':'';}
  readonly management:ManagementState;
  private checkpoint:RunSnapshot|null=null;private checkpointRevision=-1;private checkpointProgress:ShopProgressSnapshot|undefined;private isolated=false;private releaseSavePause:(()=>void)|null=null;
  message='';startupNotice='';savedAt=0;busy=false;saveFailed=false;onChange=()=>{};
@@ -53,9 +66,12 @@ export class RunSession {
  private newTicket:NewRunPreview|null=null;
  private queue:Promise<unknown>=Promise.resolve();private scheduled=false;private restoring=false;private lastTime=0;private lastSignature='';private sequence=0;private saveSequence=0;
  private checkpointTutorial='';
+ private storageMode:SaveStorageMode;
+ private readonly singleFile:boolean;
  private tutorialSignature(){return JSON.stringify([this.world.starship.account.tutorial,this.world.expedition.tutorial]);}
- constructor(readonly world:World,private repository:SaveRepository|null,initial:{run:RunSnapshot|null;savedAt:number;notice:string;archiveProfile?:string;progress?:ShopProgressSnapshot;management?:ManagementState;memoryOnly?:boolean;validatedWorld?:World}){
+ constructor(readonly world:World,private repository:SaveRepository|null,initial:{run:RunSnapshot|null;savedAt:number;notice:string;archiveProfile?:string;progress?:ShopProgressSnapshot;management?:ManagementState;memoryOnly?:boolean;validatedWorld?:World;storageMode?:SaveStorageMode;singleFile?:boolean}){
   this.isolated=initial.memoryOnly??false;this.management=initial.management??newManagementState();this.checkpoint=initial.run;this.checkpointProgress=initial.progress;
+  this.storageMode=initial.storageMode??'default';this.singleFile=initial.singleFile??false;
   this.pendingProgress=initial.progress;shopProgress(world).observe();
   this.pending=initial.run;this.savedAt=initial.savedAt;this.message=initial.notice;this.startupNotice=initial.notice;this.archiveProfile=initial.archiveProfile??world.permanentProfile.exportJSON();
   if(this.pending&&initial.validatedWorld!==world){try{world.restoreRun(this.pending,true);}catch(e){this.pending=null;this.checkpoint=null;this.repository?.preserveUnreadable();this.saveFailed=true;this.message='本地续局与当前规则或地图不兼容，已停止覆盖原档：'+String((e as Error).message);}}
@@ -89,8 +105,16 @@ export class RunSession {
    return writeArchive({profile:w.permanentProfile.exportJSON(),run,equipment,management:this.management,shopProgress:this.checkpointProgress});}
   return writeArchive({profile:this.world.permanentProfile.exportJSON(),run:this.world.phase==='menu'?this.pending:this.world.runId?this.world.captureRun():null,shopProgress:this.world.phase==='menu'?this.pendingProgress:this.world.runId?shopProgress(this.world).snapshot():undefined});}
  async saveNow(){this.scheduled=false;let raw:string;try{raw=this.exportJSON();}catch(error){this.recordSaveFailure(error);throw error;}const guidedCommit=guidedSignature(this.world);const version=++this.saveSequence;this.lastTime=this.world.time;this.busy=true;this.onChange();
-  const operation=this.queue.catch(()=>{}).then(async()=>{if(!this.repository)throw Error('本地存储不可用，请导出存档文件');return this.repository.commit(raw);});this.queue=operation;
-  try{const savedAt=await operation;if(version===this.saveSequence){this.savedAt=savedAt;acknowledgeGuidedSave(this.world,guidedCommit);this.saveFailed=false;this.startupNotice='';this.archiveProfile=this.world.permanentProfile.exportJSON();this.message=this.checkpointMode?'装备与关间存档已保存。':'战局与永久档案已保存。';this.restoring=true;try{this.releaseSavePause?.();this.releaseSavePause=null;}finally{this.restoring=false;}}}
+  const operation=this.queue.catch(()=>{}).then(async()=>{
+   if(this.temporarySave){readArchive(raw);return 0;}
+   if(!this.repository)throw Error('本地存储不可用，请导出存档文件');
+   try{return await this.repository.commit(raw);}
+   catch(error){
+    if(!this.singleFile||!(error instanceof DOMException)||!['InvalidStateError','NotFoundError','NotSupportedError','ReadOnlyError','SecurityError'].includes(error.name))throw error;
+    this.repository=null;this.storageMode='temporary';return 0;
+   }
+  });this.queue=operation;
+  try{const savedAt=await operation;if(version===this.saveSequence){this.savedAt=savedAt;acknowledgeGuidedSave(this.world,guidedCommit);this.saveFailed=false;this.startupNotice='';this.archiveProfile=this.world.permanentProfile.exportJSON();this.message=this.temporarySave?temporarySaveNotice:this.checkpointMode?'装备与关间存档已保存。':'战局与永久档案已保存。';this.restoring=true;try{this.releaseSavePause?.();this.releaseSavePause=null;}finally{this.restoring=false;}}}
   catch(e){if(version===this.saveSequence)this.recordSaveFailure(e);throw e;}
   finally{if(version===this.saveSequence){this.busy=false;this.onChange();}}
  }
@@ -192,7 +216,7 @@ export class RunSession {
   finally{this.restoring=false;this.onChange();}
   this.requestSave();return 'current' as const;
  }
- report(){return {canResume:this.canResume,savedAt:this.savedAt,busy:this.busy,message:this.message,...(this.memoryOnly?{mode:'memory-only'}:{})};}
+ report(){return {canResume:this.canResume,savedAt:this.savedAt,busy:this.busy,message:this.message,...(this.memoryOnly?{mode:'memory-only'}:this.storageMode!=='default'?{mode:this.storageMode}:{})};}
  /** The caller owns readiness/input. A failed write keeps the present checkpoint and prevents departure. */
  async saveBeforeAdvance(){if(this.memoryOnly||!this.checkpointMode)return true;try{await this.saveNow();return true;}catch{return false;}}
 }
