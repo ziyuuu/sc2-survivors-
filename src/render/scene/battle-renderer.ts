@@ -1405,7 +1405,8 @@ export class BattleRenderer {
     else if(revisedZergElite(u)&&u.zergEliteCombat?.burrowPhase&&p)seconds=Math.min(1,(poseTime-u.zergEliteCombat.burrowAt)/.6)*p.duration;
     else if(u.nativeModeUntil&&p)seconds=(1-Math.max(0,u.nativeModeUntil-world.time)/Math.max(1/60,state.modeDuration))*p.duration;
     else if(u.action==='skill')seconds=Math.max(0,poseTime-(u.lastSkillAt??world.time));
-    else if(u.action==='move')seconds=u.cliffTransit?poseTime-u.cliffTransit.startedAt:Math.max(0,u.distanceWalked-(world.time-poseTime)*Math.hypot(u.velocity.x,u.velocity.z))/SC2_UNITS[u.unitType].movementSpeed;
+    // The BIO-B05 carrier translates in its follow action without the Mutalisk's walk-distance clock.
+    else if(u.action==='move'&&u.bio?.role!=='overlord')seconds=u.cliffTransit?poseTime-u.cliffTransit.startedAt:Math.max(0,u.distanceWalked-(world.time-poseTime)*Math.hypot(u.velocity.x,u.velocity.z))/SC2_UNITS[u.unitType].movementSpeed;
     else if((u.action==='sieging'||u.action==='unsieging')&&p)seconds=(1-u.modeTimer/Math.max(1/60,state.modeDuration))*p.duration;
     else if(u.action==='attack')seconds=Math.max(0,world.time-u.lastShotAt)*1.4;
     const shot=(tacticPhase&&tacticPhase!=='relocating')||revisedZergElite(u)&&u.zergEliteCombat?.burrowPhase?null:selectAttackPresentation(u,Math.max(poseTime,u.lastShotAt),model.actions,state.playback);

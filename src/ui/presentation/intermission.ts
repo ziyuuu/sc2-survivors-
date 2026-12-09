@@ -12,6 +12,7 @@ import {renderHatcheryEvolution} from './hatchery-evolution';
 import {DOOMSDAY_CARDS,DOOMSDAY_CARD_BY_ID} from '../../data/terran-doomsday';
 import {DOOMSDAY_BRIEF,DOOMSDAY_DETAIL} from '../../data/terran-doomsday-copy';
 import {armedNodeViews,armedWorldDetail,doomsdayWorldDetail} from './armed-cards';
+import {pendingBuildChoice} from '../../simulation/combat/armed-support';
 import {buildingViewState} from '../../simulation/building/expedition';
 import {evolutionTargets,project,type PlacementDraft} from '../../simulation/building/rules';
 import {renderBuildingPrerequisite} from './building-panel';
@@ -41,6 +42,7 @@ import {gameText,NATIVE_ABILITIES} from './game-copy';
 import {MenuHistory} from './navigation';
 import {CARD_PRESENTATION} from './card-presentation.generated';
 import {draftContext,offerEligible} from '../../simulation/expedition-economy';
+import {equipmentPurchasePrice} from '../../simulation/starship/economy';
 import {decorateShopCard,familyCardEffect,familyCardDetail} from './shop-card-copy';
 export type IntermissionRoute={page:'root'|'menu'|'direction'|'production'|'rest'|'contracts'|'catalog'|'backpack'|'evolution'}|{page:'offer';id:string}|{page:'elite';id:string;variant:EliteId;contract?:boolean}|{page:'contract';id:string}|{page:'catalog-detail';id:string};
 export type CatalogueGroup='all'|'ordinary'|'elite'|'hero'|'development'|'support'|'funShop'|'training'|'team'|'supply'|'economy'|'efficiency';
@@ -51,6 +53,7 @@ export class IntermissionNavigation extends MenuHistory<IntermissionRoute>{
  sync(w:World){const key=[w.runId,w.phase,w.rewardRound,w.expedition.draftWindow].join(':');if(key!==this.context){this.context=key;this.evolutionFacility=0;this.variant=null;this.page=0;this.reset();}}
 }
 const cost=(m:number,g:number)=>`${m} 矿${g?' / '+g+' 气':''}`;
+const waivedBranchPurchase='免单购买';
 const effect=(r:Reward)=>(r as ExpeditionReward).expeditionEffect;
 const family=(r:Reward)=>{const e=effect(r);return e&&'family' in e?e.family:undefined;};
 const qualityList:Rarity[]=['white','green','blue','purple','orange'];
@@ -69,6 +72,12 @@ export function offerView(w:World,r:Reward):CardView{
  if(e&&'cardId' in e){
   const card=buildCard(e.cardId);
   if(card&&card.purchase!=='node'&&card.purchase!=='orange')base.ordinaryBranch=buildCardBranch(e.cardId);
+ }
+ if(base.ordinaryBranch&&w.phase==='reward'&&w.rewardRound==='random'&&w.rewards.includes(r)){
+  const quote=r as ExpeditionReward;
+  const {minerals,gas}=r.sold?quote.purchaseReceipt??r:w.expedition.freePurchasesRemaining>0?{minerals:0,gas:0}:equipmentPurchasePrice(w,r);
+  Object.assign(base,{minerals,gas,free:false,short:!r.sold&&(w.wallet.minerals<minerals||w.wallet.gas<gas)});
+  if(!r.sold&&minerals===0&&gas===0)base.label=waivedBranchPurchase;
  }
  if(e?.kind==='zergSwarm'){const c=ZERG_SWARM_BY_ID[e.cardId],copy=swarmCardCopy(c.short);Object.assign(base,{zergSwarmId:c.id,name:c.name,kicker:'虫群增殖',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',rank:e.expectedRank+1});}
  if(e?.kind==='psionic'){const c=PSIONIC_BY_ID[e.cardId];Object.assign(base,{psionicId:c.id,ordinaryBranch:c.branch,name:c.name,kicker:'灵能掌控',stat:c.brief,detail:c.detail,art:'support',rank:e.expectedRank+1});}
@@ -133,7 +142,7 @@ export function catalogueCards(w:World):readonly CatalogueCard[]{if(catalogueDef
   result.push({id:c.id,zergSwarmId:c.id,race:'zerg',rarity:c.quality,name:c.name,kicker:'虫群增殖',flavour:'',stat:copy.brief,detail:copy.detail,art:'support',icon:'tech.attack',group:'support',minerals:c.price[0],gas:c.price[1]});
  }
  for(const c of DOOMSDAY_CARDS)result.push({id:'terran:doomsday.'+c.id,doomsdayId:c.id,race:'terran',group:'support',rarity:c.quality,name:c.name,kicker:c.purchase==='node'?'末日兵器 · 紫色节点':c.purchase==='orange'?'末日兵器 · 橙色节点':c.quality==='purple'?'末日兵器 · 普通紫卡':'末日兵器',flavour:'',stat:DOOMSDAY_BRIEF[c.id],detail:DOOMSDAY_DETAIL[c.id],icon:'tech.attack',art:'support',minerals:c.price[0],gas:c.price[1],free:c.purchase==='node'||c.purchase==='orange'});
- for(const c of ARMED_CARDS)result.push({id:'terran:armed.'+c.id,armedId:c.id,race:'terran',group:'support',rarity:c.quality,name:c.name,kicker:c.id.startsWith('N')?'武装支援 · 紫色节点':c.id.startsWith('O')?'武装支援 · 橙色节点':c.quality==='purple'?'武装支援 · 普通紫卡':'武装支援',flavour:'',stat:c.brief,detail:armedDetail(c)+(c.purchase==='node'?'\n本分支每3点免费三选一，首次领取确定主分支。':c.purchase==='orange'?'\n领满三个紫节点后，主分支再积3点，免费选一个橙节点。':''),icon:'tech.attack',art:'support',minerals:c.price[0],gas:c.price[1],free:c.purchase==='node'||c.purchase==='orange'});
+ for(const c of ARMED_CARDS)result.push({id:'terran:armed.'+c.id,armedId:c.id,race:'terran',group:'support',rarity:c.quality,name:c.name,kicker:c.id.startsWith('N')?'武装支援 · 紫色节点':c.id.startsWith('O')?'武装支援 · 橙色节点':c.quality==='purple'?'武装支援 · 普通紫卡':'武装支援',flavour:'',stat:c.brief,detail:armedDetail(c)+(c.purchase==='node'?`\n紫节点免费三选一，率先达到 ${ARMED_RULES.nodeEvery} 点的分支锁定为主分支。`:c.purchase==='orange'?'\n领满三个紫节点后，主分支再积3点，免费选一个橙节点。':''),icon:'tech.attack',art:'support',minerals:c.price[0],gas:c.price[1],free:c.purchase==='node'||c.purchase==='orange'});
  for(const c of result){const id=c.id.slice(c.id.indexOf(':')+1),meta=c.group==='elite'?null:CARD_PRESENTATION.find(p=>p.race===c.race&&(c.group==='hero'?p.heroId===id&&p.rank===1:c.group==='ordinary'?p.subtype==='unlock'&&p.family===c.identity:p.sourceId===id));if(meta){c.flavour=gameText(meta.flavour);c.kicker=gameText(meta.kicker);c.art=meta.art;c.icon=meta.icon;}if(c.group==='hero')c.kicker='英雄';c.stat=gameText(c.stat);c.detail=gameText(c.detail);}
  catalogueDefinitionCache=result;return result;
 }
@@ -160,13 +169,30 @@ function developmentTargetSelector(w:World,r:Reward){
  return '<label class="wb-target-label">目标孵化场<select data-development-target data-offer-id="'+esc(r.offerId)+'">'+evolutionTargets(b,d.id).map(g=>'<option value="'+g.ids[0]+'">孵化场 '+g.ids[0]+' · '+(g.directions.map(d=>d==='ground'?'地面':'天空').join(' / ')||'基础')+'</option>').join('')+'</select></label>';
 }
 export function renderIntermission(w:World,saveUI:string,nav:IntermissionNavigation,placement?:PlacementDraft,equipmentUI=false){
- const nodes=armedNodeViews(w);const swarmHeroes=nodes.some(n=>n.id.endsWith(':ZSW-O01')||n.id.endsWith(':EVO-O02'))&&w.heroes.size>1?`<label>选择英雄 <select data-swarm-hero><option value="">选择英雄</option>${[...w.heroes.keys()].map(id=>`<option value="${esc(id)}">${esc(HEROES[id].name)}</option>`).join('')}</select></label>`:'';if(nodes.length)return `<div class="reward-screen formal-intermission" data-ui-route="armed-node"><section class="intermission-screen"><header class="im-heading"><div class="im-title"><h1>选择${nodes[0].rarity==='orange'?'橙色':'紫色'}节点</h1></div></header><div class="im-choice-grid">${nodes.map((c,i)=>referenceCard(c,i)).join('')}</div><footer class="im-footer">免费三选一，选择后继续${swarmHeroes}</footer>${saveUI}</section></div>`;
+ const node=pendingBuildChoice(w);
+ if(node){
+  const cards=armedNodeViews(w,node);
+  const swarmHeroes=node.offers.some(id=>id==='ZSW-O01'||id==='EVO-O02')&&w.heroes.size>1?`<label>选择英雄 <select data-swarm-hero><option value="">选择英雄</option>${[...w.heroes.keys()].map(id=>`<option value="${esc(id)}">${esc(HEROES[id].name)}</option>`).join('')}</select></label>`:'';
+  return `<div class="reward-screen formal-intermission" data-ui-route="armed-node"><section class="intermission-screen"><header class="im-heading"><div class="im-title"><h1>选择${cards[0].rarity==='orange'?'橙色':'紫色'}节点奖励</h1></div></header><div class="im-choice-grid">${cards.map((c,i)=>referenceCard(c,i)).join('')}</div><footer class="im-footer">${node.at} 点解锁 · 免费三选一 · 领取不增加构筑进度${swarmHeroes}</footer>${saveUI}</section></div>`;
+ }
  const route=nav.current,building=w.rewardRound==='building',direction=w.expedition.developmentDirection;
  const heading=(name:string,step=building?1:2)=>`<header class="im-heading"><div class="im-title">${button(glyph(nav.depth?'back':'gear'),nav.depth?'ui-back':'settings','im-back',`aria-label="${nav.depth?'返回上级':'打开设置'}"`)}<div><span class="im-eyebrow">${w.endlessEntry?'无尽入场':w.endless?'无尽 '+w.endless.round:'第 '+w.stage+' 关完成'} · ${RACE_NAMES[w.expedition.race]}</span><h1>${name}</h1></div></div><div class="im-wallet" aria-label="现有资源">${money(w.wallet.minerals,w.wallet.gas)}</div></header><nav class="im-steps" aria-label="关间整备"><span ${step===1?'aria-current="step"':''}><b>${step>1?glyph('check'):'01'}</b>基地建设</span><i></i><span ${step===2?'aria-current="step"':''}><b>02</b>战备补给</span><i></i><span><b>03</b>返回前线</span></nav>`;
  const tools=`<nav class="pause-actions" aria-label="整备服务">${(['production','rest','contracts'] as const).map(page=>button(({production:'生产',rest:'休整',contracts:'精锐',catalog:'图鉴'})[page],'ui-page','text-button',`data-page="${page}"`)).join('')}${button(glyph('gear')+' 操作与画面','settings','text-button','aria-label="打开设置"')}${w.endlessEntry?button('返回撤离选择','endless-back','text-button'):''}</nav>`;
  const root=()=>`${heading(building?'基地建设':'战备补给')}${progressStrip(equipmentUI)}${building?`<div class="im-direction" role="group" aria-label="发展方向">${Object.entries(PRODUCTION_LINES).filter(([,l])=>l.race===w.expedition.race).map(([id,l])=>`<button data-action="development-direction" data-line="${id}" aria-pressed="${direction===id}">${image('unit.'+l.families[0])}<span>${l.name}</span></button>`).join('')}${w.expedition.race==='zerg'?button('孵化场进化','ui-evolution','small'):''}<span class="im-status">${direction?'选择一项':'选择发展方向'}</span></div>`:`<div class="im-caption">${w.expedition.eliteContracts.length?button('精英特约','ui-page','small',`data-page="contracts"`):''}</div>`}<div class="im-choice-grid" id="reward-cards" aria-label="${building?'发展':'商店'}选项">${w.rewards.map((r,i)=>referenceCard(offerView(w,r),i)).join('')||(buildingViewState(w)?renderBuildingPrerequisite(buildingViewState(w)!):'<p class="im-empty">建筑模块需要新建对局。</p>')}</div><footer class="im-footer reward-actions stage-navigation">${w.endlessEntry?button('返回撤离选择','endless-back','text-button'):''}<div class="im-refresh">${button(glyph('refresh')+' 刷新','reroll','secondary',building&&!direction||!Number.isFinite(w.rerollCost())||w.wallet.minerals<w.rerollCost()?'disabled':'')}<span class="wb-refresh-cost" role="img" aria-label="刷新消耗${Number.isFinite(w.rerollCost())?w.rerollCost():0}水晶">${Number.isFinite(w.rerollCost())?money(w.rerollCost()):'—'}</span>${Number.isFinite(w.rerollCost())&&w.wallet.minerals<w.rerollCost()?'<small class="purchase-shortfall">资源不足</small>':''}</div>${w.canExtractEquipment?button('撤离','extract','secondary'):''}${button((building?'前往补给':w.endlessEntry?'进入无尽':w.endless?'下一轮':'返回前线')+' '+glyph('next'),'skip','primary')}</footer>`;
  let content='',layer='';
- if(route.page==='root'||route.page==='menu'||route.page==='offer'||route.page==='elite'||route.page==='contract'||route.page==='evolution'){content=root();if(route.page==='evolution')layer=renderHatcheryEvolution(w,nav.evolutionFacility);else if(route.page==='menu')layer=modal('基地整备','',tools,'pause-modal',button('返回补给','ui-back','primary'));else if(route.page==='offer'){const r=w.rewards.find(r=>r.offerId===route.id);if(r){const e=effect(r);layer=e?.kind==='elite'?eliteChoices(w,e.family,r.offerId,nav,false,r):modal(gameText(r.name),offerView(w,r).kicker,referenceCardDetail(offerView(w,r))+developmentTargetSelector(w,r)+(!r.sold&&(w.wallet.minerals<r.minerals||w.wallet.gas<r.gas)?'<small class="purchase-shortfall">资源不足</small>':''),'im-detail-dialog',button('返回','ui-back','secondary')+button(r.sold?'已获得':'确认选择',e?.kind==='development'?'development-purchase':'reward','primary',`data-id="${esc(r.offerId)}" data-window="${esc(w.draftWindowKey)}" data-revision="${w.expedition.shopRevision}" ${w.canChooseReward(r)?'':'disabled'}`));}}
+ if(route.page==='root'||route.page==='menu'||route.page==='offer'||route.page==='elite'||route.page==='contract'||route.page==='evolution'){content=root();if(route.page==='evolution')layer=renderHatcheryEvolution(w,nav.evolutionFacility);else if(route.page==='menu')layer=modal('基地整备','',tools,'pause-modal',button('返回补给','ui-back','primary'));else if(route.page==='offer'){
+   const r=w.rewards.find(r=>r.offerId===route.id);
+   if(r){
+    const e=effect(r);
+    if(e?.kind==='elite')layer=eliteChoices(w,e.family,r.offerId,nav,false,r);
+    else {
+     const view=offerView(w,r);
+     const short=view.ordinaryBranch?view.short:!r.sold&&(w.wallet.minerals<r.minerals||w.wallet.gas<r.gas);
+     const label=r.sold?'已获得':view.label===waivedBranchPurchase?waivedBranchPurchase:'确认选择';
+     layer=modal(gameText(r.name),view.kicker,referenceCardDetail(view)+developmentTargetSelector(w,r)+(short?'<small class="purchase-shortfall">资源不足</small>':''),'im-detail-dialog',button('返回','ui-back','secondary')+button(label,e?.kind==='development'?'development-purchase':'reward','primary',`data-id="${esc(r.offerId)}" data-window="${esc(w.draftWindowKey)}" data-revision="${w.expedition.shopRevision}" ${w.canChooseReward(r)?'':'disabled'}`));
+    }
+   }
+  }
   else if(route.page==='contract'){const c=w.expedition.eliteContracts.find(c=>c.id===route.id);if(c)layer=eliteChoices(w,c.family,c.id,nav,true);}
   else if(route.page==='elite'){const e=ELITES[route.variant],r=w.rewards.find(r=>r.offerId===route.id);layer=modal(e.name,'精锐',referenceCardDetail({...offerView(w,r??w.rewards[0]),id:e.id,name:e.name,identity:e.id,detail:gameText(e.description)}),'im-detail-dialog',button('返回','ui-back','primary'));}}
  else if(route.page==='catalog'||route.page==='catalog-detail'){content=library(w,nav);if(route.page==='catalog-detail'){const c=catalogueCards(w).find(c=>c.id===route.id||c.id===w.expedition.race+':'+route.id);if(c)layer=modal(c.name,c.kicker,referenceCardDetail(c),'im-detail-dialog',button('返回图鉴','ui-back','primary'));}}
@@ -177,4 +203,4 @@ export function renderIntermission(w:World,saveUI:string,nav:IntermissionNavigat
  else if(route.page==='contracts')content=`${heading('精英特约')}<div class="im-choice-grid">${w.expedition.eliteContracts.map((c,i)=>referenceCard({id:c.id,race:w.expedition.race,rarity:'purple',name:SC2_UNITS[c.family].zh,kicker:'精英特约',flavour:'专属战法，守住火线。',stat:'挑选本兵种精锐',detail:'',identity:c.family,icon:'unit.'+c.family,art:'elite',bodies:c.family==='zergling'?2:1,minerals:c.minerals,gas:c.gas,sold:c.purchased,reason:!c.purchased&&(w.wallet.minerals<c.minerals||w.wallet.gas<c.gas)?'资源不足':undefined,action:'ui-contract',detailAction:'ui-contract',label:c.purchased?'已获得':'挑选精锐',attrs:`data-id="${c.id}"`},i)).join('')||'<p class="im-empty">本轮没有精英特约。</p>'}</div><footer class="im-footer">${button('返回补给','ui-back','primary')}</footer>`;
  return `<div class="reward-screen formal-intermission" data-ui-route="${route.page}"><section class="intermission-screen">${content}${saveUI}</section>${layer}</div>`;
 }
-import {ARMED_CARDS,ARMED_CARD_BY_ID,armedDetail} from '../../data/terran-armed-support';
+import {ARMED_CARDS,ARMED_CARD_BY_ID,ARMED_RULES,armedDetail} from '../../data/terran-armed-support';
