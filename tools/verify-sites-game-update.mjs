@@ -83,6 +83,21 @@ page.on('response', r=>{
 });
 page.setDefaultTimeout(180000);
 const action = a => page.locator('[data-action="'+a+'"]:visible').first();
+async function waitForOpening(home,retry) {
+  const hardEnd=Date.now()+20*60000;
+  let lastChange=Date.now(), lastKey;
+  while(Date.now()<hardEnd && Date.now()-lastChange<150000) {
+    if(await home.isVisible())return 'home';
+    if(await retry.isVisible())return 'retry';
+    const key=await page.evaluate(()=>[
+      document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'),
+      document.body?.innerText?.replace(/\s+/g,' ').trim().slice(0,180),
+    ].join('|')).catch(()=>null);
+    if(key && key!==lastKey){lastKey=key;lastChange=Date.now();}
+    await page.waitForTimeout(750);
+  }
+  throw Error('Public menu made no visible progress or exceeded its total verification window: '+lastKey);
+}
 async function publicRelease() {
   const url = new URL('/web-release.json', origin).href;
   for (let attempt = 1; ; attempt++) {
@@ -147,8 +162,7 @@ async function verifyPublicGame() {
   assert.equal(doc.status(),200);
   const home = action('menu-new');
   const startupRetry = page.locator('#interface .pack-loading button:visible').filter({hasText:'重试'});
-  await home.or(startupRetry).first().waitFor({timeout:360000});
-  const retriedStartup = await startupRetry.isVisible();
+  const retriedStartup = await waitForOpening(home,startupRetry)==='retry';
   if (retriedStartup) {
     console.log('The public launcher offered a retry before the title');
     if (localFault) {
@@ -156,9 +170,11 @@ async function verifyPublicGame() {
       allowMenuPack=true;
     }
     await startupRetry.click();
+    await startupRetry.waitFor({state:'hidden',timeout:20000});
+    assert.equal(await waitForOpening(home,startupRetry),'home','Startup failed again after the player retry');
   }
   if (localFault) assert(retriedStartup,'Expected the actual startup retry button after the injected disconnects');
-  await home.click({trial:true,timeout:360000});
+  await home.click({trial:true,timeout:15000});
   assert.equal(await page.locator('meta[name="sc2-app-build"]').getAttribute('content'),expectedApp);
   const worker = await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL);
   assert.equal(new URL(worker).pathname,'/'+(release.packedWorker??'sites-sw.js'));
@@ -280,7 +296,8 @@ try {
     const trace = await transport();
     await fs.writeFile(path.join(root,'pack-transfer-diagnostic.json'),JSON.stringify(trace));
     console.log('Public pack transfer',JSON.stringify({workers:trace.workers, transfers:trace.transfers, completed:trace.completed,
-      failed:trace.wireFailures.filter(row=>row.error), notices:trace.notices.filter(n=>n.kind==='boundary'),issues:trace.issues}));
+      failed:trace.wireFailures.filter(row=>row.error), program:trace.program, startupWarnings:trace.startupWarnings,
+      notices:trace.notices.filter(n=>n.kind==='boundary'),issues:trace.issues}));
   }
   await context.close();
   if (localHost) await localHost.close();

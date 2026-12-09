@@ -1,7 +1,10 @@
 // Observe the existing Service Worker's deadlines and Chrome's actual network byte events.
 // The game keeps its normal request, cache, body reader and cancellation paths.
 export async function observePackedTransport(context, origin) {
-  const workers = new Set(), notices = [], rows = new Map(), issues = [];
+  const workers = new Set(), notices = [], rows = new Map(), issues = [], startupWarnings=[];
+  const page=context.pages()[0];
+  const pageWire=await context.newCDPSession(page);
+  page.on('console',message=>{if(message.text().startsWith('Game startup attempt failed'))startupWarnings.push(message.text());});
   const browser = context.browser();
   if (!browser) throw Error('Persistent Chrome did not expose its browser');
   const session = await browser.newBrowserCDPSession();
@@ -29,23 +32,32 @@ export async function observePackedTransport(context, origin) {
     if (!v) { if(event.error) issues.push(event.error.message); return; }
     if(event.method==='Runtime.consoleAPICalled' && v.args?.[0]?.value==='packed-wire-qa')
       notices.push(JSON.parse(v.args[1].value));
+    recordNetwork(sessionId,event.method,v);
+  });
+  function recordNetwork(sessionId,method,v) {
     const key=sessionId+'/'+v.requestId;
-    if(event.method==='Network.requestWillBeSent'){
+    if(method==='Network.requestWillBeSent'){
       const u=new URL(v.request.url);
-      if (u.origin===origin && /^\/assets\/(?:bundle-|gpu-textures-)/.test(u.pathname))
-        rows.set(key,{pack:u.pathname.split('/').at(-1),start:v.timestamp,wall:v.wallTime,bytes:0,events:0});
+      const relevant=sessionId==='page' ? /\/sc2-entry\.[a-f0-9]+\.js\.gz$/.test(u.pathname)
+        : /^\/assets\/(?:bundle-|gpu-textures-)/.test(u.pathname);
+      if (u.origin===origin && relevant)
+        rows.set(key,{kind:sessionId==='page'?'program':'pack',pack:u.pathname.split('/').at(-1),start:v.timestamp,wall:v.wallTime,bytes:0,events:0});
       return;
     }
     const r=rows.get(key);
     if(!r) return;
     const sec=Math.round((v.timestamp-r.start)*1000)/1000;
-    if(event.method==='Network.responseReceived') {r.status=v.response.status;r.headersAt=sec;r.protocol=v.response.protocol;}
-    if(event.method==='Network.dataReceived') {
+    if(method==='Network.responseReceived') {r.status=v.response.status;r.headersAt=sec;r.protocol=v.response.protocol;}
+    if(method==='Network.dataReceived') {
       if(v.dataLength>0){r.firstDataAt??=sec;r.lastDataAt=sec;r.bytes+=v.dataLength;r.events++;}
     }
-    if(event.method==='Network.loadingFinished') {r.finishedAt=sec;r.encoded=v.encodedDataLength;}
-    if(event.method==='Network.loadingFailed') {r.failedAt=sec;r.error=v.errorText;r.canceled=v.canceled;}
-  });
+    if(method==='Network.loadingFinished') {r.finishedAt=sec;r.encoded=v.encodedDataLength;}
+    if(method==='Network.loadingFailed') {r.failedAt=sec;r.error=v.errorText;r.canceled=v.canceled;}
+  }
+  for(const method of ['requestWillBeSent','responseReceived','dataReceived','loadingFinished','loadingFailed']){
+    pageWire.on('Network.'+method,v=>recordNetwork('page','Network.'+method,v));
+  }
+  await pageWire.send('Network.enable');
   const install = async worker => {
     if(!worker.url().startsWith(origin + '/')||workers.has(worker)) return;
     workers.add(worker);
@@ -104,10 +116,11 @@ export async function observePackedTransport(context, origin) {
       for(const item of local) if(!notices.some(v=>v.kind===item.kind && v.at===item.at && v.pack===item.pack && v.label===item.label))
         notices.push(item);
     }
-    const transfers=[...rows.values()];
+    const transfers=[...rows.values()].filter(row=>row.kind==='pack');
     const relevant=transfers.filter(r=>r.error||r.status>=400||r.finishedAt>=35);
     await session.detach().catch(()=>{});
+    await pageWire.detach().catch(()=>{});
     return {workers:workers.size,transfers:transfers.length,completed:transfers.filter(r=>r.finishedAt!==undefined).length,
-      wireFailures:relevant,notices,issues};
+      wireFailures:relevant,program:[...rows.values()].filter(row=>row.kind==='program'),startupWarnings,notices,issues};
   };
 }
