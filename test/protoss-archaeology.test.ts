@@ -9,7 +9,7 @@ import {World} from '../src/simulation/world';
 import {ARC_CARDS,type ArcId} from '../src/data/protoss-archaeology';
 import {applyUnity} from '../src/simulation/progression/unity-acquisition';
 import {applyArc} from '../src/simulation/progression/archaeology-acquisition';
-import {arcArmor} from '../src/simulation/combat/archaeology-fields';
+import {arcArmor,tickArc} from '../src/simulation/combat/archaeology-fields';
 import {migrateRun} from '../src/simulation/persistence/run-snapshot';
 function arena(){
  const w=new World({race:'protoss',initial:[],waves:false,obstacles:[],sandbox:true});w.start();w.entities.clear();w.pods=[];
@@ -82,7 +82,7 @@ test('all 180 trial settings enter a live World, survive a checkpoint and retain
   for(const u of w.entities.values())assert.ok(Number.isFinite(u.hp)&&Number.isFinite(u.x)&&Number.isFinite(u.weaponDamage),card.id+' '+u.unitType);
  }
 });
-test('old carrier uses four real fighters with independent free rebuild, fort dies for the rest of the stage',()=>{
+test('carrier rebuilds its fighters, while a destroyed fort waits for the next stage with all three oranges',()=>{
  for(const id of ['ARC-N02','ARC-O01'] as const){
   const w=scenario({id,rank:1,cargo:'empty'}).world;w.advance(.2);
   const kind=id==='ARC-O01'?'fort':'carrier',s=w.expedition.archaeology!,job=s.independent[kind]!,u=w.entities.get(job.id)!;assert.equal(u.arcIndependent,kind);
@@ -91,6 +91,15 @@ test('old carrier uses four real fighters with independent free rebuild, fort di
    assert.equal(fighters().length,4);assert.equal(fighters()[0].hp,60);const minerals=w.wallet.minerals;
    fighters()[0].hp=0;w.advance(3.8);assert.equal(fighters().length,3);
    const snap=w.captureRun();w.restoreRun(snap);w.paused=false;w.advance(.35);assert.equal(fighters().length,4);assert.equal(w.wallet.minerals,minerals);
-  }else{u.hp=0;w.advance(.5);assert.equal(w.expedition.archaeology!.independent.fort?.id,u.id);assert.equal([...w.entities.values()].filter(v=>v.arcIndependent==='fort'&&v.hp>0).length,0);}
+  }else{
+   assert.ok(applyArc(w,'ARC-O02'));assert.ok(applyArc(w,'ARC-O03'));
+   w.expireUnit(u);w.restoreRun(w.captureRun());w.paused=false;
+   tickArc(w);
+   assert.equal(w.expedition.archaeology!.independent.fort?.id,u.id);
+   assert.equal(w.allies().filter(v=>v.arcIndependent==='fort'&&v.hp>0).length,0);
+   w.stage++;tickArc(w);
+   assert.notEqual(w.expedition.archaeology!.independent.fort?.id,u.id);
+   assert.equal(w.allies().filter(v=>v.arcIndependent==='fort'&&v.hp>0).length,1);
+  }
  }
 });

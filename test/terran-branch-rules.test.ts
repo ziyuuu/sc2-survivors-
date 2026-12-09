@@ -7,6 +7,7 @@ import {pendingBuildChoice} from '../src/simulation/combat/armed-support';
 import {buildCardBranch,type BuildBranch,type BuildCardId} from '../src/simulation/progression/build-progress';
 import {terranShelf,TERRAN_PATHS} from '../tools/qa-terran-budget.mts';
 import {writeArchive,readArchive} from '../src/persistence/archive';
+import {catalogueCards,IntermissionNavigation,renderIntermission} from '../src/ui/presentation/intermission';
 
 const branches:BuildBranch[]=['armed','doomsday','bio'];
 const starts:Record<BuildBranch,BuildCardId[]>={armed:['W01','W04','G01'],doomsday:['M-W01','M-W05','M-G01'],bio:['BIO-W01','BIO-W02','BIO-W03']};
@@ -21,6 +22,33 @@ test('a new run has no selected branch and no ordinary branch purple cards',()=>
  const w=make();assert.equal(w.expedition.build!.main,null);assert.deepEqual(w.expedition.build!.counts,{});
  assert.deepEqual(allWeights(w).filter(c=>c.rarity==='purple'&&branches.some(b=>c.id.startsWith(prefix[b]))),[]);
  assert.ok(allWeights(w).some(c=>c.rarity==='purple'&&!branches.some(b=>c.id.startsWith(prefix[b]))));
+});
+
+test('orange reward panel names the remaining choices at twelve, fifteen and eighteen points',()=>{
+ const w=make(),nav=new IntermissionNavigation();
+ const upgrades:BuildCardId[]=['BIO-G02','BIO-G03','BIO-G06'];
+ const purchases=[...TERRAN_PATHS.bio,...upgrades,...upgrades];
+ const labels=new Map([[12,'免费三选一'],[15,'免费二选一'],[18,'免费领取']]);
+ const held=new Set<BuildCardId>();
+ for(const id of purchases){
+  buy(w,id);
+  const m=pendingBuildChoice(w);
+  if(!m)continue;
+  if(m.at<12){claim(w);continue;}
+  const screen=renderIntermission(w,'',nav);
+  assert.match(screen,/<h1>选择橙色节点奖励<\/h1>/);
+  const footer=screen.match(/<footer class="im-footer">([^<]*)/)?.[1]??'';
+  assert.ok(footer.includes(labels.get(m.at)!),footer);
+  assert.ok(footer.includes('每种橙卡限领一张'),footer);
+  assert.equal(m.offers.length,3-held.size);
+  assert.ok(m.offers.every(option=>!held.has(option)));
+  const choice=m.offers[0];
+  assert.ok(w.claimBuildChoice(m.id,w.expedition.shopRevision,choice));
+  held.add(choice);
+ }
+ assert.equal(held.size,3);
+ const entry=catalogueCards(w).find(c=>c.armedId==='O01');
+ assert.match(entry?.detail??'',/每种橙卡限领[1一]张/);
 });
 for(const branch of branches)test(`${branch}: third effective purchase locks immediately, mandatory node survives archive`,()=>{
  const w=make();for(const id of starts[branch].slice(0,2))buy(w,id);assert.equal(w.expedition.build!.main,null);

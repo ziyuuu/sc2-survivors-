@@ -7,6 +7,7 @@ import type {World} from '../world';
 import type {Entity} from '../types';
 import {swarmUnlocked} from '../combat/zerg-swarm-state';
 import {evolutionState,rank,value,evEvent,evoBody} from '../combat/evolution-state';
+import {hasOrangeRank,isOrangeShort} from '../combat/orange-maturation';
 import {geneTotals,mergeGenes,incrementProfile,sealBirth,deposit,type GeneProfile,type GeneAttribute} from '../combat/evolution-genes';
 import {eligible,receiveGenes,snapshotGenes,updateTemplate} from '../combat/evolution-members';
 import {addBuildProgress,ordinaryBuildCardAllowed} from './build-progress';
@@ -91,7 +92,6 @@ export function applyEvolution(w:World,id:EvolutionId,offerId?:string,hero?:Hero
  if(!evolutionReady(w,id))return false;
  const s=w.expedition.evolution??=evolutionState(),card=EVOLUTION_BY_ID[id],old=rank(s,card.short),level=old+1;
  if(level>card.maxRank||offerId&&(!evolutionLegal(w,id)||s.purchases.some(p=>p.offerId===offerId)))return false;
- if(card.purchase==='orange'&&(Object.keys(s.ranks).some(k=>k.startsWith('EVO-O'))||w.expedition.build?.orange))return false;
  if(id==='EVO-O02'){hero??=w.heroes.size===1?[...w.heroes.keys()][0]:undefined;if(!hero||!w.heroes.has(hero))return false;}
  if(needsDonor(id)){
   const sel=s.selection;if(!sel||sel.revision!==w.expedition.shopRevision||!donorChoices(w,id).some(c=>c.family===sel.family&&c.body===sel.body))return false;
@@ -106,6 +106,7 @@ export function applyEvolution(w:World,id:EvolutionId,offerId?:string,hero?:Hero
   w.expedition.tech['evolution.banned.'+family]=1;s.banned.push(family);s.digestion.push({family,source:src,genes,elapsed:0,duration:({B02:[90,75,60],P04:[75,60,45],N04:[60,50,40]})[src][level-1]});delete s.selection;
  }
  if(!Object.keys(s.ranks).length)s.rng=(s.rng^(w.runConfig?.seed??w.contentSeed))>>>0;
+ if(isOrangeShort(card.short)&&hasOrangeRank(s.ranks,'EVO-'))(s.orangeStarts??={})[card.short]=s.orangeClock;
  s.ranks[id]=level;
  if(id==='EVO-O01'||id==='EVO-O03'){const family=id==='EVO-O01'?'evolution_queen':'evolution_xenomorph';w.expedition.tech['unlock.'+family]=1;
   const home=w.expedition.building?.groups.find(g=>g.kind==='hatchery');if(home&&home.outputs.length<2){if(!home.outputs.includes(family))home.outputs.push(family);home.enabled=true;(home.enabledFamilies??={})[family]=true;}}

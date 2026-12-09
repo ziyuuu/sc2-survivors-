@@ -89,8 +89,10 @@ test('P04 II nominates one real hero, removes 36 points and charges 24 for a 60-
  const {w,allies:[u,v],hit}=squad();applyUnity(w,'UNI-P04');applyUnity(w,'UNI-P04');
  v.heroId='artanis';v.shield=50;hit(100);assert.equal(u.hp,160);assert.equal(v.shield,26);assert.equal(v.hp,200);
 });
-test('O03 freezes a sweep, saves the spent targets, and never emits another copy after import',()=>{
- const {w,allies,enemy}=squad();applyUnity(w,'UNI-O03');enemy.hp=enemy.maxHp=30000;
+test('O03 freezes its sweep across a save with all three oranges and never repeats a spent target',()=>{
+ const {w,allies,enemy}=squad();
+ for(const id of ['UNI-O03','UNI-O01','UNI-O02'] as const)assert.ok(applyUnity(w,id));
+ enemy.hp=enemy.maxHp=30000;
  for(const v of [...allies,enemy]){v.stoppedUntil=999;v.nextShotAt=999;v.thinkAt=999;}
  w.advance(.5);assert.ok(w.expedition.unity!.beam);const save=w.captureRun();
  const trace=()=>{w.advance(1.5);return {hp:w.entities.get(enemy.id)!.hp,ends:w.expedition.unity!.beam?.sample};};

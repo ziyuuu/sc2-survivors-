@@ -10,16 +10,17 @@ import {expeditionWeaponUpgrade,sourceDetails,talentModifiers} from './expeditio
 import {equippedItems} from '../starship/inventory';
 import {identityFactors,itemValues,rankEquipmentBonus} from '../starship/attributes';
 import {emptyTotals,deposit,type GeneProfile} from './evolution-genes';
+import {maturity} from './evolution-state';
 export function permanentPanel(w:World,u:Entity){
  const data=SC2_UNITS[u.unitType],t=talentModifiers(w,u),elite=isZergEliteId(u.eliteId)?u.eliteId:null,r=elite?zergEliteGrowth(elite,u.rank):rankStats(u.rank),scale=isZergSixFamily(u.unitType)?1:PLAYER_COMBAT_FACTOR;
  const n=emptyTotals(),tech=w.expedition.tech,defense=familyResearchLevel(tech,u.unitType,'defense');
  n.health=(data.maxHp+(u.unitType==='baneling'&&tech.bane_speed?5:0))*r.health*(1+(t.maxHpPct??0))*scale;
  n.attack=((u.unitType==='swarm_host'?SC2_UNITS.zerg_locust.attackDamage:data.attackDamage)+expeditionWeaponUpgrade(w,u).damage)*r.damage*(1+(t.weaponDamagePct??0))*scale;
  n.armor=((data.armor+r.armor+defense)*(1+(t.armorPct??0))+(t.armorFlat??0))*scale+(elite?zergEliteArmor(elite,u.rank):0);
- if(u.unitType==='evolution_queen'){const i=Number(w.expedition.evolution!.orangeClock>=120)+Number(w.expedition.evolution!.orangeClock>=240);n.attack=[1440,1800,2160][i];n.health=[14400,18000,21600][i];n.armor=14;}
+ if(u.unitType==='evolution_queen'){const i=maturity(w.expedition.evolution!,'O01')-1;n.attack=[1440,1800,2160][i];n.health=[14400,18000,21600][i];n.armor=14;}
  n.regen=sourceDetails(u.unitType).lifeRegen*FASTER+n.health*(t.regenMaxHpPerSecond??0);
  if(u.unitType==='evolution_xenomorph'){
-  const stage=w.expedition.evolution!.orangeClock,level=Number(stage>=120)+Number(stage>=240),base=SC2_UNITS.hydralisk,g=rankStats(5);
+  const level=maturity(w.expedition.evolution!,'O03')-1,base=SC2_UNITS.hydralisk,g=rankStats(5);
   n.attack=base.attackDamage*g.damage*PLAYER_COMBAT_FACTOR*[1,1.2,1.4][level];n.health=base.maxHp*g.health*PLAYER_COMBAT_FACTOR*[1.2,1.5,1.8][level];n.armor=(base.armor+g.armor)*PLAYER_COMBAT_FACTOR+4+2*level;
  }
  return n;

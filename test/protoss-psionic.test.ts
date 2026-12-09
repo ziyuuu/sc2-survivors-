@@ -127,8 +127,11 @@ test('orange maturity starts at receipt and personal shield bonuses follow their
  s.active+=120;assert.equal(rank(w,'O03'),2);receiver.shield=0;assert.equal(shield(w,receiver,10,'natural',source),10);
 });
 
-test('maturity II quantum blades keep live contact slots and approach routes across an exported checkpoint',()=>{
- const w=field('PSI-O01',2);w.advance(1);
+test('maturity II quantum blades keep contact slots and routes across an exported three-orange checkpoint',()=>{
+ const w=field('PSI-O01',2);
+ assert.ok(applyPsionic(w,'PSI-O02'));assert.ok(applyPsionic(w,'PSI-O03'));
+ assert.deepEqual([rank(w,'O01'),rank(w,'O02'),rank(w,'O03')],[2,1,1]);
+ w.advance(1);
  const snapshot=w.captureRun(),nav=snapshot.state.expedition.psionic!.navigation;
  assert.ok(nav&&nav.contacts.reservations.length>0);
  const run=readArchive(writeArchive({profile:w.permanentProfile.exportJSON(),run:snapshot})).bundle.run!;

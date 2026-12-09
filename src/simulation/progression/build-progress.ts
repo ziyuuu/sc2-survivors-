@@ -18,11 +18,30 @@ export type ArmedId=ArmedCard['id'];
 export type BuildCardId=ArmedId|DoomsdayId|BioId|ZswCardId|EvolutionId|PlagueId|PsionicId|UnityId|ArcId;
 export type BuildBranch='armed'|'doomsday'|'bio'|'zerg-swarm'|'zerg-evolution'|'zerg-plague'|'protoss-psionic'|'protoss-unity'|'protoss-archaeology';
 export interface BuildMilestone {id:string;branch:BuildBranch;at:number;offers:BuildCardId[];claimed:BuildCardId|null;deferredWindow?:number}
-export interface BuildProgress {counts:Partial<Record<BuildBranch,number>>;main:BuildBranch|null;milestones:BuildMilestone[];orangeAt?:number;orange:BuildCardId|null}
+export interface BuildProgress {counts:Partial<Record<BuildBranch,number>>;main:BuildBranch|null;milestones:BuildMilestone[];orangeAt?:number;orange:BuildCardId|null;extraOrange?:BuildMilestone[]}
 export interface ArmedPurchaseReceipt {offerId:string;cardId:ArmedId;rank:number;progress:number}
 export const newBuildProgress=():BuildProgress=>({counts:{},main:null,milestones:[],orange:null});
 export function buildCard(id:BuildCardId){return isArcId(id)?ARC_BY_ID[id]:isUnityId(id)?UNITY_BY_ID[id]:isPsionicId(id)?PSIONIC_BY_ID[id]:isPlagueId(id)?PLAGUE_BY_ID[id]:isEvoId(id)?EVOLUTION_BY_ID[id]:isZswId(id)?ZERG_SWARM_BY_ID[id]:isBioId(id)?BIO_BY_ID[id]:isDoomsdayId(id)?DOOMSDAY_CARD_BY_ID[id]:ARMED_CARD_BY_ID[id];}
 export function buildCardBranch(id:BuildCardId):BuildBranch{return isArcId(id)?'protoss-archaeology':isUnityId(id)?'protoss-unity':isPsionicId(id)?'protoss-psionic':isPlagueId(id)?'zerg-plague':isEvoId(id)?'zerg-evolution':isZswId(id)?'zerg-swarm':isBioId(id)?'bio':isDoomsdayId(id)?'doomsday':'armed';}
+const catalogue=(branch:BuildBranch)=>branch==='protoss-archaeology'?ARC_CARDS:branch==='protoss-unity'?UNITY_CARDS:branch==='protoss-psionic'?PSIONIC_CARDS:branch==='zerg-plague'?PLAGUE_CARDS:branch==='zerg-evolution'?EVOLUTION_CARDS:branch==='armed'?ARMED_CARDS:branch==='doomsday'?DOOMSDAY_CARDS:branch==='zerg-swarm'?ZERG_SWARM_CARDS:BIO_CARDS;
+const branchOranges=new Map<BuildBranch,BuildCardId[]>();
+function orangeCards(branch:BuildBranch){
+ const cached=branchOranges.get(branch);
+ if(cached)return cached;
+ const ids=catalogue(branch).filter(c=>c.purchase==='orange').map(c=>c.id);
+ branchOranges.set(branch,ids);
+ return ids;
+}
+const extraOrangeId=(branch:BuildBranch,at:number)=>`${branch}:orange:${at}`;
+const firstOrangeAt=(b:BuildProgress)=>b.orangeAt??(b.orange?ARMED_RULES.orangeAt:undefined);
+const terranBranch=(branch:BuildBranch)=>branch==='armed'||branch==='doomsday'||branch==='bio';
+export function buildOrangeClaims(b:BuildProgress|undefined):BuildCardId[]{
+ if(!b?.orange)return [];
+ return [b.orange,...(b.extraOrange??[]).flatMap(m=>m.claimed?[m.claimed]:[])];
+}
+export function isBuildOrangeMilestone(b:BuildProgress,m:BuildMilestone){
+ return m.at===b.orangeAt||m.id===extraOrangeId(m.branch,m.at);
+}
 export function ordinaryBuildCardAllowed(s:ExpeditionState,id:BuildCardId){const c=buildCard(id);return !!c&&s.race===(isArcId(id)||isUnityId(id)||isPsionicId(id)?'protoss':isZswId(id)||isEvoId(id)||isPlagueId(id)?'zerg':'terran')&&c.purchase!=='node'&&c.purchase!=='orange'&&(c.quality!=='purple'||s.build?.main===buildCardBranch(id));}
 /** First earned milestone wins, including old deferred saves; frozen candidates stay intact. */
 export function lockEarnedBuildBranch(b:BuildProgress){
@@ -37,16 +56,48 @@ export function addBuildProgress(s:ExpeditionState,branch:BuildBranch,progress:n
  const b=s.build??=newBuildProgress();b.counts[branch]=(b.counts[branch]??0)+progress;
  if(b.main&&b.main!==branch)return;
  const count=b.counts[branch]!,step=ARMED_RULES.nodeEvery;
- const add=(at:number)=>{
-  const id=branch+':'+at;
-  if(!b.milestones.some(m=>m.id===id))b.milestones.push({id,branch,at,offers:[],claimed:null});
- };
  const third=step*ARMED_RULES.orangeClaims;
- for(let at=step;at<=Math.min(count,third);at+=step)add(at);
+ for(let at=step;at<=Math.min(count,third);at+=step)addMilestone(b,branch,at);
  lockEarnedBuildBranch(b);
- // A legacy paid ultimate has no orange milestone. Its subsequent purple cadence continues.
- const next=b.orangeAt??(b.orange?third+step:undefined);
- if(next!==undefined)for(let at=next;at<=count&&(!(branch.startsWith('zerg-')||branch.startsWith('protoss-'))||at===next);at+=step)add(at);
+ syncOrangeMilestones(b);
+}
+function addMilestone(b:BuildProgress,branch:BuildBranch,at:number){
+ const id=branch+':'+at;
+ if(!b.milestones.some(m=>m.id===id))b.milestones.push({id,branch,at,offers:[],claimed:null});
+}
+/** A historical purple receipt can share a threshold with a new orange reward. */
+function syncOrangeMilestones(b:BuildProgress){
+ const first=firstOrangeAt(b),branch=b.main;
+ if(first===undefined||!branch)return;
+ const count=b.counts[branch]??0,step=ARMED_RULES.nodeEvery;
+ if(!b.orange){
+  if(count>=first)addMilestone(b,branch,first);
+  return;
+ }
+ const taken=buildOrangeClaims(b).length,limit=orangeCards(branch).length;
+ if(taken<limit){
+  const at=first+taken*step;
+  if(at<=count&&(b.extraOrange?.length??0)===taken-1){
+   (b.extraOrange??=[]).push({id:extraOrangeId(branch,at),branch,at,offers:[],claimed:null});
+  }
+ }else if(terranBranch(branch)){
+  const previous=b.milestones.at(-1);
+  if(previous?.claimed){
+   const at=Math.max(previous.at+step,first+limit*step);
+   if(at<=count)addMilestone(b,branch,at);
+  }
+ }
+}
+/** Give a frozen legacy purple choice its original place, ahead of a backfilled orange. */
+export function buildChoiceMilestones(b:BuildProgress){
+ const pending=new Map<BuildBranch,BuildMilestone>();
+ for(const m of b.milestones){
+  if(!m.claimed&&(!b.main||b.main===m.branch)&&!pending.has(m.branch))pending.set(m.branch,m);
+ }
+ const primary=[...pending.values()];
+ if(!b.orange||!b.main||buildOrangeClaims(b).length===orangeCards(b.main).length)return primary;
+ const next=b.extraOrange?.find(m=>!m.claimed);
+ return [...primary.filter(m=>m.offers.length>0),...(next?[next]:[])];
 }
 export function doomsdayPurchaseLegal(s:ExpeditionState,id:DoomsdayId){
  const c=DOOMSDAY_CARD_BY_ID[id];
@@ -85,7 +136,7 @@ export function buildNodeLegal(s:ExpeditionState,id:BuildCardId){
  if(s.race!==(isArcId(id)||isUnityId(id)||isPsionicId(id)?'protoss':isZswId(id)||isEvoId(id)||isPlagueId(id)?'zerg':'terran')||!card)return false;
  if(isArcId(id)&&!arcPrerequisite(s,id))return false;
  if(isUnityId(id)){const pre=UNITY_BY_ID[id].requires;if(pre&&!s.unity?.ranks[pre])return false;}
- if(card.purchase==='orange')return !s.build?.orange;
+ if(card.purchase==='orange')return !buildOrangeClaims(s.build).includes(id);
  if(isArcId(id)||isUnityId(id)||isPsionicId(id)||isZswId(id)||isEvoId(id)||isPlagueId(id))return card.purchase==='node'&&buildCardRank(s,id)<3;
  const reserves=isBioId(id)?s.bio?.nodeReserves[id]:isDoomsdayId(id)?s.doomsday?.nodeReserves[id]:s.support.armed?.nodeReserves[id];
  return card.purchase==='node'&&(reserves??0)<ARMED_RULES.reserveLimit;
@@ -93,17 +144,15 @@ export function buildNodeLegal(s:ExpeditionState,id:BuildCardId){
 /** Keep frozen candidates, including the two cards promised by older saves. */
 export function prepareBuildChoices(s:ExpeditionState,random:()=>number,ready:(id:BuildCardId)=>boolean=()=>true){
  const b=s.build;if(!b)return;
- const seen=new Set<BuildBranch>();
- for(const m of b.milestones){
-  if(m.claimed||b.main&&m.branch!==b.main||seen.has(m.branch))continue;
-  seen.add(m.branch);
+ syncOrangeMilestones(b);
+ for(const m of buildChoiceMilestones(b)){
+  if(isBuildOrangeMilestone(b,m)){
+   if(!m.offers.length)m.offers=orangeCards(m.branch).filter(id=>buildNodeLegal(s,id));
+   continue;
+  }
   if(m.offers.length===3)continue;
-  const catalogue=m.branch==='protoss-archaeology'?ARC_CARDS:m.branch==='protoss-unity'?UNITY_CARDS:m.branch==='protoss-psionic'?PSIONIC_CARDS:m.branch==='zerg-plague'?PLAGUE_CARDS:m.branch==='zerg-evolution'?EVOLUTION_CARDS:m.branch==='armed'?ARMED_CARDS:m.branch==='doomsday'?DOOMSDAY_CARDS:m.branch==='zerg-swarm'?ZERG_SWARM_CARDS:BIO_CARDS;
-  const orange=b.orangeAt===m.at;
-  const legal=catalogue.filter(c=>c.purchase===(orange?'orange':'node')&&ready(c.id)&&buildNodeLegal(s,c.id)&&!m.offers.includes(c.id)).map(c=>c.id);
-  if(orange&&m.branch==='zerg-evolution'&&legal.length===2&&!m.offers.length){m.offers=EVOLUTION_CARDS.filter(c=>c.purchase==='orange').map(c=>c.id);continue;}
+  const legal=catalogue(m.branch).filter(c=>c.purchase==='node'&&ready(c.id)&&buildNodeLegal(s,c.id)&&!m.offers.includes(c.id)).map(c=>c.id);
   if(legal.length+m.offers.length<3)continue;
-  if(orange){m.offers=legal;continue;}
   const fresh=legal.filter(id=>!buildCardRank(s,id)),repeat=legal.filter(id=>buildCardRank(s,id)>0);
   const draw=m.branch==='zerg-swarm'&&s.zergSwarm?()=>swarmRoll(s.zergSwarm!,'offers'):random;
   if((m.branch.startsWith('zerg-')||m.branch.startsWith('protoss-'))&&repeat.length&&!m.offers.some(id=>buildCardRank(s,id)))m.offers.push(repeat.splice(Math.floor(draw()*repeat.length),1)[0]);
@@ -113,11 +162,26 @@ export function prepareBuildChoices(s:ExpeditionState,random:()=>number,ready:(i
   }
  }
 }
-/** Start the final three purchases only once the third purple claim has settled. */
+/** Start counting toward the first orange only once the third purple claim has settled. */
 export function scheduleOrangeChoice(b:BuildProgress){
  if(b.orange||b.orangeAt!==undefined||!b.main)return;
  const claimed=b.milestones.filter(m=>m.branch===b.main&&m.claimed);
  if(claimed.length>=ARMED_RULES.orangeClaims)b.orangeAt=(b.counts[b.main]??0)+ARMED_RULES.nodeEvery;
+}
+function validateExtraOrange(b:BuildProgress){
+ if(b.extraOrange===undefined)return;
+ const first=firstOrangeAt(b),branch=b.main;
+ if(!Array.isArray(b.extraOrange)||!b.orange||!branch||first===undefined)throw Error('追加橙节点无效');
+ const pool=orangeCards(branch),owned=[b.orange];
+ if(b.extraOrange.length>=pool.length)throw Error('追加橙节点数量无效');
+ for(const [index,m] of b.extraOrange.entries()){
+  const at=first+(index+1)*ARMED_RULES.nodeEvery;
+  if(!m||m.branch!==branch||m.at!==at||m.at>(b.counts[branch]??0)||m.id!==extraOrangeId(branch,at)||m.deferredWindow!==undefined||owned.length!==index+1)throw Error('追加橙节点门槛无效');
+  const remaining=pool.filter(id=>!owned.includes(id));
+  if(!Array.isArray(m.offers)||(m.offers.length!==0&&m.offers.length!==remaining.length)||new Set(m.offers).size!==m.offers.length||
+     m.offers.some(id=>!remaining.includes(id))||m.claimed!==null&&!m.offers.includes(m.claimed))throw Error('追加橙节点选择无效');
+  if(m.claimed)owned.push(m.claimed);
+ }
 }
 export function validateBuildProgress(b:BuildProgress|undefined,support?:ShopSupportState,doomsday?:DoomsdayState,bio?:BioState,swarm?:ZergSwarmState,race?:string,evolution?:ExpeditionState["evolution"],plague?:ExpeditionState["plague"],psionic?:ExpeditionState["psionic"],unity?:ExpeditionState["unity"],arc?:ExpeditionState["archaeology"]){
  if(b===undefined)return;
@@ -143,6 +207,13 @@ export function validateBuildProgress(b:BuildProgress|undefined,support?:ShopSup
  if(b.main&&!b.milestones.some(m=>m.claimed)&&!b.milestones.some(m=>m.branch===b.main&&m.at===ARMED_RULES.nodeEvery))throw Error('构筑主分支缺少节点');
  const ultimate=b.milestones.find(m=>m.at===b.orangeAt);
  if(ultimate&&ultimate.claimed!==b.orange)throw Error('橙色节点回执无效');
+ validateExtraOrange(b);
+ for(const {claimed:id} of b.extraOrange??[]){
+  if(!id)continue;
+  const rank=isArcId(id)?arc?.ranks[id]:isUnityId(id)?unity?.ranks[id]:isPsionicId(id)?psionic?.ranks[id]:isPlagueId(id)?plague?.ranks[id]:
+   isEvoId(id)?evolution?.ranks[id]:isZswId(id)?swarm?.ranks[id]:isBioId(id)?bio?.ranks[id]:isDoomsdayId(id)?doomsday?.ranks[id]:support?.armed?.ranks[id];
+  if(rank!==1)throw Error('追加橙节点回执无效');
+ }
  if(b.orange){
   const id=b.orange;
   if(b.main!==buildCardBranch(id)||b.milestones.filter(m=>m.claimed&&m!==ultimate).length<ARMED_RULES.orangeClaims)throw Error('构筑橙卡成交无效');

@@ -33,7 +33,6 @@ export function applySwarmCard(w:World,id:ZswCardId,offerId?:string,hero?:import
  const c=ZERG_SWARM_BY_ID[id],s=w.expedition.zergSwarm??=newZergSwarmState(w.runConfig?.seed??w.contentSeed),old=s.ranks[id]??0;
  if(old>=c.maxRank||offerId&&(!swarmOfferLegal(w,id)||s.purchases.some(p=>p.offerId===offerId)))return false;
  if(c.short==='O01'&&(hero?!w.heroes.has(hero):w.heroes.size>1))return false;
- if(c.purchase==='orange'&&Object.keys(s.ranks).some(id=>id.startsWith('ZSW-O')))return false;
  const before=swarmProductionFactor(s),rank=old+1;s.ranks[id]=rank;
  const cd=period(w,id,rank);
  if(cd!==undefined){

@@ -71,7 +71,7 @@ export function refreshExpeditionHero(w:World,u:Entity,fill=false):boolean{
  if(isProtossHero(u.heroId)){protossState(u);u.cloaked=data.innateCloak||(u.protossCombat!.veilUntil>w.time);}
  u.unitRadius=(data.flying?SC2_UNITS[data.baseFamily].unitRadius:.45)*TUNING.unitScale;u.movementRadius=u.unitRadius;
  heroState(u);u.cloaked??=false;bioStats(w,u,fill);applyDoomsdayStats(w,u);applyEquipmentStats(w,u,fill);refreshHeroArmor(w,u);refreshDoomsdayPools(w,u);
- if(w.expedition.evolution?.hero===u.heroId){const n=maturity(w.expedition.evolution);u.maxHp*=EVOLUTION_CHIEF.heroHealth[n-1];u.hp=u.maxHp*(fill?1:previousFraction);u.weaponDamage*=EVOLUTION_CHIEF.heroAttack[n-1];u.healRate*=1.2+.2*n;}
+ if(w.expedition.evolution?.hero===u.heroId){const n=maturity(w.expedition.evolution,'O02');u.maxHp*=EVOLUTION_CHIEF.heroHealth[n-1];u.hp=u.maxHp*(fill?1:previousFraction);u.weaponDamage*=EVOLUTION_CHIEF.heroAttack[n-1];u.healRate*=1.2+.2*n;}
  if(w.expedition.archaeology){arcStats(w,u);u.hp=u.maxHp*(fill?1:previousFraction);u.shield=(u.maxShield??0)*(fill?1:previousShield);}
  return true;
 }
@@ -165,7 +165,7 @@ export function castEquipmentHero(w:World,source:Entity,record:HeroRecord,target
 function castHeroSource(w:World,source:Entity,record:HeroRecord,battleView?:BattleView,selected?:Body,unique=true):boolean{
  const id=record.id,target=selected??(id==='tosh'?toshTargets(w,source,battleView!)[0]:castTarget(w,id,source)),data=HEROES[id];if(!target)return false;const serial=w.nextId++;
  const talents=talentModifiers(w,source,'hero');record.skillReady=w.time+data.cooldown*(1-(talents.abilityCooldownReductionPct??0));source.lastSkillAt=w.time;
- const base:ExtendedCast={beganAt:w.time,rank:record.rank,id:serial,hero:id,source:source.id,target:target.id,origin:{x:source.x,z:source.z},point:{x:target.x,z:target.z},at:w.time+data.delay,damage:data.skillDamage*(w.expedition.archaeology?.spirit===id?1+av(w,'O02','statPct')/100:1)*(w.expedition.evolution?.hero===id?1.2+.2*maturity(w.expedition.evolution):1)*(isProtossHero(id)?protossHeroGrowth(record.rank).skill/9200:isZergHero(id)?zergHeroGrowth(record.rank).skill/9200:terranHeroGrowth(record.rank).skill/9200)*(1+(talents.abilityDamagePct??0))*equipmentOutputFactor(w,source.id)*equipmentNativeFactor(w,source),phase:'impact'};
+ const base:ExtendedCast={beganAt:w.time,rank:record.rank,id:serial,hero:id,source:source.id,target:target.id,origin:{x:source.x,z:source.z},point:{x:target.x,z:target.z},at:w.time+data.delay,damage:data.skillDamage*(w.expedition.archaeology?.spirit===id?1+av(w,'O02','statPct')/100:1)*(w.expedition.evolution?.hero===id?1.2+.2*maturity(w.expedition.evolution,'O02'):1)*(isProtossHero(id)?protossHeroGrowth(record.rank).skill/9200:isZergHero(id)?zergHeroGrowth(record.rank).skill/9200:terranHeroGrowth(record.rank).skill/9200)*(1+(talents.abilityDamagePct??0))*equipmentOutputFactor(w,source.id)*equipmentNativeFactor(w,source),phase:'impact'};
  let shieldScale=1;
  if(w.expedition.unity&&isProtossHero(id)){
   if(source.temporaryKind==='unity-echo'){shieldScale=unityValue(w,'O01','powerPct')*.01;base.damage*=shieldScale;}

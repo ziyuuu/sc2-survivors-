@@ -3,6 +3,7 @@ import type {FamilyId} from '../../data/races';
 import type {HeroId} from '../../data/heroes';
 import type {Entity} from '../types';
 import {emptyTotals,validateGenes,type GeneProfile,type GeneTotals} from './evolution-genes';
+import {validOrangeStarts,type OrangeShort,type OrangeStarts} from './orange-maturation';
 export interface EvolutionBody {
  earned?:GeneProfile;earnedTotals?:GeneTotals;traitShield?:number;bloodTint?:boolean;growthClock?:number;catchUpStart?:number;catchPlan?:import('./evolution-genes').CatchPlan;equipmentRevision?:number;panelRank?:number;identity?:string;genes:GeneProfile; totals:GeneTotals; native:GeneTotals; clock:number;growth:number;repairGrowth:number;wound:number;repaired:number;
  reserve:number;blocked:number;shot:number;target:number;focused:number;lastAttack:number;moving:number;moveUntil:number;
@@ -20,7 +21,7 @@ export interface EvolutionState {
  biles?:{source:number;x:number;z:number;at:number;damage:number}[];
  ranks:Partial<Record<EvolutionId,number>>; purchases:{offerId:string;id:EvolutionId;rank:number}[];
  templates:Partial<Record<FamilyId,{genes:GeneProfile;score:number}>>;global:GeneProfile;digestion:Digestion[];
- banned:FamilyId[];sealed:number;active:number;orangeClock:number;hero?:HeroId;familyClock:Record<string,number>;familyQuiet:Record<string,number>;
+ banned:FamilyId[];sealed:number;active:number;orangeClock:number;orangeStarts?:OrangeStarts;hero?:HeroId;familyClock:Record<string,number>;familyQuiet:Record<string,number>;
  lastFeed?:Record<string,number>;issued:Record<string,number>;feedTime:Record<string,number>;feedOff:Partial<Record<FamilyId,boolean>>;rng:number;
  meat:number;meatLevels:GeneTotals;meatReady:number;corpseReady:number;resonanceReady:number;
  selection?:{family:FamilyId;body?:number;revision:number};events:{at:number;kind:string;amount:number;source?:number}[];
@@ -37,7 +38,10 @@ export function value(s:EvolutionState|undefined,key:EvoShort,first:number,secon
   default:return 0;
  }
 }
-export const maturity=(s:EvolutionState)=>1+Number(s.orangeClock>=120)+Number(s.orangeClock>=240);
+export function maturity(s:EvolutionState,id:OrangeShort){
+ const age=s.orangeClock-(s.orangeStarts?.[id]??0);
+ return 1+Number(age>=120)+Number(age>=240);
+}
 export function measure(s:EvolutionState,key:string,delta:number){
  if(delta<=0||!Number.isFinite(delta))return;const receipts=s.receipts??={};receipts[key]=(receipts[key]??0)+delta;
 }
@@ -50,6 +54,7 @@ export function validateEvolution(s:EvolutionState|undefined,race:string){
  for(const [id,r] of Object.entries(s.ranks))if(!isEvoId(id)||!Number.isInteger(r)||r<1||r>EVOLUTION_BY_ID[id].maxRank)throw Error('进化卡牌档位无效');
  if(new Set(s.purchases.map(p=>p.offerId)).size!==s.purchases.length||s.purchases.some(p=>!isEvoId(p.id)||!Number.isInteger(p.rank)||p.rank<1||p.rank>(s.ranks[p.id]??0)))throw Error('进化购买回执无效');
  for(const n of [s.active,s.orangeClock,s.sealed,s.meat])if(!Number.isFinite(n)||n<0)throw Error('进化计时无效');
+ if(!validOrangeStarts(s.orangeStarts,s.ranks,'EVO-',s.orangeClock,0))throw Error('进化橙卡计时无效');
  if(!s.issued||Object.values(s.issued).some(v=>!Number.isFinite(v)||v<0))throw Error("进化来源区间无效");
  if(s.lastFeed&&Object.values(s.lastFeed).some(v=>!Number.isSafeInteger(v)||v<0))throw Error('供体回执无效');
  if(s.receipts&&Object.values(s.receipts).some(n=>!Number.isFinite(n)||n<0))throw Error('战斗收据无效');

@@ -11,7 +11,7 @@ export const UNITY_CARDS=contract.cards.map(row=>{
  const tiers=[0,1,2].map(i=>copy[short].effect.replace(/\{(\w+)\}/g,(_,k)=>String(Array.isArray(params[k])?params[k][i]:params[k])));
  const requires=row.requires as UnityId|undefined;
  const condition=requires?'需持有「'+contract.cards.find(c=>c.id===requires)!.name+'」。':'';
- const clock=grade==='O'?'整局只能领取一次，有效交战满120秒和240秒时自动成熟。':'';
+ const clock=grade==='O'?'本卡每局限领一张。领取后有效交战满120秒和240秒时自动成熟。':'';
  return {id,short,name:row.name,quality:quality[grade],branch:'protoss-unity' as const,price:prices[grade],requires,
   purchase:grade==='O'?'orange':grade==='N'?'node':grade==='W'?'white-rank':'rank',maxRank:grade==='O'?1:3,
   params,brief:copy[short].brief,tiers,clock,detail:[condition,...tiers.map((v,i)=>['Ⅰ','Ⅱ','Ⅲ'][i]+'　'+v),clock].filter(Boolean).join('\n')};

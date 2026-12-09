@@ -402,7 +402,7 @@ export function armedPurchaseCopy(c:ArmedCard):string {
  case 'reserve':return `复购储备1次派遣，最多${ARMED_RULES.reserveLimit}次；前批退场后可用。`;
  case 'once':return '';
  case 'node':return '';
- case 'orange':return `本局限选${ARMED_RULES.orangeLimit}张。`;
+ case 'orange':return `每种橙卡限领${ARMED_RULES.orangeLimit}张。`;
  }
 }
 export function armedDetail(c:ArmedCard):string {

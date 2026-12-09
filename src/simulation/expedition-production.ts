@@ -69,7 +69,7 @@ function reconcileTacticalPlans(w:World){const s=w.expedition;
  for(const [f,plan] of Object.entries(s.tacticalPlans) as [FamilyId,TacticalPlan][])if(!validTacticalTarget(w,f,plan))cancelTacticalPlan(w,f,w.revision);
 }
 export function productionQuote(w:World,f:UnitType,purpose:DeliveryPassenger['purpose']='body'){
- if(f==='evolution_queen'||f==='evolution_xenomorph'){const stage=w.expedition.evolution?maturity(w.expedition.evolution):1;return {seconds:(f==='evolution_queen'?100:70)-10*stage,baseSeconds:(f==='evolution_queen'?100:70)-10*stage,minerals:0,gas:0};}
+ if(f==='evolution_queen'||f==='evolution_xenomorph'){const stage=w.expedition.evolution?maturity(w.expedition.evolution,f==='evolution_queen'?'O01':'O03'):1;return {seconds:(f==='evolution_queen'?100:70)-10*stage,baseSeconds:(f==='evolution_queen'?100:70)-10*stage,minerals:0,gas:0};}
  const recipe=productionRecipe(f),s=w.expedition;
  if(!recipe)throw Error('Unverified production recipe');
  const free=freeDevelopmentAndProduction(s.race,!!guided(w));

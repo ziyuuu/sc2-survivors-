@@ -14,6 +14,7 @@ assert.ok(entryArg && /^[a-f0-9]{64}$/.test(expectedApp) && fixtureArg,
   'qa-v15-bio-shop-browser.mts <web root or offline HTML> <app SHA> <two-point archive> [original resource root]');
 const entry = path.resolve(entryArg), fixture = path.resolve(fixtureArg);
 const waiver = process.env.SC2_QA_BIO_WAIVER_INPUT;
+const lateOrangeArchive = process.env.SC2_QA_BIO_LEGACY_ORANGE_INPUT;
 const initial = readArchive(await fs.readFile(fixture, 'utf8')).bundle.run!;
 assert.equal(initial.state.expedition.build?.counts.bio, 2);
 const offline = (await fs.stat(entry)).isFile();
@@ -52,14 +53,70 @@ async function buy(page: Page, id: string, expected: number) {
   return after;
 }
 
-async function importAtTitle(page: Page, filename: string) {
+async function importAtTitle(page: Page, filename: string, screen='#reward-cards') {
   await action(page,'settings').click();
   await page.locator('[data-action=settings-tab][data-tab=saves]:visible').click();
   const choosing = page.waitForEvent('filechooser');
   await action(page,'menu-load-file').click();
   await (await choosing).setFiles(filename);
   await action(page,'flow-continue').click({timeout:400000});
-  await page.locator('#reward-cards').waitFor({timeout:60000});
+  await page.locator(screen).waitFor({timeout:60000});
+}
+
+async function orangeClaims(page: Page) {
+  return page.evaluate(() => {
+    const w=(window as any).qaWorld, b=w.expedition.build;
+    return {
+      points:b.counts.bio, first:b.orange, wallet:{...w.wallet},
+      original:b.milestones.map((m:{at:number;claimed:string|null})=>[m.at,m.claimed]),
+      extra:(b.extraOrange??[]).filter((m:{claimed:string|null})=>m.claimed).map((m:{at:number;claimed:string})=>[m.at,m.claimed]),
+      purchases:w.expedition.bio.purchases.length, queens:[...w.heroes.keys()].filter(id=>id==='kerrigan').length,
+    };
+  });
+}
+
+async function claimLateOranges(page: Page, archiveFile:string) {
+  const saved=readArchive(await fs.readFile(archiveFile,'utf8')).bundle.run!.state;
+  const build=saved.expedition.build!;
+  assert.equal(build.main,'bio');
+  assert.equal(build.orange,'BIO-O02');
+  assert.ok(build.counts.bio! >= build.orangeAt!+6);
+  const original=build.milestones.map(m=>[m.at,m.claimed]);
+  const panel=page.locator('[data-ui-route="armed-node"]:visible');
+  await importAtTitle(page, archiveFile,'[data-ui-route="armed-node"]:visible');
+  const initial=await orangeClaims(page);
+  assert.deepEqual(initial.original,original);
+  assert.deepEqual(initial.extra,[]);
+  for(const [index,id] of (['BIO-O01','BIO-O03'] as const).entries()){
+    const at=build.orangeAt!+3*(index+1);
+    const cards=panel.locator('button[data-action="armed-node"]:enabled');
+    await cards.first().waitFor();
+    const expected=index===0?['BIO-O01','BIO-O03']:['BIO-O03'];
+    assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-node')))).sort(),expected);
+    const footer=await panel.locator('footer').innerText();
+    assert.ok(footer.includes(at+' 点解锁') && footer.includes(index===0?'免费二选一':'免费领取'),footer);
+    await panel.locator('button[data-action="armed-node"][data-node="'+id+'"]:enabled').click();
+    await page.waitForFunction(n=>(window as any).qaWorld.expedition.build.extraOrange?.filter((m:any)=>m.claimed).length===n,index+1);
+  }
+  await panel.waitFor({state:'hidden'});
+  const after=await orangeClaims(page);
+  assert.deepEqual(after.extra,[[build.orangeAt!+3,'BIO-O01'],[build.orangeAt!+6,'BIO-O03']]);
+  assert.deepEqual(after.original,original);
+  assert.equal(after.points,initial.points);
+  assert.equal(after.first,initial.first);
+  assert.deepEqual(after.wallet,initial.wallet);
+  assert.equal(after.purchases,initial.purchases);
+  assert.equal(after.queens,1);
+  const serial=await page.evaluate(()=>(window as any).qaWorld.visualSerial);
+  await action(page,'skip').click();
+  const hit=await page.waitForFunction(({stage,serial})=>{
+    const w=(window as any).qaWorld, ready=(window as any).qaReady.state;
+    if(ready.phase==='error')throw Error(ready.label);
+    if(w.phase!=='battle'||w.stage!==stage||ready.kind)return false;
+    const event=w.visualEvents.find((e:any)=>e.serial>serial&&e.kind==='hit'&&w.body(e.hitSourceId)?.owner==='terran');
+    return event&&{stage:w.stage,tick:w.tick,event:event.serial};
+  },{stage:saved.stage+1,serial},{polling:100,timeout:180000});
+  return {points:after.points,originalClaims:original.length,extra:after.extra,queens:after.queens,nextBattle:await hit.jsonValue()};
 }
 
 try {
@@ -109,6 +166,13 @@ try {
     const result = await verifyBioWaiverOnPage(page);
     console.log(JSON.stringify({waivedCard:result.card,paid:result.after.offer?.receipt,
       points:[result.before.points,result.after.points,result.claimed.points],wallet:result.claimed.wallet}));
+  }
+  if (lateOrangeArchive) {
+    await page.reload({waitUntil:'commit',timeout:180000});
+    await action(page,'menu-new').waitFor({timeout:180000});
+    for (const pid of (await systemMemory(page)).pids) pids.add(pid);
+    await bindRelease(page);
+    console.log(JSON.stringify({lateOrange:await claimLateOranges(page,path.resolve(lateOrangeArchive))}));
   }
   assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
   console.log(JSON.stringify({identity,errors,externalRequests:remote.length}));
