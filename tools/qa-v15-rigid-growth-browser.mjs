@@ -96,10 +96,10 @@ export function watchShopDeparture() {
 }
 
 /** One real fixed step and one real rendered frame per input interval. Visual witness only. */
-export function watchFixedGrowthWitness() {
+export function watchFixedGrowthWitness(targetTicks = [2336, 2337, 2338, 2339, 2340]) {
  const {qaView: view, qaWorld: world, qaDriver: driver, qaReady: ready} = window;
  if (world.stage !== 12 || world.tick !== 2016 || !world.paused || ready.state.kind) throw Error('Expected paused dense save');
- const targets = [2336, 2337, 2338, 2339, 2340], {renderer} = view, gl = renderer.getContext();
+ const targets = [...targetTicks], {renderer} = view, gl = renderer.getContext();
  const ownAdvance = Object.getOwnPropertyDescriptor(driver, 'advance'), ownRender = Object.getOwnPropertyDescriptor(view, 'render');
  const advance = driver.advance, render = view.render, frames = [];
  let resolve;

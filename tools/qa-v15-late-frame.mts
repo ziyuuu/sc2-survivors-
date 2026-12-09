@@ -125,6 +125,12 @@ try {
  pids=(await systemMemory(page)).pids;
  assert.equal(await page.locator('meta[name=sc2-app-build]').getAttribute('content'),app);
  await bindRelease(page);
+ const depthFirstUse=process.env.SC2_QA_DEPTH_FIRST;
+ if(depthFirstUse){
+  assert.ok(['1','warm','combined'].includes(depthFirstUse));
+  const warm=depthFirstUse==='combined'?'combined':depthFirstUse==='warm';
+  await page.evaluate((await import('./qa-v15-depth-first-use.mjs')).installDepthFirstUse,{stage,warm});
+ }
  const driver=await page.evaluate(()=>/simulationBacklogSeconds:([\w$]+)\.accumulator/.exec((window as any).__SC2_REPORT__.toString())?.[1]);
  await bindField(page,'window.__SC2_REPORT__',driver,'qaDriver');
  if(splitWork){
@@ -153,7 +159,15 @@ try {
  pageSetup={...current,loadMs:performance.now()-loadAt};
  if(!dense)await installPlayer(page);
  phase='battle frame census';
+ const effects=process.env.SC2_QA_EFFECT_POOL
+  ?await (await import('./qa-v15-common-effect-pool.mjs')).attachEffectPoolStudy(page,stage):null;
  if(gpuService)gpuCapture=await bindLateGpuCapture(page,out);
+ const splitPasses=process.env.SC2_QA_PASS_FLUSH;
+ if(splitPasses) {
+  assert.ok(gpuService && ['1','detail'].includes(splitPasses),'Pass boundaries require GPU service trace');
+  const {observePassFlush}=await import('./qa-v15-pass-flush.mjs');
+  await page.evaluate(observePassFlush,{stage,ranges:lateGpuWindows,detail:splitPasses==='detail'});
+ }
  await page.evaluate(installLateFrameProbe,{stage,startTick:from,durationMs:dense?28000:420000,gpuEvery,focus,splitWork,
   traceWindows:gpuService?lateGpuWindows:[]});
  if(traceEnabled){
@@ -162,6 +176,7 @@ try {
    includedCategories:['toplevel','devtools.timeline','blink.user_timing','v8','disabled-by-default-v8.gc','cc','viz']}});
   traceClock=await page.evaluate(()=>performance.mark('sc2-v15-late-census-start').startTime);
  }
+ if(depthFirstUse)await page.evaluate(()=>(window as any).qaStartDepthBattle());
  if(dense) await page.locator('.pause-actions [data-action=pause]:visible').first().click({timeout:8000});
  else {
   while(!(await page.evaluate(()=> (window as any).qaLateFrame.status().finished))){
@@ -181,6 +196,9 @@ try {
   }
  }
  reading=await page.evaluate(()=> (window as any).qaLateFrame.result);
+ if(splitPasses)await fs.writeFile(path.join(out,'passes.json'),JSON.stringify(await page.evaluate(()=>(window as any).qaEndPassFlush())));
+ if(effects)await effects(out);
+ if(depthFirstUse)await fs.writeFile(path.join(out,'depth-first.json'),JSON.stringify(await page.evaluate(()=>(window as any).qaEndDepthFirstUse())));
  if(trace){
   const {stream}=await endLateTrace(trace);assert.ok(stream,'Trace stream missing');
   await saveLateTrace(trace,stream,path.join(out,'timeline.json'));await trace.detach();trace=undefined;
