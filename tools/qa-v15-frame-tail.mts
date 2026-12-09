@@ -206,6 +206,12 @@ async function playOnce() {
   await action('menu-new').click({trial: true, timeout: 260000});
   assert.equal(await page.locator('meta[name=sc2-app-build]').getAttribute('content'), app);
   await bind(page);
+  const gateDepth=process.env.SC2_QA_GATE_DEPTH;
+  if(gateDepth){
+   assert.ok(mode==='--growth-light'&&['observe','combined'].includes(gateDepth));
+   const warm=gateDepth==='combined'?'combined':false;
+   await page.evaluate((await import('./qa-v15-depth-first-use.mjs')).installDepthFirstUse,{stage:12,warm});
+  }
   mark('fixture import');
   await action('settings').click();
   await page.locator('[data-action=settings-tab][data-tab=saves]').click();
@@ -226,16 +232,26 @@ async function playOnce() {
     !view.assetsPending && !view.backgroundBusy && !view.entryPreparation;
   }, {tick: startTick, shopMode}, {timeout: 45000, polling: 120});
   loading = {toReadyMs, toSceneMs: performance.now() - loadAt};
+  if(gateDepth){
+   // Restore all draw and preparation methods before measuring ordinary play.
+   const depth=await page.evaluate(()=>(window as any).qaEndDepthFirstUse());
+   await fs.writeFile(path.join(out,'gate-depth.json'),JSON.stringify(depth));
+  }
   const checked = await page.evaluate(() => {
    const {qaView: view, qaWorld: world, __SC2_REPORT__: report} = window as any;
    const gl = view.renderer.getContext(), debug = gl.getExtension('WEBGL_debug_renderer_info'), game = report();
    return {entities: world.entities.size, resolution: game.resolution, detail: game.combatDetail,
+    contact:view.contact.report(),worker:navigator.serviceWorker.controller?.scriptURL,workerState:navigator.serviceWorker.controller?.state,
     hdr: [view.heroComposer.readBuffer.width, view.heroComposer.readBuffer.height],
     renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER), userAgent: navigator.userAgent};
   });
   setup = checked;
   assert.deepEqual([checked.entities, checked.resolution.quality, checked.detail],
    [shopMode ? 20 : 62, packed ? tier === 'high' ? 'high' : 'performance' : 'native', packed && tier === 'low' ? 'low' : 'full']);
+  if(packed&&growthMode){
+   assert.equal(checked.worker,new URL(release.packedWorker,server.url).href);
+   assert.equal(checked.workerState,'activated');assert.equal(checked.contact.enabled,tier==='high');
+  }
   if (!packed) assert.deepEqual([checked.resolution.width, checked.resolution.height], [1280, 800]);
   if (growthMode) residency.before = await processResidency(page);
   if (shopMode) {
@@ -251,7 +267,8 @@ async function playOnce() {
   }
   if (mode === '--growth-witness') {
    mark('fixed-step visual witness outside performance samples');
-   await page.evaluate(watchFixedGrowthWitness);
+   const depthTicks=process.env.SC2_QA_DEPTH_WITNESS==='1'?[2337,2562,2566,2640,2645]:undefined;
+   await page.evaluate(watchFixedGrowthWitness,depthTicks);
    await page.locator('.pause-actions [data-action=pause]:visible').first().click({timeout: 8000});
    witness = await page.evaluate(() => (window as any).qaGrowthWitness);
    assert.ok(witness?.reason === 'complete' && witness.frames.length === 5 && witness.frames.every(row => !row.contextLost), JSON.stringify(witness));
@@ -267,12 +284,22 @@ async function playOnce() {
    return;
   }
   const firstWork = mode === '--first-work' || mode === '--growth-focus';
+  const effects=process.env.SC2_QA_EFFECT_POOL
+   ?await (await import('./qa-v15-common-effect-pool.mjs')).attachEffectPoolStudy(page,12):null;
+  if(effects){
+   const status=await page.evaluate(()=>({contact:(window as any).qaView.contact.report(),
+    worker:navigator.serviceWorker.controller?.scriptURL,workerState:navigator.serviceWorker.controller?.state}));
+   if(packed){assert.equal(status.worker,new URL(release.packedWorker,server.url).href);assert.equal(status.workerState,'activated');}
+   console.log(JSON.stringify({effectPath:status}));
+   setup={...checked,effectPath:status};
+  }
   mark(firstWork ? 'normal resume and focused first-work capture' : 'normal resume and 28-second frame capture');
   await page.evaluate(installFrameTailProbe, {startTick, firstWork, growthSample: mode === '--growth-focus',
    lightGrowth: mode === '--growth-light', inspectGrowth: process.env.SC2_V15_INSPECT_GROWTH === '1',
    width: checked.hdr[0], height: checked.hdr[1], stopAfterTick: firstWork ? 2355 : null});
   await page.locator('.pause-actions [data-action=pause]:visible').first().click({timeout: 8000});
   result = await page.evaluate(() => (window as any).qaFrameTail.result) as Reading;
+  if(effects)await effects(out);
   const summary = summarize(result);
   console.log(JSON.stringify({...summary, firstWork: summary.firstWork && {...summary.firstWork, adjacent: undefined, newDraws: undefined}}));
   assert.ok(summary.firstStep === startTick + 1 && summary.intervals.actualDraw > 0 &&

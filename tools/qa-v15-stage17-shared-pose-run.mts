@@ -67,6 +67,7 @@ const profile=path.join(out,'isolated-chrome'), server=await startQaReleaseServe
 let browser:BrowserContext|undefined, page:Page|undefined, pids:number[]=[], phase='launch', error:unknown, cleanup:unknown;
 let pageIdentity:unknown, battleState:unknown, transfer:unknown;
 const pageErrors:string[]=[], samples:unknown[]=[], skipped:unknown[]=[];
+let passCapture:Awaited<ReturnType<typeof import('./qa-v15-late-gpu-capture.mjs')['bindLateGpuCapture']>>|undefined;
 const report=()=>fs.writeFile(path.join(out,'result.json'),JSON.stringify({mode,app,archive:digest(raw),grouped,recordedGroups,expectedSizes,phase,error,pageIdentity,battleState,transfer,samples,skipped,pageErrors,cleanup},null,2));
 console.log(JSON.stringify({out,app,source:server.url}));
 try {
@@ -83,6 +84,16 @@ try {
  assert.equal(await page.locator('meta[name=sc2-app-build]').getAttribute('content'),release.appBuildId);
  await bindRelease(page);
  await installStage17Runtime(page);
+ const depthFirstUse=process.env.SC2_QA_DEPTH_FIRST;
+ const gateDepth=process.env.SC2_QA_GATE_DEPTH;
+ let gateReleased=false;
+ if(depthFirstUse||gateDepth){
+  assert.ok(!depthFirstUse||!gateDepth);
+  if(depthFirstUse)assert.ok(['1','warm','combined'].includes(depthFirstUse));
+  if(gateDepth)assert.ok(frameWindow&&['observe','combined'].includes(gateDepth)&&!process.env.SC2_QA_PASS_FLUSH);
+  const warm=(depthFirstUse??gateDepth)==='combined'?'combined':depthFirstUse==='warm';
+  await page.evaluate((await import('./qa-v15-depth-first-use.mjs')).installDepthFirstUse,{stage:17,warm});
+ }
  await page.evaluate(text=>new Function(text)(),adapter);
  pageIdentity=await page.evaluate(()=>{
   const g=window as any,gl=g.qaView.renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),r=g.__SC2_REPORT__();
@@ -118,6 +129,18 @@ try {
    (!w.specialStages.active||w.specialStages.active.phase!=='loading'&&g.qaView.specialMapReady));
   g.qaStage17.arm();
  });
+ const effects=process.env.SC2_QA_EFFECT_POOL
+  ?await (await import('./qa-v15-common-effect-pool.mjs')).attachEffectPoolStudy(page,17):null;
+ const splitPasses=process.env.SC2_QA_PASS_FLUSH;
+ const passWindows=splitPasses==='detail'?[[92936,93011],[94230,94321]]:[[92910,93145],[94180,94330]];
+ if(splitPasses){
+  assert.ok(frameWindow && ['1','detail'].includes(splitPasses),'GPU pass traces require normal play');
+  const {bindLateGpuCapture}=await import('./qa-v15-late-gpu-capture.mjs');
+  const {observePassFlush}=await import('./qa-v15-pass-flush.mjs');
+  passCapture=await bindLateGpuCapture(page,out,passWindows);
+  await page.evaluate(observePassFlush,{stage:17,ranges:passWindows,signalWindows:true,detail:splitPasses==='detail'});
+ }
+ if(depthFirstUse)await page.evaluate(()=>(window as any).qaStartDepthBattle());
  await action(page,'skip').click();
  const windows=frameWindow?[]:[45,75];
  phase='actual stage 17 run';
@@ -142,6 +165,12 @@ try {
   },windows[0]??null);
   assert.notEqual(state.ready.phase,'error',JSON.stringify(state.ready));
   assert.deepEqual(state.modelErrors,[]);
+  if(gateDepth&&!gateReleased&&state.stage===17&&state.phase==='battle'&&!state.paused&&!state.ready.kind&&!state.pending&&!state.special){
+   assert.ok(state.seconds<25,'Combat window began with preparation probes attached');
+   const depth=await page.evaluate(()=>(window as any).qaEndDepthFirstUse());
+   await fs.writeFile(path.join(out,'gate-depth.json'),JSON.stringify({...depth,releasedAtTick:state.tick}));
+   gateReleased=true;
+  }
   if(state.skipSample)skipped.push({tick:state.tick,seconds:state.seconds,reason:state.skipSample});
   if(state.sample){samples.push({requestedSecond:windows.shift(),...state.sample});await report();console.log(JSON.stringify({stage:17,tick:state.tick,samples:samples.length}));}
   if(state.stage===17&&state.seconds>=90)break;
@@ -157,14 +186,26 @@ try {
   await page.waitForTimeout(frameWindow?400:200);
  }
  assert.equal(samples.length,frameWindow?0:2);
+ if(gateDepth)assert.ok(gateReleased,'Preparation probes were not removed before the combat window');
+ if(passCapture){
+  await fs.writeFile(path.join(out,'passes.json'),JSON.stringify(await page.evaluate(()=>(window as any).qaEndPassFlush())));
+  const gpuTrace=await passCapture.finish();passCapture=undefined;
+  await fs.writeFile(path.join(out,'pass-capture.json'),JSON.stringify({app,focus:passWindows,gpuTrace}));
+ }
+ if(effects)await effects(out);
+ if(depthFirstUse)await fs.writeFile(path.join(out,'depth-first.json'),JSON.stringify(await page.evaluate(()=>(window as any).qaEndDepthFirstUse())));
  battleState=await page.evaluate(frameWindow=>{
   const g=window as any;g.qaStage17.stop();const {firstHit,windows,resources}=g.qaStage17.report();
+  if(frameWindow){
+   const combat=windows.find((row:{label:string})=>row.label==='combat');
+   if(!combat||!(combat.draws.count>=combat.frameMs.count*.85))throw Error('Missing ordinary combat draw observations');
+  }
   return {firstHit,states:g.qaStage17.states,...(frameWindow?{windows,resources}:null)};
  },frameWindow);
  phase='finished';
 } catch(cause){error={phase,cause:String(cause),state:await page?.evaluate(()=>({tick:(window as any).qaWorld?.tick,ready:(window as any).qaReady?.state})).catch(()=>null)};throw cause;}
 finally{
- try{await browser?.close();}finally{await server.close();}
+ try{if(passCapture)await passCapture.finish().catch(()=>{});}finally{try{await browser?.close();}finally{await server.close();}}
  if(pids.length)await waitForExit(pids);
  cleanup=await confirmBrowserExit(profile,Number(new URL(server.url).port),[{system:{processes:pids.map(id=>({id}))}}]);
  await report();

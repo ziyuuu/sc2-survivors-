@@ -31,11 +31,11 @@ export async function saveLateTrace(cdp, stream, filename) {
  }
 }
 
-export async function bindLateGpuCapture(page, directory) {
+export async function bindLateGpuCapture(page, directory, ranges=lateGpuWindows) {
  const cdp = await page.context().newCDPSession(page);
  const categoryResult = await cdp.send('Tracing.getCategories').catch(error => ({error:String(error)}));
  const categories = lateGpuCategories(categoryResult.categories ?? []);
- const windows = lateGpuWindows.map(([low, high], index) => ({index, low, high}));
+ const windows = ranges.map(([low, high], index) => ({index, low, high}));
  let queue = Promise.resolve(), active = null;
 
  async function closeWindow(window) {

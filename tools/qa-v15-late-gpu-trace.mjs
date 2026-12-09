@@ -6,9 +6,10 @@ import path from 'node:path';
 const [directory] = process.argv.slice(2);
 assert.ok(directory, 'Pass a completed --gpu-service output directory');
 const load = async name => JSON.parse(await fs.readFile(path.join(directory, name), 'utf8'));
-const report = await load('frames.json');
+const report = await load('frames.json').catch(error=>{if(error.code==='ENOENT')return load('pass-capture.json');throw error;});
+const passRows = await load('passes.json').catch(error=>{if(error.code==='ENOENT')return [];throw error;});
 assert.ok(report.gpuTrace?.windows, 'GPU trace metadata missing');
-const rows = report.reading.rows.filter(row => row.playableInterval && Number.isFinite(row.appToNextMs));
+const rows = (report.reading?.rows??[]).filter(row => row.playableInterval && Number.isFinite(row.appToNextMs));
 const detailName = /decoder|commandbuffer|command_buffer|doCommands|raster|orderingbarrier|flush|swap|submit|sync.?token|skia|angle|gles2|sharedimage/i;
 const taskName = 'ThreadControllerImpl::RunTask';
 const markerName = /^sc2-v15-late-gpu:/;
@@ -70,6 +71,31 @@ async function inspect(window) {
  const gpuMain=spans.filter(event=>selectedNames.get(threadKey(event))==='CrGpuMain');
  const markers=new Map(events.filter(event=>threadKey(event)===threadKey(renderer)&&markerName.test(event.name)).map(event=>[event.name,event.ts]));
  const flows=readFlows(events);
+ const passMarks=new Map(events.filter(e=>threadKey(e)===threadKey(renderer)&&e.name?.startsWith('sc2-pass-split:')).map(e=>[e.name,e.ts]));
+ const passSpans=passRows.map(({id,...row})=>({...row,id,start:passMarks.get('sc2-pass-split:'+id+':start'),
+   flush:passMarks.get('sc2-pass-split:'+id+':flush'),end:passMarks.get('sc2-pass-split:'+id+':end')}))
+  .filter(p=>p.start<=p.flush && p.flush<=p.end);
+ function passTasks() {
+  if(!passSpans.length)return [];
+  const result=[];
+  for(const task of gpuMain.filter(e=>e.name===taskName && e.tdur>=30000)){
+   const accepted=[],excluded=[];
+   for(const chain of flows){
+    const origins=chain.filter(e=>threadKey(e)===threadKey(renderer)&&e.name==='GpuChannel::Flush'&&(e.ph==='s'||e.flow_out));
+    if(origins.length!==1)continue;
+    const source=origins[0];
+    const destination=chain.find(e=>(e.ph==='f'||e.flow_in)&&threadKey(e)===threadKey(task)&&e.ts>=task.ts&&e.ts<=task.ts+task.dur);
+    if(!destination)continue;
+    const match=passSpans.filter(p=>source.ts>=p.start&&source.ts<p.end);
+    if(match.length!==1){excluded.push({id:source.id??source.id2?.global});continue;}
+    const p=match[0];
+    accepted.push({id:source.id??source.id2?.global,segment:p.id,tick:p.tick,pass:p.label,issuedInExplicitFlush:source.ts>=p.flush,
+     calls:p.calls,triangles:p.triangles,arrivalMs:ms(destination.ts-task.ts),...(p.members?{members:p.members}:{})});
+   }
+   if(accepted.length) result.push({cpuMs:ms(task.tdur),wallMs:ms(task.dur),accepted,excluded:excluded.length});
+  }
+  return result;
+ }
  const compact = (event, root) => ({lane:selectedNames.get(threadKey(event))??threadKey(event),cat:event.cat,name:event.name,
   offsetMs:ms(event.ts-root),wallMs:ms(event.dur),threadMs:ms(event.tdur),args:details(event.args),
   flowId:event.id2?.global??event.bind_id??event.id});
@@ -108,7 +134,7 @@ async function inspect(window) {
  const focus=rows.filter(row=>(row.lastStep??row.tick)>=low&&(row.firstStep??row.tick)<=high).sort((a,b)=>b.nextMs-a.nextMs).slice(0,3);
  const recorded=Object.fromEntries([...new Set(gpuMain.map(event=>event.cat))].map(category=>[category,
   [...new Set(gpuMain.filter(event=>event.cat===category).map(event=>event.name))].slice(0,64)]));
- return {window,eventCount:events.length,pageClock:threadKey(renderer),pairedViewMarks:rows.filter(row=>row.traceView&&markerSpan(row.traceView,'view')).map(row=>row.tick),
+ return {window,eventCount:events.length,pageClock:threadKey(renderer),passSegments:passSpans.length,passTasks:passTasks(),pairedViewMarks:rows.filter(row=>row.traceView&&markerSpan(row.traceView,'view')).map(row=>row.tick),
   gpuMainCategories:recorded,focus:focus.map(summarizeFrame)};
 }
 
