@@ -1,0 +1,47 @@
+diff --git a/tools/packed-sites-sw.js b/tools/packed-sites-sw.js
+index f6a2867..948fd15 100644
+--- a/tools/packed-sites-sw.js
++++ b/tools/packed-sites-sw.js
+@@ -5,6 +5,7 @@ const inflight=new Map(),bundles=new Map(),clientsBudget=new Map();
+ // A bounded, hash-only disk cache avoids re-downloading a pack after memory LRU
+ // eviction. It never shares a namespace with player saves or resource IDB.
+ const PACK_CACHE='sc2-immutable-packs-v1',DISK_TIMEOUT=1000;
++const BUNDLE_IDLE_TIMEOUT=45000,BUNDLE_TOTAL_TIMEOUT=60000;
+ const diskLimit=256*1024**2,diskRows=new Map(),diskBypass=new Set(),packVersions=new Map();
+ let diskBytes=0,diskJob=Promise.resolve(),diskReady=null,diskEnabled=true,cacheEpoch=0;
+ async function bounded(work,ms,message){let timer;try{return await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms);})]);}finally{clearTimeout(timer);}}
+@@ -93,7 +94,11 @@ async function getBundle(name,reload=false){
+  const valid=()=>epoch===cacheEpoch&&version===(packVersions.get(name)||0)&&!controller.signal.aborted;
+  const check=()=>{if(!valid())throw Error('Stale bundle request');};
+  const p=lane(network,()=>networkLimit,async()=>{
+-  check();metrics.peakInflight=Math.max(metrics.peakInflight,network.active);const requestAt=globalThis.performance?.now()??0;let abort;
++  check();metrics.peakInflight=Math.max(metrics.peakInflight,network.active);const requestAt=globalThis.performance?.now()??0;let abort,idleTimer;
++  let rejectIdle;
++  const idle=new Promise((_,reject)=>{rejectIdle=reject;});
++  const resetIdle=()=>{clearTimeout(idleTimer);if(valid())idleTimer=setTimeout(()=>rejectIdle(Error('Bundle timeout (no progress)')),BUNDLE_IDLE_TIMEOUT);};
++  resetIdle();
+   try{const b=await bounded(Promise.race([(async()=>{
+    await invalidation;check();
+    const url=new URL('./assets/'+name,self.registration.scope),immutable=/^(?:bundle-[a-z]+|gpu-textures)-[a-f0-9]{20}\.bin$/.test(name);
+@@ -103,13 +108,18 @@ async function getBundle(name,reload=false){
+    // verified memory/disk caches. Retry that layer once with explicit reload.
+    for(let attempt=0;attempt<2;attempt++){
+     const r=await fetch(url,{signal:controller.signal,cache:refresh||attempt?'reload':immutable?'force-cache':'default'});check();if(!r.ok)throw Error('Bundle HTTP '+r.status);
+-    const bytes=await r.arrayBuffer();check();if(!await validPack(name,bytes)){await forgetDiskPack(name);check();continue;}check();
++    // The worker serves a slice only after the entire physical pack verifies.
++    // Count progress here, where network body bytes are visible.
++    const bytes=r.body&&typeof TransformStream==='function'?await new Response(r.body.pipeThrough(new TransformStream({
++     transform(chunk,output){if(chunk.byteLength)resetIdle();output.enqueue(chunk);}
++    }))).arrayBuffer():await r.arrayBuffer();
++    check();if(!await validPack(name,bytes)){await forgetDiskPack(name);check();continue;}check();
+     if(immutable)await rememberPack(name,url,bytes,valid);check();return bytes;
+    }
+    throw Error('Bundle integrity failed');
+-  })(),new Promise((_,reject)=>{abort=()=>reject(Error('Bundle request cancelled'));controller.signal.addEventListener('abort',abort,{once:true});if(controller.signal.aborted)abort();})]),45000,'Bundle timeout');
++  })(),new Promise((_,reject)=>{abort=()=>reject(Error('Bundle request cancelled'));controller.signal.addEventListener('abort',abort,{once:true});if(controller.signal.aborted)abort();}),idle]),BUNDLE_TOTAL_TIMEOUT,'Bundle timeout (total)');
+    check();metrics.bundleBodyBytes+=b.byteLength;const timing=globalThis.performance?.getEntriesByName?.(new URL('./assets/'+name,self.registration.scope).href).at(-1);if(timing&&timing.startTime>=requestAt&&typeof timing.transferSize==='number'){metrics.networkTransferBytes+=timing.transferSize;metrics.transferSamples++;}metrics.downloads++;if(b.byteLength<=packLimit){dropMemory(name);bundles.set(name,b);resident+=b.byteLength;trim();metrics.peakResident=Math.max(metrics.peakResident,resident);}return b;
+-  }finally{if(abort)controller.signal.removeEventListener('abort',abort);controller.abort();}
++  }finally{clearTimeout(idleTimer);if(abort)controller.signal.removeEventListener('abort',abort);controller.abort();}
+  });record.promise=p;inflight.set(name,record);try{return await p;}finally{if(inflight.get(name)===record)inflight.delete(name);}
+ }
+ self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));

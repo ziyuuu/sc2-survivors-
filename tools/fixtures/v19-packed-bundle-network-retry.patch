@@ -1,0 +1,56 @@
+diff --git a/tools/packed-sites-sw.js b/tools/packed-sites-sw.js
+index f6a2867..886a56a 100644
+--- a/tools/packed-sites-sw.js
++++ b/tools/packed-sites-sw.js
+@@ -5,6 +5,7 @@ const inflight=new Map(),bundles=new Map(),clientsBudget=new Map();
+ // A bounded, hash-only disk cache avoids re-downloading a pack after memory LRU
+ // eviction. It never shares a namespace with player saves or resource IDB.
+ const PACK_CACHE='sc2-immutable-packs-v1',DISK_TIMEOUT=1000;
++const BUNDLE_RETRY_DELAYS=[250,750];
+ const diskLimit=256*1024**2,diskRows=new Map(),diskBypass=new Set(),packVersions=new Map();
+ let diskBytes=0,diskJob=Promise.resolve(),diskReady=null,diskEnabled=true,cacheEpoch=0;
+ async function bounded(work,ms,message){let timer;try{return await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms);})]);}finally{clearTimeout(timer);}}
+@@ -84,6 +85,23 @@ self.addEventListener('message',event=>{
+  if(event.data?.type==='sc2-pack-invalidate')event.waitUntil((async()=>{try{const url=new URL(event.data.url);if(url.origin!==new URL(self.registration.scope).origin||!url.pathname.startsWith(new URL(self.registration.scope).pathname))throw Error('Invalid resource URL');const key=decodeURIComponent(url.pathname.slice(new URL(self.registration.scope).pathname.length)),row=(await indexFor(url.searchParams.get('sc2-index')))[key];if(row)await invalidatePack(row[0]);event.ports[0]?.postMessage({ok:true});}catch{event.ports[0]?.postMessage({ok:false});}})());
+ });
+ async function validPack(name,bytes){const match=/^(?:bundle-[a-z]+|gpu-textures)-([a-f0-9]{20})\.bin$/.exec(name);if(!match)return true;const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');return hash.startsWith(match[1]);}
++// Catch only asynchronous TypeErrors from the two native transport promises.
++// HTTP status, synchronous errors and verification stay outside this policy.
++function bundleTransport(promise){return promise.then(value=>({value}),error=>{if(!(error instanceof TypeError))throw error;return {error};});}
++async function downloadBundle(url,init,check){
++ const result=await bundleTransport(fetch(url,init));check();if(result.error)return result;
++ const response=result.value;
++ if(!response.ok)throw Error('Bundle HTTP '+response.status);
++ if(response.bodyUsed||response.body?.locked)throw new TypeError('Bundle response body already consumed');
++ const body=await bundleTransport(response.arrayBuffer());check();return body;
++}
++function waitForBundleRetry(ms,signal){
++ return new Promise((resolve,reject)=>{
++  const abort=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);reject(Error('Bundle request cancelled'));};
++  const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},ms);
++  signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();
++ });
++}
+ async function getBundle(name,reload=false){
+  let invalidation;
+  if(reload){const current=inflight.get(name);if(current?.reload)return current.promise;invalidation=invalidatePack(name);}
+@@ -101,9 +119,17 @@ async function getBundle(name,reload=false){
+    if(immutable&&!reload){const cached=await diskRead(name,url);check();if(cached){if(await validPack(name,cached)){check();return cached;}refresh=true;await forgetDiskPack(name);check();}}
+    // A corrupt 200 response may live in the HTTP cache, independently of our
+    // verified memory/disk caches. Retry that layer once with explicit reload.
++   let networkRetries=0;
+    for(let attempt=0;attempt<2;attempt++){
+-    const r=await fetch(url,{signal:controller.signal,cache:refresh||attempt?'reload':immutable?'force-cache':'default'});check();if(!r.ok)throw Error('Bundle HTTP '+r.status);
+-    const bytes=await r.arrayBuffer();check();if(!await validPack(name,bytes)){await forgetDiskPack(name);check();continue;}check();
++    let result;
++    for(;;){
++     check();
++     result=await downloadBundle(url,{signal:controller.signal,cache:refresh||attempt||networkRetries?'reload':immutable?'force-cache':'default'},check);
++     if(!result.error)break;
++     if(reload||networkRetries===BUNDLE_RETRY_DELAYS.length)throw result.error;
++     await waitForBundleRetry(BUNDLE_RETRY_DELAYS[networkRetries++],controller.signal);
++    }
++    const bytes=result.value;if(!await validPack(name,bytes)){await forgetDiskPack(name);check();continue;}check();
+     if(immutable)await rememberPack(name,url,bytes,valid);check();return bytes;
+    }
+    throw Error('Bundle integrity failed');
