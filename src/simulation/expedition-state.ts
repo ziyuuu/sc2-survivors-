@@ -11,7 +11,8 @@ import {validateBioState,type BioState} from './combat/bio-state';
 import {validSupportMine} from './combat/tracking-mines';
 import {validateDoomsdayState,type DoomsdayState} from './combat/doomsday-state';
 import {validateZergSwarmState,type ZergSwarmState} from './combat/zerg-swarm-state';
-import {newBuildProgress,validateBuildProgress,type BuildProgress} from './progression/build-progress';
+import {buildOrangeClaims,newBuildProgress,validateBuildProgress,type BuildProgress} from './progression/build-progress';
+import {isOrangeShort} from './combat/orange-maturation';
 import {validateArmedSupport} from './combat/armed-support-state';
 import {validateUniqueSupport} from './combat/unique-support';
 import {newShopSupport,type ShopSupportState} from './combat/shop-support';
@@ -90,12 +91,32 @@ export function newExpedition(race:Race):ExpeditionState {
  pendingShopSupply:null,pendingShopElite:null,developmentDirection:null,directionOffers:{},developmentQuotes:{},shopRevision:0,shopPage:0,refreshCount:0,freePurchasesRemaining:0,
  freeRefresh:{chapter:1,building:0,random:0},bonusRefreshRemaining:0,paidRefresh:{building:false,random:false},draftWindow:0,draftTaken:false,draftClaims:[],draftSeenHigh:false,lowWindows:0,draftHistory:[],eliteContractWindow:0,eliteContracts:[],bossLootReceipts:[],bossLootClaimed:[],bossLootOpen:false,bossLootQueue:[],talentLootReceipts:[],pendingTalentLoot:null,talentLootRngState:1,eliteRescueRights:[],eliteRescueCompleted:[],temporaryOrdinaryCursor:0,temporaryEliteCursor:0,cardTotals:{},resourceCards:0,pendingFreeDeliveries:[],mapLootStats:{regular:{attempts:0,triggered:0,generated:0,empty:0},drone:{attempts:0,triggered:0,generated:0,empty:0},elite:{attempts:0,triggered:0,generated:0,empty:0}},detectionReady:0,detectionFields:[],enemyScanReady:{},familyModes:{},talentPreset:0};
 }
+function validateOrangeHistory(s:ExpeditionState){
+ const branch=s.build?.main,claims=buildOrangeClaims(s.build);
+ if(!branch||!claims.length)return;
+ const state={
+  armed:s.support?.armed,doomsday:s.doomsday,bio:s.bio,'zerg-swarm':s.zergSwarm,'zerg-evolution':s.evolution,
+  'zerg-plague':s.plague,'protoss-psionic':s.psionic,'protoss-unity':s.unity,'protoss-archaeology':s.archaeology,
+ }[branch];
+ const held=Object.keys(state?.ranks??{}).filter(id=>isOrangeShort(id.slice(-3)));
+ if(held.length!==claims.length||claims.some(id=>!held.includes(id)))throw Error('橙卡持有与领取回执不符');
+ if(!state||!('orangeStarts' in state)||!state.orangeStarts)return;
+ const first=claims[0].slice(-3);
+ if(!isOrangeShort(first)||state.orangeStarts[first]!==undefined)throw Error('橙卡计时与首领回执不符');
+ let previous=0;
+ for(const claim of claims.slice(1)){
+  const id=claim.slice(-3),at=isOrangeShort(id)?state.orangeStarts[id]:undefined;
+  if(at===undefined||at<previous)throw Error('橙卡计时与领取顺序不符');
+  previous=at;
+ }
+}
 export function validateExpedition(s:ExpeditionState,tick=-1){
  if(s.zergEncounters!==undefined)validateZergEncounters(s.zergEncounters);
  if(s.zergSixSeatCooldowns!==undefined&&(!s.zergSixSeatCooldowns||s.race!=='zerg'||Array.isArray(s.zergSixSeatCooldowns)||typeof s.zergSixSeatCooldowns!=='object'||Object.entries(s.zergSixSeatCooldowns).some(([family,seats])=>!isZergSixFamily(family)||!seats||typeof seats!=='object'||Array.isArray(seats)||Object.entries(seats).some(([slot,c])=>!/^\d+$/.test(slot)||!Number.isSafeInteger(Number(slot))||!c||![c.ability,c.shell,c.weapon].every(v=>Number.isFinite(v)&&v>=0)))))throw Error('虫群编制冷却无效');
  if(s.zergSixClouds&&(!Array.isArray(s.zergSixClouds)||s.zergSixClouds.some(c=>!c||!Number.isSafeInteger(c.source)
   ||![c.point?.x,c.point?.z,c.next,c.damage].every(Number.isFinite)||c.damage<0||!Number.isInteger(c.remaining)||c.remaining<1||c.remaining>5)))throw Error('飞蛇腐蚀云状态无效');
  validateArmedSupport(s.support?.armed,tick);validateDoomsdayState(s.doomsday);validateBioState(s.bio);validateZergSwarmState(s.zergSwarm,s.race);validateEvolution(s.evolution,s.race);validatePlague(s.plague,s.race);validateArc(s.archaeology,s.race);validateUnity(s.unity,s.race);validatePsionic(s.psionic,s.race);validateBuildProgress(s.build,s.support,s.doomsday,s.bio,s.zergSwarm,s.race,s.evolution,s.plague,s.psionic,s.unity,s.archaeology);
+ validateOrangeHistory(s);
  if(s.heroRewardsUnlocked!==undefined&&typeof s.heroRewardsUnlocked!=='boolean')throw Error('英雄奖励开放状态无效');
  if(s.firstBossLoot!==undefined){const p=s.firstBossLoot,r=p?.reward,e=r?.expeditionEffect;
   if(!p||typeof p.consumed!=='boolean'||!r||r.sold||[r.minerals,r.gas,r.baseMinerals,r.baseGas].some(n=>n!==0)||!['purple','orange'].includes(r.rarity)||!e||!(e.kind==='hero'&&p.variant===null&&HEROES[e.heroId as HeroId]?.race===s.race||e.kind==='elite'&&p.variant!==null&&ELITES[p.variant]?.family===e.family&&(FAMILIES_BY_RACE[s.race] as readonly string[]).includes(e.family)||e.kind==='resource'&&p.variant===null&&e.minerals===250&&e.gas===100&&e.fallback))throw Error('首关首领奖励计划无效');

@@ -3,6 +3,7 @@ import type {Entity} from '../types';
 import {ARC_FORMS,ARC_GLYPHS,ARC_BY_ID,arcParam,isArcId,type ArcId,type ArcShort} from '../../data/protoss-archaeology';
 import type {World} from '../world';
 import type {Point} from '../types';
+import {isOrangeShort,validOrangeStarts,type OrangeStarts} from './orange-maturation';
 
 export interface ArcField {
  strength?:number;serial:number;card:ArcShort;rank:number;source:number;generation:number;center:Point;axis:Point;
@@ -26,14 +27,14 @@ export interface ArcState {
  echoes?:{source:Entity;target:number;born:number;at:number;damage:number;card:'G01'|'B07'}[];
  cuts:import('./archaeology-signatures').ArcCut[];orbs:import('./archaeology-signatures').ArcOrb[];
  beams:Record<number,{source:number;until:number;haste:number;after?:boolean;start?:number}>;debuffs:Record<number,{born:number;until:number;cut:number;flash?:number}>;
- shrines:string[];legacy:Record<string,number>;soloGranted:string[];serial:number;active:number;orangeAt:number;stage:string;clocks:Record<string,number>;fields:ArcField[];
+ shrines:string[];legacy:Record<string,number>;soloGranted:string[];serial:number;active:number;orangeAt:number;orangeStarts?:OrangeStarts;stage:string;clocks:Record<string,number>;fields:ArcField[];
  members:Record<number,ArcMember>;random:Partial<Record<ArcShort,number>>;seed:number;
  log:{serial:number;at:number;card:ArcShort;phase:string;from:Point;to:Point;amount:number;source:number;target:number}[];
 }
 export function newArc(seed:number):ArcState{return {gloryRule:1,independent:{},weakness:{},ranks:{},purchases:[],shots:{},wedges:{},blades:[],hot:[],cuts:[],orbs:[],beams:{},debuffs:{},shrines:[],legacy:{},soloGranted:[],serial:0,active:0,orangeAt:0,stage:'',clocks:{},fields:[],members:{},random:{},seed:seed>>>0,log:[]};}
 export function arcRank(w:World,id:ArcShort){
  const s=w.expedition?.archaeology,r=s?.ranks[`ARC-${id}`]??0;
- return r&&id[0]==='O'?Math.min(3,1+Math.floor((s!.active-s!.orangeAt)/120)):r;
+ return r&&s&&isOrangeShort(id)?Math.min(3,1+Math.floor((s.active-(s.orangeStarts?.[id]??s.orangeAt))/120)):r;
 }
 export function av(w:World,id:ArcShort,key:string){return arcParam(id,arcRank(w,id),key);}
 export function ancientMoving(w:World){return !!(w.order&&!w.order.arrived)||Math.hypot(w.marchDirection.x,w.marchDirection.z)>.01;}
@@ -58,7 +59,7 @@ export function validateArc(s:ArcState|undefined,race:string){
  if(!s||!s.shots||!s.wedges||!Array.isArray(s.blades)||!Array.isArray(s.hot)||!Array.isArray(s.shrines)||!s.legacy||!Array.isArray(s.soloGranted)||new Set(s.soloGranted).size!==s.soloGranted.length||race!=='protoss'||!s.ranks||!s.clocks||!s.members||!s.random||!tick(s.serial)||!tick(s.seed)||typeof s.stage!=='string'||!num(s.active)||!num(s.orangeAt)||s.orangeAt>s.active||!Array.isArray(s.purchases)||!Array.isArray(s.log)||s.log.length>192||!Array.isArray(s.fields)||s.fields.length>48)bad();
  for(const [id,r] of Object.entries(s.ranks))if(!isArcId(id)||!Number.isInteger(r)||r<1||r>ARC_BY_ID[id].maxRank)bad();
  if(s.gloryRule!==undefined&&s.gloryRule!==1)bad();
- if(Object.keys(s.ranks).filter(id=>id.startsWith('ARC-O')).length>1||!s.beams||!s.debuffs||!s.weakness||!s.independent||!Array.isArray(s.cuts)||!Array.isArray(s.orbs))bad();
+ if(!validOrangeStarts(s.orangeStarts,s.ranks,'ARC-',s.active,s.orangeAt)||!s.beams||!s.debuffs||!s.weakness||!s.independent||!Array.isArray(s.cuts)||!Array.isArray(s.orbs))bad();
  if(s.spirit&&(!s.ranks['ARC-O02']||!HERO_IDS_BY_RACE.protoss.some(h=>h===s.spirit)))bad();
  const distinctIds=(v:number[])=>Array.isArray(v)&&v.every(tick)&&new Set(v).size===v.length;
  const carrierOrFort=(k:string)=>k==='carrier'||k==='fort';

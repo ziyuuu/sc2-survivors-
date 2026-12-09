@@ -1,6 +1,7 @@
 import {isUnityId,UNITY_BY_ID,type UnityId,type UnityShort} from '../../data/protoss-unity';
 import type {World} from '../world';
 import type {Entity,Point} from '../types';
+import {hasOrangeRank,isOrangeShort,validOrangeStarts,type OrangeStarts} from './orange-maturation';
 export interface UnityReceipt {serial:number;id:UnityShort;at:number;from:Point;to:Point;source:number;target:number;amount:number;rank:number;phase?:'launch'|'impact'}
 export interface UnitySpirit extends Point {lastShot?:number;heading?:number;flying?:boolean;windup?:(Point&{at:number});ammo?:number;reload?:number;id:number;family:string;source:number;generation:number;model:string;type:Entity['unitType'];power:number;period:number;range:number;plane:string;ready:number}
 export interface UnityEcho {id:number;generation:number;source:number;sourceBorn:number;family:string;kind:'blood'|'elite'|'hero';until:number;copied?:boolean;holdUntil?:number;guarded?:boolean;hpFactor:number;hangar?:{round:number;count:number;period:number;range:number;ready:number};heroTemplate?:{hp:number;attack:number;range:number;period:number;flying:boolean;speed:number}}
@@ -17,13 +18,13 @@ export interface UnityState {
  spirits:UnitySpirit[];echoes:UnityEcho[];layers:UnityLayer[];
  ranks:Partial<Record<UnityId,number>>;
  purchases:{id:UnityId;offerId:string;revision:number;rank:number;oldRank:number;paid:{minerals:number;gas:number};progress:number}[];
- active:number;orangeAt?:number;rng:number;stage:string;serial:number;log:UnityReceipt[];
+ active:number;orangeAt?:number;orangeStarts?:OrangeStarts;rng:number;stage:string;serial:number;log:UnityReceipt[];
  clocks:Record<string,number>;seen:Record<string,number>;
 }
 export function newUnity(seed:number):UnityState{return {spells:[],phrases:[],areas:[],rings:[],legacy:[],spirits:[],echoes:[],layers:[],ranks:{},purchases:[],active:0,rng:(seed^0x68ac5371)>>>0,stage:'',serial:0,log:[],clocks:{},seen:{}};}
 export function unityRank(w:World,k:UnityShort){
  const s=w.expedition.unity,r=s?.ranks[`UNI-${k}`]??0;
- return r&&s&&k[0]==='O'?Math.min(3,1+Math.floor((s.active-(s.orangeAt??0)+1e-7)/120)):r;
+ return r&&s&&isOrangeShort(k)?Math.min(3,1+Math.floor((s.active-(s.orangeStarts?.[k]??s.orangeAt??0)+1e-7)/120)):r;
 }
 export function unityValue(w:World,k:UnityShort,axis:string){
  const rank=unityRank(w,k);if(!rank)return 0;
@@ -50,8 +51,8 @@ export function validateUnity(s:UnityState|undefined,race:string){
   if(!isUnityId(k))throw Error('合一卡号无效');
   const c=UNITY_BY_ID[k];if(!Number.isInteger(v)||v<1||v>c.maxRank||c.requires&&!s.ranks[c.requires])fail();
  }
- const oranges=Object.keys(s.ranks).filter(k=>k.startsWith('UNI-O')).length;
- if(oranges>1||oranges&&(!nonneg(s.orangeAt!)||s.orangeAt!>s.active)||new Set(s.purchases.map(p=>p.offerId)).size!==s.purchases.length)fail();
+ if(hasOrangeRank(s.ranks,'UNI-')&&(!nonneg(s.orangeAt!)||s.orangeAt!>s.active)
+  ||!validOrangeStarts(s.orangeStarts,s.ranks,'UNI-',s.active,s.orangeAt??0)||new Set(s.purchases.map(p=>p.offerId)).size!==s.purchases.length)fail();
  for(const p of s.purchases)if(!isUnityId(p.id)||!p.offerId||p.rank!==p.oldRank+1||p.rank>(s.ranks[p.id]??0)||![p.oldRank,p.paid?.minerals,p.paid?.gas,p.revision,p.progress].every(nonneg))fail();
  for(const e of s.log)if(!isUnityId('UNI-'+e.id)||!e.from||!e.to||![e.at,e.amount].every(nonneg)||![e.from.x,e.from.z,e.to.x,e.to.z].every(Number.isFinite))fail();
 }

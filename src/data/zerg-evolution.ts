@@ -3,7 +3,7 @@ const prices={W:[50,0],G:[90,20],B:[150,50],P:[225,90],N:[0,0],O:[0,0]} as const
 
 function card<const Short extends string>(short:Short,name:string,brief:string,tiers:readonly string[],clock:string,combo:string){
  const tier=short[0] as keyof typeof qualities;
- return {id:('EVO-'+short) as `EVO-${Short}`,short,name,brief,tiers,clock,combo,get detail():string{return [...tiers.map((v,i)=>(tier==='O'?["初生","成熟Ⅱ","成熟Ⅲ"][i]:["Ⅰ档","Ⅱ档","Ⅲ档"][i])+"　"+evolutionText(v)),evolutionText(clock),evolutionText(combo),...(tier==='O'?['整局只领取一次，之后随有效交战时间自动成熟。']:[])].join("\n");},quality:qualities[tier],price:prices[tier],branch:'zerg-evolution' as const,
+ return {id:('EVO-'+short) as `EVO-${Short}`,short,name,brief,tiers,clock,combo,get detail():string{return [...tiers.map((v,i)=>(tier==='O'?["初生","成熟Ⅱ","成熟Ⅲ"][i]:["Ⅰ档","Ⅱ档","Ⅲ档"][i])+"　"+evolutionText(v)),evolutionText(clock),evolutionText(combo),...(tier==='O'?['本卡每局限领一张，领取后随有效交战时间自动成熟。']:[])].join("\n");},quality:qualities[tier],price:prices[tier],branch:'zerg-evolution' as const,
   purchase:tier==='O'?'orange':tier==='N'?'node':tier==='W'?'white-rank':'rank',maxRank:tier==='O'?1:3};
 }
 

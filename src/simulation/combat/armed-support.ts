@@ -17,7 +17,7 @@ import {takeArmedProc,hasArmedProc} from './armed-procs';
 import {isDoomsdayId} from '../../data/terran-doomsday';
 import {doomsdayRuntimeReady,claimDoomsdayNode} from './doomsday';
 import {availableNewBodies,reconcileMechanicalSeats} from './doomsday-roster';
-import {buildCardBranch,buildNodeLegal,ordinaryBuildCardAllowed,type BuildCardId,type BuildBranch} from '../progression/build-progress';
+import {buildCardBranch,buildChoiceMilestones,buildNodeLegal,isBuildOrangeMilestone,ordinaryBuildCardAllowed,type BuildCardId} from '../progression/build-progress';
 import {armedTargetAllowed} from './armed-targets';
 import {raiderEntryClearance} from './armed-raiders';
 import {tickArmedCounterattack} from './armed-counterattack';
@@ -71,17 +71,18 @@ export function applyArmedPurchase(w:World,id:ArmedId,offerId:string){
 export function pendingBuildChoice(w:World){
  const b=w.expedition.build;
  if(w.phase!=='reward'||!b)return;
- const seen=new Set<BuildBranch>();
- for(const m of b.milestones){if(m.claimed||b.main&&m.branch!==b.main||seen.has(m.branch))continue;seen.add(m.branch);
-  if(m.offers.length===3&&m.offers.every(id=>buildCardBranch(id)===m.branch))return m;
- }
+ return buildChoiceMilestones(b).find(m=>{
+  if(!m.offers.every(id=>buildCardBranch(id)===m.branch))return false;
+  if(isBuildOrangeMilestone(b,m))return m.offers.some(id=>buildRuntimeReady(w,id)&&buildNodeLegal(w.expedition,id));
+  return m.offers.length===3;
+ });
 }
 /** Kept for old callers; earned nodes must be settled before continuing. */
 export function deferBuildChoice(_w:World,_id:string,_revision:number){return false;}
 export function prepareArmedChoices(w:World){reconcileMechanicalSeats(w);prepareBuildChoices(w.expedition,w.random,id=>buildRuntimeReady(w,id));}
 export function claimBuildChoice(w:World,milestoneId:string,revision:number,id:BuildCardId,hero?:import('../../data/heroes').HeroId){
- const s=w.expedition,b=s.build,m=b?.milestones.find(m=>m.id===milestoneId);
- if(w.phase!=='reward'||s.shopRevision!==revision||!b||!m||pendingBuildChoice(w)!==m||m.claimed||!m.offers.includes(id)||buildCardBranch(id)!==m.branch||!buildRuntimeReady(w,id)||!buildNodeLegal(s,id))return false;
+ const s=w.expedition,b=s.build,m=pendingBuildChoice(w);
+ if(w.phase!=='reward'||s.shopRevision!==revision||!b||!m||m.id!==milestoneId||!m.offers.includes(id)||buildCardBranch(id)!==m.branch||!buildRuntimeReady(w,id)||!buildNodeLegal(s,id))return false;
  const previousRanks=b.main===null?{...s.doomsday?.ranks}:undefined;
  if(isArcId(id)){if(!applyArc(w,id))return false;}
  else if(isUnityId(id)){if(!applyUnity(w,id))return false;}

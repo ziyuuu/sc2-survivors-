@@ -27,9 +27,9 @@ test('R1 source coverage remains monotone across partial intervals and amplified
  deposit(x,'body:1','attack',140);assert.equal(mergeGenes(old,x,.5).attack,20);assert.equal(old['body:1/attack'].length,2);
  assert.equal(mergeGenes(old,x,1,1.4).attack,56);assert.equal(geneTotals(old).attack,196);
 });
-test('45 cards expose 135 tiers and orange purchases are unique',()=>{
+test('45 cards expose 135 tiers and each orange unlock is applied once',()=>{
  assert.equal(EVOLUTION_CARDS.length,45);assert.equal(EVOLUTION_CARDS.flatMap(c=>c.tiers).length,135);
- const w=world();assert.ok(applyEvolution(w,'EVO-O01'));assert.equal(applyEvolution(w,'EVO-O01'),false);assert.equal(applyEvolution(w,'EVO-O03'),false);
+ const w=world();assert.ok(applyEvolution(w,'EVO-O01'));assert.equal(applyEvolution(w,'EVO-O01'),false);assert.ok(applyEvolution(w,'EVO-O03'));
 });
 test('each of 30 true elite bodies receives role-specific external points without changing its weapon identity',()=>{
  const w=world(),genes:GeneProfile={};deposit(genes,'test','attack',100);deposit(genes,'test','health',1000);deposit(genes,'test','armor',5);
@@ -116,8 +116,9 @@ test('repairing self or friendly damage grants no battle clock, blood blade or f
  close(restoreLife(w,u,100,ally),lost);
  close(b.repaired,lost);close(b.bladeRecovery,lost);close(evoBody(ally).repaired,lost);
 });
-test('alien larvae keep child panels across refresh and save, mature in place, and capped candidates retain their lineage',()=>{
- const w=world();assert.ok(applyEvolution(w,'EVO-O03'));w.expedition.familySlots.push('evolution_xenomorph');
+test('alien larvae keep their panels across a multi-orange save and capped candidates retain their lineage',()=>{
+ const w=world();assert.ok(applyEvolution(w,'EVO-O03'));assert.ok(applyEvolution(w,'EVO-O01'));
+ w.expedition.familySlots.push('evolution_xenomorph');
  const mother=w.addFamilyMember('evolution_xenomorph',{x:0,z:0});
  function hatch(){const e=w.addUnit('roach','zerg',2,1);e.alienMark={parent:mother.id,line:mother.id,until:w.time+8};const prior=w.allies().filter(v=>v.alienLarva).map(v=>v.id);spawnAlien(w,e);e.hp=0;return w.allies().find(v=>!!v.alienLarva&&!prior.includes(v.id));}
  const first=hatch()!;assert.ok(first.temporary);const hp=first.maxHp;w.refreshStats(first);close(first.maxHp,hp);close(first.attackRange,4);

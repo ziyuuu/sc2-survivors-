@@ -1,6 +1,7 @@
 import {PSIONIC_BY_ID,isPsionicId,type PsionicId,type PsionicShort} from '../../data/protoss-psionic';
 import type {Point} from '../types';
 import type {World} from '../world';
+import {isOrangeShort,validOrangeStarts,type OrangeStarts} from './orange-maturation';
 
 export interface PsionicAction extends Point {
  kind:'nova'|'field'|'beam'|'blast'|'mark'|'conversion'|'return'|'recast'|'brand';
@@ -17,7 +18,7 @@ export interface PsionicState {
  navigation?:import('./psionic-navigation').PsiNavigation;
  ranks:Partial<Record<PsionicId,number>>;
  purchases:{id:PsionicId;offerId:string;revision:number;rank:number;oldRank:number;paid:{minerals:number;gas:number};progress:number}[];
- active:number; serial?:number; rng:number; clocks:Record<string,number>; actions:PsionicAction[]; stage:string;
+ active:number; orangeStarts?:OrangeStarts; serial?:number; rng:number; clocks:Record<string,number>; actions:PsionicAction[]; stage:string;
  crystal?:Point & {until:number;next:number;stage?:string}; pool:number; capacity:number; damaged:number; poolInitialized:boolean;
  lastFront?:Point; impacts:{source:number;point:Point;time:number;amount:number}[];
  log:{id:string;at:number;source:number;target:number;amount:number;point?:Point;hits?:number}[];
@@ -31,7 +32,7 @@ export function localCrystal(w:World){
 }
 export function rank(w:World,id:PsionicShort){
  const s=w.expedition.psionic,n=s?.ranks[`PSI-${id}`]??0;
- return n&&id[0]==='O'?Math.min(3,1+Math.floor((s!.active-(s!.clocks.orangeAcquired??0)+1e-7)/120)):n;
+ return n&&s&&isOrangeShort(id)?Math.min(3,1+Math.floor((s.active-(s.orangeStarts?.[id]??s.clocks.orangeAcquired??0)+1e-7)/120)):n;
 }
 export function param(w:World,id:PsionicShort,key:string){
  const n=rank(w,id);if(!n)return 0;
@@ -43,7 +44,8 @@ export function validatePsionic(s:PsionicState|undefined,race:string){
  const nonneg=(n:number)=>Number.isFinite(n)&&n>=0,fail=()=>{throw Error('灵能战局状态无效');};
  if(race!=='protoss'||!s||!s.ranks||!s.clocks||!Array.isArray(s.actions)||!Array.isArray(s.purchases)||!Array.isArray(s.log)||!Array.isArray(s.impacts)||![s.active,s.rng,s.pool,s.capacity,s.damaged,...Object.values(s.clocks)].every(nonneg)||s.pool>s.capacity+1e-8)fail();
  for(const [id,n] of Object.entries(s.ranks))if(!isPsionicId(id)||!Number.isInteger(n)||n<1||n>PSIONIC_BY_ID[id].maxRank)fail();
- if(new Set(s.purchases.map(p=>p.offerId)).size!==s.purchases.length||Object.keys(s.ranks).filter(id=>id.startsWith('PSI-O')).length>1)fail();
+ const first=s.clocks.orangeAcquired??0;
+ if(first>s.active||!validOrangeStarts(s.orangeStarts,s.ranks,'PSI-',s.active,first)||new Set(s.purchases.map(p=>p.offerId)).size!==s.purchases.length)fail();
  for(const p of s.purchases)if(!isPsionicId(p.id)||!p.offerId||p.oldRank+1!==p.rank||p.rank>(s.ranks[p.id]??0)||![p.paid?.minerals,p.paid?.gas,p.revision,p.progress].every(nonneg))fail();
  for(const a of s.actions)if(!['nova','field','beam','blast','mark','conversion','return','recast','brand'].includes(a.kind)||![a.x,a.z].every(Number.isFinite)||![a.at,a.amount,a.radius,a.target,a.source].every(nonneg)||a.card&&!isPsionicId('PSI-'+a.card))fail();
  if(s.crystal&&(![s.crystal.x,s.crystal.z].every(Number.isFinite)||![s.crystal.until,s.crystal.next].every(nonneg)))fail();

@@ -88,7 +88,6 @@ export function validateZergSwarmState(s:ZergSwarmState|undefined,race:string){
   ||!Array.isArray(s.batches)||s.batches.length>100||!s.rng||Object.values(s.rng).some(n=>!Number.isInteger(n)||n<0||n>0xffffffff)
   ||!s.clocks||!s.shared||!s.shells||!s.spores||!s.tags||!s.revivals||!s.seatClocks)throw Error('虫群增殖状态无效');
  for(const [id,r] of Object.entries(s.ranks))if(!isZswId(id)||!Number.isInteger(r)||r<1||r>ZERG_SWARM_BY_ID[id].maxRank)throw Error('虫群增殖卡牌档位无效');
- if(Object.keys(s.ranks).filter(id=>id.startsWith('ZSW-O')).length>1)throw Error('虫群增殖橙节点冲突');
  for(const c of Object.values(s.clocks))if(!Number.isFinite(c.period)||c.period<=0||!Number.isFinite(c.next)||c.next<0)throw Error('虫群增殖冷却无效');
  const valid=(n:number)=>Number.isFinite(n)&&n>=0;
  if(Object.values(s.shared).some(n=>!valid(n)))throw Error('虫群共享状态无效');

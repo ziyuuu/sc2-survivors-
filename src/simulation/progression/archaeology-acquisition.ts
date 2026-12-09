@@ -3,6 +3,7 @@ import {ensureAncientSupport} from '../combat/archaeology-support';
 import {reconcileAncientSeats,fuseAncients} from '../combat/archaeology-roster';
 import {ARC_BY_ID,type ArcId} from '../../data/protoss-archaeology';
 import {newArc} from '../combat/archaeology-state';
+import {hasOrangeRank,isOrangeShort} from '../combat/orange-maturation';
 import {ordinaryBuildCardAllowed,addBuildProgress} from './build-progress';
 import type {World} from '../world';
 export function arcPrerequisite(s:World['expedition'],id:ArcId){
@@ -18,10 +19,12 @@ export function applyArc(w:World,id:ArcId,offerId?:string,paid={minerals:0,gas:0
  const c=ARC_BY_ID[id],s=w.expedition.archaeology,old=s?.ranks[id]??0;
  if(w.expedition.race!=='protoss'||!c||old>=c.maxRank||!arcPrerequisite(w.expedition,id))return false;
  if(offerId&&(!archaeologyLegal(w,id)||s?.purchases.some(p=>p.offerId===offerId)))return false;
- if(c.purchase==='orange'&&(w.expedition.build?.orange||Object.keys(s?.ranks??{}).some(k=>k.startsWith('ARC-O'))))return false;
  const state=w.expedition.archaeology??=newArc(w.runConfig?.seed??1);
+ if(isOrangeShort(c.short)){
+  if(hasOrangeRank(state.ranks,'ARC-'))(state.orangeStarts??={})[c.short]=state.active;
+  else state.orangeAt=state.active;
+ }
  state.ranks[id]=old+1;
- if(c.purchase==='orange')state.orangeAt=state.active;
  if(offerId){
   const progress=c.purchase==='white-rank'&&old?0:1;
   state.purchases.push({id,offerId,rank:old+1,revision:w.expedition.shopRevision,paid:{...paid},progress});

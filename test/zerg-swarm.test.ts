@@ -436,9 +436,10 @@ test('one successful branch revival preserves the body identity, and its clone c
  assert.equal(s.rng.revival,rng);assert.equal(Object.keys(s.revivals).length,0);
 });
 
-test('the orange twin uses one identity, shared casting cooldown and delayed single-body return',()=>{
+test('the orange twin uses one identity, shared cooldown and delayed return with all three oranges',()=>{
  const w=world(),h={id:'zagara' as const,rank:2,entityId:null,skillReady:0,revivePaid:false,awaitingSpawn:true};
  w.heroes.set(h.id,h);assert.ok(deployExpeditionHero(w,h,false));rank(w,'ZSW-O01');
+ rank(w,'ZSW-O02');rank(w,'ZSW-O03');
  tickZergSwarm(w);
  const s=w.expedition.zergSwarm!,base=w.heroEntity('zagara')!,child=w.entities.get(s.twin!.body!)!;
  assert.notEqual(base.id,child.id);assert.equal(w.heroes.size,1);assert.equal(base.weaponDamage,child.weaponDamage);

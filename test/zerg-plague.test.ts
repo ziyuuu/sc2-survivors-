@@ -202,14 +202,17 @@ test('an expired loan vests once, and consuming a debuff early vests nothing',()
  const kept=s.permanent[member(u)].armor!;assert.ok(kept>0&&kept<=.01);
  tickPlagueOrange(w);assert.equal(s.permanent[member(u)].armor,kept);
 });
-test('mother death requires one paid intermission revival and the next stage',()=>{
+test('a paid mother revival waits for the next stage across a three-orange save',()=>{
  const {w,s}=fixture('O01');const first=w.entities.get(s.queen!)!;
  assert.ok(first.plagueQueen);assert.equal(rank(s,'O01'),3);
+ assert.ok(applyPlague(w,'ZPL-O02'));assert.ok(applyPlague(w,'ZPL-O03'));
  w.expireUnit(first);tickPlagueOrange(w);assert.equal(s.queen,undefined);
  w.phase='reward';w.wallet.minerals=10000;w.wallet.gas=10000;
  assert.equal(revivePlagueQueen(w),true);assert.equal(revivePlagueQueen(w),false);
- tickPlagueOrange(w);assert.equal(s.queen,undefined);
- w.stage++;tickPlague(w);assert.ok(s.queen&&s.queen!==first.id);
+ w.restoreRun(w.captureRun());w.paused=false;
+ const restored=w.expedition.plague!;
+ tickPlagueOrange(w);assert.equal(restored.queen,undefined);
+ w.stage++;tickPlague(w);assert.ok(restored.queen&&restored.queen!==first.id);
 });
 
 test('one wound prepays remaining ticks, reopens once, and leeches only actual natural or prepaid damage',()=>{

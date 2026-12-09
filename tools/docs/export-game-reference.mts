@@ -129,17 +129,20 @@ text.push('## 新规则：三件付费商品与Build卡组',
  '删除固定关卡英雄、紫卡、连续低品质和强制品质补位；保留分阶段基础稀有度。Boss每三关死亡掉一件：80%紫／20%橙，橙替代紫。',
  '每页三件商品均可购买，售罄不补货；R09每窗口1／2次免单，刷新不消耗免单。数值卡白到橙基础价50/0、90/20、150/50、225/90、325/140；培养为完整配方乘实际等级增量；紫精英为配方乘5，橙V级精英为紫价乘3；英雄750/250。四种经济商品支付25矿/25矿/50矿/75矿25气，分别得到100矿/50气/75矿25气/100矿25气。空投白绿蓝1／2／3名额，直接获兵绿蓝紫1／2／3名额（直接价格乘1.5），按路线攻防进度和卡片品质交集开放三档兵种；不解锁生产。原趣味牌为布雷、随机轰炸、弹药变异与战略打击；每族另有4张独有卡（3自动、1主动），见RACE_FUN_CACHE_20260929.md。先抽品质，再趣味池25%/其他75%，空池重新归一化；每族8张。地图掉落无章节额度，普通／经济工蜂／精英触发率2%／8%／40%；R14另产生独立紫／橙击杀掉落，均保存收据。');
 
-text.push('## 1.4 人族末日兵器',`首次成功领取节点才锁定唯一主分支；每 ${DOOMSDAY_RULES.nodeEvery} 点免费三选一。领满 ${DOOMSDAY_RULES.orangeClaims} 个紫节点后再积 ${DOOMSDAY_RULES.nodeEvery} 点，免费领取一个橙色终极。各节点最多备 ${DOOMSDAY_RULES.reserveLimit} 次复选。机械主分支新身体／重装工时 ×${DOOMSDAY_RULES.bodyTime}，巨械专机 ×${DOOMSDAY_RULES.orangeTime}，已付订单不追溯。`,table(['卡号','类型','卡名','基础矿／气','上限','简要','详细','正式配置'],DOOMSDAY_CARDS.map(c=>[c.id,c.purchase,c.name,c.price.join('／'),c.maxRank,DOOMSDAY_BRIEF[c.id],DOOMSDAY_DETAIL[c.id].replaceAll('\n',' '),JSON.stringify(c.params)])));
+text.push('## 九流派构筑节点',
+ `最先达到 ${ARMED_RULES.lockAt} 个有效进度的分支锁为主分支。3／6／9 点各领取一次免费紫节点。第三次紫节点结算后再积 ${ARMED_RULES.nodeEvery} 点领首张橙卡，此后每新增 ${ARMED_RULES.nodeEvery} 点，从本支尚未领取的橙卡中再选一张。常规门槛为 12／15／18 点，三种各领一次。按有效交战时间成长的橙卡从各自领取起计时。`);
+
+text.push('## 1.4 人族末日兵器',`紫节点最多备 ${DOOMSDAY_RULES.reserveLimit} 次复选。机械主分支新身体／重装工时 ×${DOOMSDAY_RULES.bodyTime}，巨械专机 ×${DOOMSDAY_RULES.orangeTime}，已付订单不追溯。`,table(['卡号','类型','卡名','基础矿／气','上限','简要','详细','正式配置'],DOOMSDAY_CARDS.map(c=>[c.id,c.purchase,c.name,c.price.join('／'),c.maxRank,DOOMSDAY_BRIEF[c.id],DOOMSDAY_DETAIL[c.id].replaceAll('\n',' '),JSON.stringify(c.params)])));
 
 text.push('## 1.4 人族生化协同',
  table(['卡号','类型','卡名','基础矿／气','上限','简要','详细'],BIO_CARDS.map(c=>[c.id,c.purchase,c.name,c.price.join('／'),c.maxRank,c.brief,c.detail.replaceAll('\n',' ')])));
 
 text.push('## 虫群增殖 · R3',
- '虫族首个构筑分支。常规牌第三个有效进度锁主，并立即完成 3／6／9 紫节点。第三紫后再积 3 点取得一张橙卡。普通白牌复选只升档。',
+ '虫族首个构筑分支。普通白牌复选只升档。',
  table(['ID','名称','品质','价格矿／气','档位'],ZERG_SWARM_CARDS.map(c=>[c.id,c.name,c.quality,c.price.join('／'),c.tiers.join(' · ')])));
 
 text.push('## 1.4 人族武装支援 · R3',
- `普通临援上限 ${ARMED_RULES.ordinaryTemporaryCap}；N03 后 ${ARMED_RULES.eliteTemporaryCap}。白牌复购只升档。每个分支每 ${ARMED_RULES.nodeEvery} 点可免费三选一领取紫节点，首次领取确定主分支。领满 ${ARMED_RULES.orangeClaims} 个紫节点后主分支再积 ${ARMED_RULES.nodeEvery} 点，免费橙色三选一。复备最多 ${ARMED_RULES.reserveLimit} 次。`,
+ `普通临援上限 ${ARMED_RULES.ordinaryTemporaryCap}，N03 后 ${ARMED_RULES.eliteTemporaryCap}。白牌复购只升档。复备最多 ${ARMED_RULES.reserveLimit} 次。`,
  '本批复用正式 World 固定步与原执行器；保存逐弹、逐人、控制区域、卡盾、正式战损及橙卡阶段回执。第一批共用经济 PLAY-1X 尚未合流，现有生产报价仍扣矿气；普通战巡仅由本批临援使用，T06 普通生产家族另行接入。',
  table(['卡号','品质／类型','卡名','基础价矿／气','简要','详细','精确配置'],ARMED_CARDS.map(c=>[c.id,c.purchase,c.name,c.price.join('／'),c.brief,armedDetail(c),JSON.stringify(c.params)])),
  '### 普通战列巡洋舰临援身份',

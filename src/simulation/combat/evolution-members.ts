@@ -76,10 +76,9 @@ export function applyEvolutionStats(w:World,u:Entity,hpFraction:number,fill:bool
  const s=w.expedition.evolution!,b=evoBody(u),n=b.native;
  n.attack=u.weaponDamage;n.health=u.maxHp;n.armor=u.armor;
  b.bloodTint=!!rank(s,'N01');
- const orange=maturity(s);
- if(u.unitType==='evolution_queen'){n.health=u.maxHp=[14400,18000,21600][orange-1];n.attack=u.weaponDamage=[1440,1800,2160][orange-1];u.attackPeriod=[.25,.22,.2][orange-1];u.armor=14;u.moveSpeed=4.5;u.attackRange=1.8;u.modelKey='hero.kerrigan';u.visualScale=.55;}
+ if(u.unitType==='evolution_queen'){const orange=maturity(s,'O01');n.health=u.maxHp=[14400,18000,21600][orange-1];n.attack=u.weaponDamage=[1440,1800,2160][orange-1];u.attackPeriod=[.25,.22,.2][orange-1];u.armor=14;u.moveSpeed=4.5;u.attackRange=1.8;u.modelKey='hero.kerrigan';u.visualScale=.55;}
  if(u.unitType==='evolution_xenomorph'){
-  const base=SC2_UNITS.hydralisk,r=rankStats(5);n.health=u.maxHp=base.maxHp*r.health*PLAYER_COMBAT_FACTOR*[1.2,1.5,1.8][orange-1];
+  const orange=maturity(s,'O03'),base=SC2_UNITS.hydralisk,r=rankStats(5);n.health=u.maxHp=base.maxHp*r.health*PLAYER_COMBAT_FACTOR*[1.2,1.5,1.8][orange-1];
   n.attack=u.weaponDamage=base.attackDamage*r.damage*PLAYER_COMBAT_FACTOR*[1,1.2,1.4][orange-1];u.armor=(base.armor+r.armor)*PLAYER_COMBAT_FACTOR+2+2*orange;u.attackPeriod=1.1-.1*orange;u.attackRange=7;u.moveSpeed=4;u.modelKey='hydralisk';
  }
  const [atk,hp,arm]=isZergEliteId(u.eliteId)?roles[ZERG_ELITE_RULES[u.eliteId].body]:[1,1,1],elite=isZergEliteId(u.eliteId),r=u.rank-1;
@@ -91,7 +90,7 @@ export function applyEvolutionStats(w:World,u:Entity,hpFraction:number,fill:bool
  const local=b.earnedTotals??emptyTotals(),g=b.totals,meat=s.meatLevels;
  const geneHealth=g.health*hp*(elite?1+.30*r:1)+local.health,geneAttack=g.attack*atk*(elite?1+.35*r:1)+local.attack;
  const muta=u.unitType==='mutalisk',ultra=u.unitType==='ultralisk',lord=u.unitType==='brood_lord',aberrant=u.unitType==='aberration';
- const chief=rank(s,'O02')?maturity(s):0,unified=value(s,'N01',.12,.18,.25);
+ const chief=rank(s,'O02')?maturity(s,'O02'):0,unified=value(s,'N01',.12,.18,.25);
  u.maxHp=(u.maxHp+geneHealth)*(1+unified+meat.health*value(s,'B03',.0025,.0035,.005)+(chief?EVOLUTION_CHIEF.armyHealth[chief-1]:0)+(muta?value(s,'P02',.25,.4,.6):ultra?value(s,'P01',.15,.25,.35):lord?value(s,'P03',.2,.35,.5):aberrant?value(s,'P05',.15,.25,.35):0));
  u.weaponDamage=(u.weaponDamage+geneAttack)*(1+unified+meat.attack*value(s,'B03',.0025,.0035,.005)+(chief?EVOLUTION_CHIEF.armyAttack[chief-1]:0)+(muta?value(s,'P02',.2,.35,.5):0)+s.sealed*value(s,'N04',.18,.24,.30));
  if(u.unitType!=='evolution_queen'){u.maxHp*=1+traitValue(s,'ultralisk',.1,.15,.2);u.armor+=traitValue(s,'roach',3,5,7)*arm;u.moveSpeed*=1+traitValue(s,'zergling',.08,.12,.16);}

@@ -40,7 +40,7 @@ export function applyPoolHealing(w:World,u:Entity,amount:number){
 }
 export function alienAttack(w:World,u:Entity,target:Body){
  const s=w.expedition.evolution;if(!s?.ranks['EVO-O03']||u.unitType!=='evolution_xenomorph'||u.temporary||target.hp<=0||w.starship.combat.derivedDepth)return;
- const stage=maturity(s),r=1.5+.5*stage,foe=w.entities.get(target.id);
+ const stage=maturity(s,'O03'),r=1.5+.5*stage,foe=w.entities.get(target.id);
  // Damage travels with the fired spine. The parasite timer belongs to its adult.
  const adult=w.entities.get(u.id);
  const cooldowns=evoBody(adult??u).cooldowns;
@@ -64,7 +64,7 @@ export function spawnAlien(w:World,dead:Entity){
  const mark=dead.alienMark;delete dead.alienMark;
  let n=0;for(const v of w.entities.values())if(v.alienLarva&&v.hp>0)n++;
  if(n>=8)return;
- const stage=maturity(s),body=w.addUnit('evolution_xenomorph','terran',dead.x,dead.z);
+ const stage=maturity(s,'O03'),body=w.addUnit('evolution_xenomorph','terran',dead.x,dead.z);
  body.alienLine=mark.line;body.alienLarva={born:s.active,pending:false};body.temporary=true;body.modelKey='hydralisk';
  const base=SC2_UNITS.hydralisk,g=rankStats(5),fraction=.2+.1*stage;
  body.maxHp=body.hp=base.maxHp*g.health*PLAYER_COMBAT_FACTOR*[1.2,1.5,1.8][stage-1]*fraction;body.weaponDamage=base.attackDamage*g.damage*PLAYER_COMBAT_FACTOR*[1,1.2,1.4][stage-1]*fraction;body.attackPeriod=1.1-.1*stage;body.armor=0;body.attackRange=4;body.moveSpeed=4;body.visualScale=.58;delete body.evolution;
@@ -77,7 +77,7 @@ export function matureLarvae(w:World){
  for(const u of larvae){
   if(s.active-u.alienLarva!.born<60)continue;
   if(w.familySeatCount('evolution_xenomorph')<w.familyMemberCap('evolution_xenomorph')&&w.expedition.familySlots.includes('evolution_xenomorph')){
-   const ratio=u.hp/u.maxHp;if(u.alienLarva!.pending)pending--;delete u.alienLarva;u.temporary=false;u.visualScale=1;w.refreshStats(u,true);inheritEvolution(w,u);u.hp=u.maxHp*ratio;evolutionCue(w,'mature',u,u,maturity(s));evEvent(s,w.time,'幼体转入正式席',1,u.id);
+   const ratio=u.hp/u.maxHp;if(u.alienLarva!.pending)pending--;delete u.alienLarva;u.temporary=false;u.visualScale=1;w.refreshStats(u,true);inheritEvolution(w,u);u.hp=u.maxHp*ratio;evolutionCue(w,'mature',u,u,maturity(s,'O03'));evEvent(s,w.time,'幼体转入正式席',1,u.id);
   }else if(u.alienLarva!.pending&&s.ranks['EVO-N02']&&!s.feedOff.evolution_xenomorph&&(s.feedTime.evolution_xenomorph??0)>=[45,36,30][s.ranks['EVO-N02']-1]&&!w.expedition.ledger.some(j=>j.family==='evolution_xenomorph'&&j.state!=='settled')&&consumeFeed(w,'evolution_xenomorph',u.id,u)){
    w.entities.delete(u.id);w.statuses.removeTarget(u.id);pending--;evEvent(s,w.time,'候补转供体',1,u.id);
   }else if(!u.alienLarva!.pending&&pending<4){u.alienLarva!.pending=true;pending++;}
@@ -85,6 +85,6 @@ export function matureLarvae(w:World){
 }
 export function alienDeath(w:World,u:Entity){
  const s=w.expedition.evolution;if(!s||u.unitType!=='evolution_xenomorph'||u.temporary)return;
- const stage=maturity(s),r=3.5+.5*stage;evolutionCue(w,'rupture',u,u,stage,r);w.effect('explosion',u,u,r,.45);
+ const stage=maturity(s,'O03'),r=3.5+.5*stage;evolutionCue(w,'rupture',u,u,stage,r);w.effect('explosion',u,u,r,.45);
  w.hash.query(u,r+2,b=>{if(b.owner!==u.owner&&b.hp>0&&Math.hypot(b.x-u.x,b.z-u.z)<=r+b.unitRadius)w.hit(b,u.weaponDamage*(2.5+1.5*stage),[],1,u.owner,0,1,u.id,false,false,0,false,false,false,{ignoreMitigation:true,derived:true});});
 }

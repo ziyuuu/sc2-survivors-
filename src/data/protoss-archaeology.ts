@@ -64,7 +64,7 @@ export const ARC_CARDS=contract.cards.map(row=>{
  const params=Object.fromEntries(Object.entries(row.params).filter((x):x is [string,number|number[]]=>x[1]!==undefined));
  const tiers=[0,1,2].map(i=>(text[short]+(i>0?upgradedWeapons[short]??'':'')).replace(/\{(\w+)\}/g,(_,k)=>String(Array.isArray(params[k])?params[k][i]:params[k])));
  const requires:ArcId|undefined=short==='P05'||short==='N01'?'ARC-B01':undefined;
- const clock=grade==='O'?'整局领取一次，交战满120秒和240秒时自动成熟。':'';
+ const clock=grade==='O'?'本卡每局限领一张。领取后有效交战满120秒和240秒时自动成熟。':'';
  const crownList=short==='N07'?contract.forms.map(f=>f.name+'　'+f.crown).join('\n'):'';
  const detail=[requires?'需先取得红球契约。':'',...tiers.map((t,i)=>['Ⅰ','Ⅱ','Ⅲ'][i]+'　'+t),clock,crownList].filter(Boolean).join('\n');
  return {id,short,name:row.name,branch:'protoss-archaeology' as const,params,brief:tiers[0],tiers,detail,clock,requires,quality:qualities[grade],price:contract.progress.prices[grade],maxRank:grade==='O'?1:3,purchase:grade==='O'?'orange':grade==='N'?'node':grade==='W'?'white-rank':'rank'};
