@@ -44,6 +44,8 @@ import {PlayerServices} from '../ui/hud/player-services';
 import {httpAssetStatus} from '../assets/http-store';
 import {openingProgress,prepareOpeningMenu} from '../ui/presentation/opening';
 
+declare global {interface Window {__SC2_SINGLE_FILE__?:boolean}}
+
 const canvas=document.querySelector<HTMLCanvasElement>('#battle')!;
 canvas.addEventListener('contextmenu',event=>event.preventDefault());
 export async function boot(options:{equipmentAccount?:EquipmentAccount;persistentEquipment?:boolean;seed?:number;uiValidation?:boolean;starship?:{resolveImage:(key:string,detail?:boolean)=>string}}={}){openingProgress(null);await initializeGraphics();await loadEmbeddedAssets();openingProgress(25);const isolated=!!options.equipmentAccount&&!options.persistentEquipment;let storage:Storage|undefined=isolated?new MemoryStorage():undefined,factory:IDBFactory|undefined;if(!isolated){try{storage=localStorage;}catch{}try{factory=globalThis.indexedDB;}catch{}}const initialMap=campaignTerrain(chooseCampaignMap(options.seed??crypto.getRandomValues(new Uint32Array(1))[0]));
@@ -54,7 +56,7 @@ export async function boot(options:{equipmentAccount?:EquipmentAccount;persisten
   const candidate=makeWorld(profile,bundle.equipment);
   if(bundle.run)candidate.checkArchivedRun(bundle.run);
   acceptedWorld=candidate;
- });
+ },window.__SC2_SINGLE_FILE__===true);
  openingProgress(50);const world=acceptedWorld??makeWorld(saved.profile,saved.equipment);if('tutorialEligible' in saved&&saved.tutorialEligible)world.starship.account.tutorial={status:'eligible',version:3};const session=new RunSession(world,saved.repository,{...saved,memoryOnly:isolated,validatedWorld:acceptedWorld});const controls=new ControlSettings(storage);const view=new BattleRenderer(canvas,world),hud=new HUD(world,view,controls,new HudSettings(storage),!!(options.equipmentAccount&&options.starship)),audio=new AudioEffects(),background=new BackgroundPreparation(),readiness=new AssetReadinessCoordinator(world,view,audio,background);bindBattleView(world,()=>captureBattleView(canvas,view.camera));hud.session=session;hud.readiness=readiness;hud.audio=audio;audio.music.setPhase(world.phase);bindBackgroundMusic(audio.music);bindInterfaceAudio(hud.root,audio);bindInterfaceAudio(document.body,audio,hud.root);hud.downloads.holdOptional=()=>background.suspendOptional();readiness.onChange=()=>hud.update();
  view.selectedHealthBodies=()=>new Set([...hud.squadConsole.selectedEntityIds,...(hud.carrierInspector.selectedId===null?[]:[hud.carrierInspector.selectedId])]);
  const input=new Input(world,document.querySelector('#joystick')!,()=>hud.pause(),controls,{canvas,zoom:()=>view.cameraInputZoom,setZoom:value=>view.setCameraZoom(value),adjustZoom:delta=>view.adjustCameraZoom(delta),resetZoom:()=>view.resetCameraZoom(),inspect:(x,y)=>{const id=view.pickCarrier(x,y);if(id!==null){hud.carrierInspector.show(id);return true;}const unit=pickFriendly(x,y,view,world);return unit!==null&&hud.squadConsole.selectEntity(unit);},pick:(x,y,touch)=>view.pick(x,y,touch),pickMove:(x,y)=>view.pickMove(x,y),previewTarget:point=>{view.targetPreview=point;}});hud.inputReset=()=>input.reset();hud.onStart=()=>void audio.start();
