@@ -141,9 +141,7 @@ async function verifyPublicGame() {
   const release = await publicRelease();
   assert.equal(release.appBuildId,expectedApp);
   console.log('Public release',release.appBuildId.slice(0,12),release.runSchema,mode);
-  if (mode === 'record-seed') {
-    // An earlier public game actually completed a wave. Record the existing same-origin save as the upgrade witness.
-    const raw=await currentCheckpoint();
+  async function recordPlayedCheckpoint(raw) {
     assert.equal(typeof raw,'string','Expected an existing played checkpoint');
     const {bundle}=readArchive(raw);
     const run=bundle.run,state=run?.state;
@@ -156,6 +154,9 @@ async function verifyPublicGame() {
         sha256:createHash('sha256').update(raw).digest('hex')}};
     await fs.writeFile(identity,JSON.stringify(result),{flag:'wx'});
     console.log(JSON.stringify(result));
+  }
+  if (mode === 'record-seed') {
+    await recordPlayedCheckpoint(await currentCheckpoint());
     return;
   }
   const doc = await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:150000});
@@ -249,6 +250,20 @@ async function verifyPublicGame() {
   assert.equal(battle.stage,oldCheckpoint ? oldCheckpoint.stage + Number(oldCheckpoint.phase==='reward') : 1);
   assert.deepEqual(errors,[]);
   assert.deepEqual([...unresolvedResources],[],'Failed public resource without a later successful response');
+  if(mode==='seed' && process.argv.includes('--wave-checkpoint')) {
+    await page.waitForFunction(()=>globalThis.__SC2_REPORT__?.().phase==='reward',null,{timeout:240000});
+    // The reward screen can appear before its IndexedDB transaction completes.
+    const deadline=Date.now()+30000;
+    while(Date.now()<deadline) {
+      const raw=await currentCheckpoint();
+      if(raw && readArchive(raw).bundle.run?.state.phase==='reward') {
+        await recordPlayedCheckpoint(raw);
+        return;
+      }
+      await page.waitForTimeout(250);
+    }
+    throw Error('First wave completed without a durable reward checkpoint');
+  }
   if (!(await action('restart').isVisible())) await action('pause').click();
   await action('restart').click();
   await action('menu-new').waitFor();
