@@ -4,7 +4,7 @@ import type {Profiler} from 'node:inspector';
 import {Session} from 'node:inspector/promises';
 
 const [mode = '--profile'] = process.argv.slice(2);
-assert.ok(['--profile', '--detail', '--time', '--verify', '--compare'].includes(mode), 'Use --profile, --detail, --time, --verify or --compare (Node only).');
+assert.ok(['--profile', '--detail', '--movement', '--time', '--verify', '--compare'].includes(mode), 'Use --profile, --detail, --movement, --time, --verify or --compare (Node only).');
 const candidateMode = mode === '--verify' || mode === '--compare';
 const unhook = candidateMode && (await import('./fixtures/v15-target-eligibility-20261207.mjs')).installTargetExperiment();
 const {archiveHash, startTick, archiveOf, digest, heavyArchive, restoreDenseArchive} = await import('./qa-v15-dense-fixture.mts');
@@ -42,20 +42,27 @@ async function measure(raw: string, mode: string, compareTrace = false) {
  const checkpoints: [number, string][] = [];
  let parts: Record<string, number> = {};
  const calls: Record<string, number> = {};
- function watch(owner: any, name: string) {
+ const timedMethods = mode === '--detail' || mode === '--movement';
+ function watch(owner: any, name: string, label = name) {
   const original = owner?.[name];
   if (typeof original !== 'function') return;
   owner[name] = function (...args: unknown[]) {
    const start = performance.now();
-   calls[name] = (calls[name] ?? 0) + 1;
+   calls[label] = (calls[label] ?? 0) + 1;
    try { return original.apply(this, args); }
-   finally { parts[name] = (parts[name] ?? 0) + performance.now() - start; }
+   finally { parts[label] = (parts[label] ?? 0) + (performance.now() - start); }
   };
  }
  if (mode === '--detail') {
   for (const name of ['findTarget', 'updateUnitNative', 'rebuildCombatIndex']) watch(world, name);
   for (const name of ['routeGoal', 'graph', 'path', 'walkLine', 'canStep']) watch(world.terrain, name);
   watch((world as any).contacts, 'resolve');
+ }
+ if (mode === '--movement') {
+  for (const name of ['refreshStats', 'moveGoal', 'squadCombatTarget', 'findTarget', 'walkUnit', 'avoidStationaryBodies', 'separation'])
+   watch(world, name);
+  watch((world as any).formation, 'plan', 'formation.plan');
+  watch((world as any).destinationFormation, 'plan', 'destinationFormation.plan');
  }
  const profiler = mode === '--profile' ? new Session() : undefined;
  if (profiler) {
@@ -68,13 +75,13 @@ async function measure(raw: string, mode: string, compareTrace = false) {
   const startedCpu = process.threadCpuUsage();
   while (world.tick < endTick && world.phase === 'battle' && !world.requiresPlayerDecision) {
    const previous = world.tick;
-   if (mode === '--detail') parts = {};
+   if (timedMethods) parts = {};
    const start = performance.now();
    world.step();
    const ms = performance.now() - start;
    if (world.tick === previous) break;
    rows.push({tick: world.tick, ms, entities: world.entities.size, visits: world.distancePairs, contacts: world.collisionContacts,
-    ...(mode === '--detail' && {parts})});
+    ...(timedMethods && {parts})});
    if (trace) {
     const emitted = world.visualEvents.filter(event => event.serial > serial);
     events += emitted.length;
@@ -95,7 +102,7 @@ async function measure(raw: string, mode: string, compareTrace = false) {
    state: digest(archiveOf(world)), map: world.terrain?.definition?.id, total,
    threadCpuMs: (finishedCpu.user + finishedCpu.system) / 1000, p50: quantile(times, .5), p95: quantile(times, .95),
    p99: quantile(times, .99), focus: rows.filter(row => [2017, 2338, 2339, 2340, 2399].includes(row.tick)),
-   longest, ...(mode === '--detail' && {calls, totals}), cpu,
+   longest, ...(timedMethods && {calls, totals}), cpu,
    ...(trace && {trace: {hash: trace.digest('hex'), events, rng: world.rngState, checkpoints}})};
  } finally { profiler?.disconnect(); }
 }
