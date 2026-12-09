@@ -24,7 +24,7 @@ export function doomsdayWorldDetail(w:World,c:DoomsdayCard){
  return detail+'\n本局驾驶员：'+(drivers.join('、')||'尚未取得合格英雄')+'。';
 }
 
-export function armedNodeViews(w:World):CardView[]{const m=pendingBuildChoice(w);if(!m)return [];return m.offers.map(id=>{
+export function armedNodeViews(w:World,m=pendingBuildChoice(w)):CardView[]{if(!m)return [];return m.offers.map(id=>{
  if(isArcId(id)){
   const c=ARC_BY_ID[id],rank=(w.expedition.archaeology?.ranks[id]??0)+1,copy=c;
   return {id:m.id+':'+id,archaeologyId:id,race:'protoss',rarity:c.quality,name:c.name,kicker:'辉煌神灵',flavour:'',stat:copy.brief,detail:copy.detail,rank:c.purchase==='node'?rank:undefined,art:'support',icon:'tech.attack',minerals:0,gas:0,free:true,action:'armed-node',attrs:`data-milestone="${esc(m.id)}" data-node="${id}" data-revision="${w.expedition.shopRevision}"`,detailAction:'ui-info',detailAttrs:`data-title="${esc(c.name)}" data-copy="${esc(copy.detail)}"`};

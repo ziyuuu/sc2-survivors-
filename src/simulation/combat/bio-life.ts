@@ -9,6 +9,7 @@ import {compositeHeroBuff} from './team-auras';
 import {bioFormal} from './bio-state';
 import {bioBody,bioFormalSeat,level,value,reserve,isBoss,near,type BioMember} from './bio-runtime';
 import {stableDps} from './bio-combat';
+import {turn} from '../movement/steering';
 export interface BioAppointment {body:Entity;carrier:number;kind:'twin'|'cocoon';at:number;reserved:boolean;result:'original'|'baneling'|'zergling'|'mutalisk'}
 type Role=NonNullable<BioMember['role']>;
 const bodies=(w:World,role:Role)=>w.allies().filter(a=>a.bio?.role===role);
@@ -65,7 +66,14 @@ export function bioSpecialAction(w:World,u:Entity,dt:number){
   return true;
  }
  if(c.role==='cocoon'){u.action='idle';return true;}
- if(c.role==='overlord'){const dx=w.anchor.x-u.x,dz=w.anchor.z-u.z,d=Math.hypot(dx,dz);if(d>2){u.x+=dx/d*dt;u.z+=dz/d*dt;u.action='move';}else u.action='idle';return true;}
+ if(c.role==='overlord'){
+  const dx=w.anchor.x-u.x,dz=w.anchor.z-u.z,d=Math.hypot(dx,dz);
+  // This follower exits updateUnitNative before the ordinary interpolation history is recorded.
+  u.prev.x=u.x;u.prev.z=u.z;
+  if(d>2){u.x+=dx/d*dt;u.z+=dz/d*dt;u.facing=turn(u.facing,Math.atan2(dx,dz),7*dt);u.action='move';}
+  else u.action='idle';
+  return true;
+ }
  if(c.role==='hatchling'||c.role==='mutation'&&u.unitType==='baneling'){
   const radius=c.role==='hatchling'?1.4:2.2;
   if([...w.entities.values()].some(e=>e.owner==='zerg'&&e.hp>0&&!e.flying&&w.edgeDistance(u,e)<.5)){

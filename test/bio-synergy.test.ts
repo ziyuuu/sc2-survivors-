@@ -6,7 +6,7 @@ import {World} from '../src/simulation/world';
 import {bioScenario,startBioScene} from '../preview/bio-synergy-20261118/scenarios';
 import {applyBioPurchase} from '../src/simulation/combat/bio-acquisition';
 import {pendingBuildChoice,prepareArmedChoices} from '../src/simulation/combat/armed-support';
-import {bioLifeTick,reconcileBio} from '../src/simulation/combat/bio-life';
+import {bioDodge,bioEnemySpeed,bioLifeTick,bioSpecialAction,reconcileBio} from '../src/simulation/combat/bio-life';
 import {bioAfterDamage,bioOnEnemyDeath,bioTickCombat,stableDps} from '../src/simulation/combat/bio-combat';
 import {newBioState} from '../src/simulation/combat/bio-state';
 import {draftContext} from '../src/simulation/expedition-economy';
@@ -21,6 +21,42 @@ for(const card of BIO_CARDS)test(card.id+' '+card.name+' plays and restores duri
 function blank(){
  const w=new World({race:'terran',seed:181145,waves:false,terrain:new FlatTerrain(),obstacles:[]});w.start();w.entities.clear();w.expedition.bio=newBioState();return w;
 }
+test('B05 flying support turns toward the squad without changing its movement or aura',()=>{
+ const w=blank(),ally=w.addUnit('marine','terran',0,0);
+ assert.ok(applyBioPurchase(w,'BIO-B05','overlord-test'));
+ bioLifeTick(w,1/60);
+ const carrier=w.entities.get(w.expedition.bio!.overlord!)!;
+ assert.equal(carrier.modelKey,'overlord');assert.ok(carrier.flying);
+ assert.equal(carrier.weaponDamage,0);assert.equal(carrier.armor,4);
+ w.anchor={x:carrier.x,z:carrier.z+5,facing:0};carrier.facing=Math.PI/2;
+ const x=carrier.x,z=carrier.z,dt=1/60;
+ carrier.prev={x:x-2,z:z-2};
+ for(let tick=1;tick<=6;tick++){
+  const previous={x:carrier.x,z:carrier.z};
+  assert.ok(bioSpecialAction(w,carrier,dt));assert.equal(carrier.action,'move');
+  assert.deepEqual(carrier.prev,previous);
+  assert.equal(carrier.x,x);assert.equal(carrier.z,previous.z+dt);
+  assert.ok(Math.abs(carrier.facing-(Math.PI/2-7*dt*tick))<1e-10);
+ }
+ w.anchor={x:carrier.x,z:carrier.z+1.5,facing:1};
+ const heading=carrier.facing;
+ const stopped={x:carrier.x,z:carrier.z};
+ for(let tick=0;tick<3;tick++){
+  assert.ok(bioSpecialAction(w,carrier,dt));assert.equal(carrier.action,'idle');assert.equal(carrier.facing,heading);
+  assert.deepEqual(carrier.prev,stopped);assert.deepEqual({x:carrier.x,z:carrier.z},stopped);
+ }
+ const foe=w.addUnit('roach','zerg',x,z+1);
+ assert.equal(bioDodge(w,ally),.12);assert.equal(bioDodge(w,carrier),0);assert.equal(bioEnemySpeed(w,foe),.85);
+ w.hit(carrier,1e6,[],1,'zerg',0,1,foe.id);
+ assert.equal(carrier.hp,0);assert.equal(bioDodge(w,ally),0);assert.equal(bioEnemySpeed(w,foe),1);
+ assert.equal(w.expedition.bio!.overlordAt,w.time+60);
+ w.time=w.expedition.bio!.overlordAt!-dt;bioLifeTick(w,dt);
+ assert.equal(w.allies().filter(u=>u.bio?.role==='overlord').length,0);
+ w.time+=dt;bioLifeTick(w,dt);
+ const replacement=w.entities.get(w.expedition.bio!.overlord!)!;
+ assert.ok(replacement.id!==carrier.id&&replacement.hp===800);assert.equal(bioDodge(w,ally),.12);
+ assert.equal(w.allies().filter(u=>u.bio?.role==='overlord').length,1);
+});
 test('three ordinary purchases settle from the real shelf and grant one free frozen choice',()=>{
  const w=blank();w.addUnit('marine','terran',0,0);w.endStage();w.wallet={minerals:100000,gas:100000};w.rewardRound='random';w.expedition.developmentBought=true;
  const ctx=draftContext(w),groups=new Set<string>(),tiers=Object.keys(RARITIES);
