@@ -1,0 +1,216 @@
+diff --git a/src/render/effects/source/particles.ts b/src/render/effects/source/particles.ts
+index f786346f..e5ab5224 100644
+--- a/src/render/effects/source/particles.ts
++++ b/src/render/effects/source/particles.ts
+@@ -1,7 +1,7 @@
+ import {meshEmissionPoint} from './mesh-emission';
+ import * as THREE from 'three';
+ import type {SourceEffectDefinition,SourceEffectRequest,SourceEmitter,SourcePhase,SourcePlacement} from './types';
+-import {activeBirths,boneMatrices,emissionSchedule,lifeCurve,sourceNumber as number,sourceVector as vector,sourceRandom,sourcePhase,sourcePhases,sourceSample,particleLifetimeBound} from './timeline';
++import {activeEmissionWindows,boneMatrices,emissionSchedule,lifeCurve,sourceLife,sourceNumber as number,sourceVector as vector,sourceRandom,sourcePhase,sourcePhases,sourceSample,particleLifetimeBound} from './timeline';
+ import type {MaterialRef} from '../../materials/source-tracks';
+ import type {SourceQuad} from './draw-batch';
+ import {groundParticleMotion} from './particle-ground';
+@@ -36,20 +36,38 @@ function particleDynamics(p:SourceEmitter,phase:SourcePhase):ParticleDynamics{
+ }
+ type ParticleBirth={p:SourceEmitter;d:ParticleDynamics;initial:THREE.Vector3;direction:THREE.Vector3;colors:ReturnType<typeof particleColors>;grey:boolean;white:boolean;sizes:number[];rotation:number[];quad?:SourceParticleQuad;launch?:{velocity:THREE.Vector3;gravity:THREE.Vector3}};
+ type BirthEntry={seen:number;value:ParticleBirth};
+-type CachedRequest={definition:SourceEffectDefinition;seed:number;seen:number;births:Map<string,BirthEntry>};
++type CachedRequest={definition:SourceEffectDefinition;seed:number;seen:number;count:number;cycles:Map<number,Map<ScheduledParticle,BirthEntry>>};
+ /** Only live particle births retain event-specific data. Capacity limits reuse,
+  * never particle admission. World RNG and rendered clocks are not involved. */
+ export class SourceParticleCache {
+  private frame=0;private time=-Infinity;private requests=new Map<string,CachedRequest>();private count=0;hits=0;misses=0;
+  constructor(readonly limit=8192){}
+  begin(time:number){if(time<this.time)this.reset();this.time=time;this.frame++;}
+- get(def:SourceEffectDefinition,request:SourceEffectRequest,index:number,birth:{ordinal:number;phase:SourcePhase},create:()=>ParticleBirth){
+-  let state=this.requests.get(request.key);if(state&&(state.definition!==def||state.seed!==request.seed)){this.count-=state.births.size;this.requests.delete(request.key);state=undefined;}
+-  if(!state){state={definition:def,seed:request.seed,seen:this.frame,births:new Map()};this.requests.set(request.key,state);}state.seen=this.frame;
+-  const key=index+':'+birth.phase.clip.name+':'+birth.phase.seconds+':'+birth.ordinal,entry=state.births.get(key);if(entry){entry.seen=this.frame;this.hits++;return entry.value;}
+-  this.misses++;const value=create();if(this.count<this.limit){state.births.set(key,{seen:this.frame,value});this.count++;}return value;
++ get(def:SourceEffectDefinition,request:SourceEffectRequest,emitter:SourceEmitter,birth:ScheduledParticle,cycle:number,seed:number){
++  let state=this.requests.get(request.key);
++  if(state&&(state.definition!==def||state.seed!==request.seed)){this.count-=state.count;this.requests.delete(request.key);state=undefined;}
++  if(!state){state={definition:def,seed:request.seed,seen:this.frame,count:0,cycles:new Map()};this.requests.set(request.key,state);}
++  state.seen=this.frame;
++  let group=state.cycles.get(cycle);
++  const entry=group?.get(birth);
++  if(entry){entry.seen=this.frame;this.hits++;return entry.value;}
++  this.misses++;
++  const value=particleBirth(def,emitter,birth.sample.phase,seed);
++  if(this.count<this.limit){
++   if(!group){group=new Map();state.cycles.set(cycle,group);}
++   group.set(birth,{seen:this.frame,value});state.count++;this.count++;
++  }
++  return value;
++ }
++ end(){
++  for(const [key,state] of this.requests){
++   if(state.seen!==this.frame){this.count-=state.count;this.requests.delete(key);continue;}
++   for(const [cycle,group] of state.cycles){
++    for(const [slot,entry] of group)if(entry.seen!==this.frame){group.delete(slot);state.count--;this.count--;}
++    if(!group.size)state.cycles.delete(cycle);
++   }
++  }
+  }
+- end(){for(const [key,state] of this.requests){if(state.seen!==this.frame){this.count-=state.births.size;this.requests.delete(key);}else for(const [id,entry] of state.births)if(entry.seen!==this.frame){state.births.delete(id);this.count--;}}}
+  reset(){this.requests.clear();this.count=0;this.frame=0;this.time=-Infinity;}
+  report(){return {liveBirths:this.count,requests:this.requests.size,limit:this.limit,hits:this.hits,misses:this.misses};}
+ }
+@@ -115,11 +133,25 @@ function orient(position:THREE.Vector3,direction:THREE.Vector3,camera:THREE.Came
+  else q.multiply(s.turn.setFromAxisAngle(zAxis,angle));return q;
+ }
+ type BirthLife={normal:number;random:number;randomized:boolean};
+-const livesByEmitter=new WeakMap<SourceEmitter,WeakMap<SourcePhase['clip'],Map<number,BirthLife>>>();
+-function birthLife(emitter:SourceEmitter,phase:SourcePhase){
+- let clips=livesByEmitter.get(emitter);if(!clips){clips=new WeakMap();livesByEmitter.set(emitter,clips);}let times=clips.get(phase.clip);if(!times){times=new Map();clips.set(phase.clip,times);}const hit=times.get(phase.seconds);if(hit)return hit;
+- const normal=number(emitter,'lifespan',phase),value={normal,random:number(emitter,'lifespan_random',phase,normal),randomized:!!number(emitter,'lifespan_randomize',phase)};
+- if(times.size>=512)times.clear();times.set(phase.seconds,value);return value;
++type BirthSample={phase:SourcePhase;lifespan?:BirthLife};
++type ScheduledParticle={time:number;ordinal:number;sample:BirthSample};
++const particleSchedules=new WeakMap<ReturnType<typeof emissionSchedule>,ScheduledParticle[]>();
++function particleSchedule(emitter:SourceEmitter,clip:SourcePhase['clip']){
++ const source=emissionSchedule(emitter,clip),cached=particleSchedules.get(source);
++ if(cached)return cached;
++ // This identity belongs to one emitter/copy, clip and authored ordinal. Same-time
++ // bursts share the immutable source sample but keep separate random streams.
++ let sample:BirthSample|undefined;
++ const births=source.map(({time,ordinal})=>{
++  if(!sample||sample.phase.seconds!==time)sample={phase:{clip,seconds:time,offset:0,cycle:0}};
++  return {time,ordinal,sample};
++ });
++ particleSchedules.set(source,births);return births;
++}
++function birthLife(emitter:SourceEmitter,sample:BirthSample){
++ if(sample.lifespan)return sample.lifespan;
++ const phase=sample.phase,normal=number(emitter,'lifespan',phase);
++ return sample.lifespan={normal,random:number(emitter,'lifespan_random',phase,normal),randomized:!!number(emitter,'lifespan_randomize',phase)};
+ }
+ type LocalForce={center:THREE.Vector3;radius:number;strength:number};
+ const forceFrames=new WeakMap<SourceEffectDefinition,WeakMap<SourceEmitter,LocalForce[]>>();
+@@ -150,7 +182,6 @@ function integrateForces(forces:LocalForce[],initial:THREE.Vector3,velocity:THRE
+  }
+  position.set(x,y,z);motion.set(vx,vy,vz);
+ }
+-type ScheduledParticle={born:number;ordinal:number;phase:SourcePhase;lifespan:BirthLife};
+ type PreparedEmitter={births:ScheduledParticle[];bones:Map<number,THREE.Matrix4>};
+ const stationaryClips=new WeakMap<SourceEffectDefinition,WeakMap<SourcePhase['clip'],Map<SourceEmitter,PreparedEmitter>>>();
+ function prepareStationaryClip(def:SourceEffectDefinition,clip:SourcePhase['clip']){
+@@ -158,15 +189,15 @@ function prepareStationaryClip(def:SourceEffectDefinition,clip:SourcePhase['clip
+  const prior=clips.get(clip);if(prior)return prior;
+  const emitters=new Map<SourceEmitter,PreparedEmitter>();
+  for(const {p:emitter} of emittersFor(def)){
+-  const bones=new Map<number,THREE.Matrix4>(),births=emissionSchedule(emitter,clip).map(({time,ordinal})=>{
+-   const phase={clip,seconds:time,offset:0,cycle:0};
++  const bones=new Map<number,THREE.Matrix4>(),births=particleSchedule(emitter,clip);
++  for(const {time,sample} of births){
++   const phase=sample.phase;
+    if(!bones.has(time)){
+     const p=birthEmitter(emitter,phase),d=particleDynamics(p,phase);
+     bones.set(time,boneMatrices(def,phase)[p.bone]??new THREE.Matrix4());
+-    birthLife(emitter,phase);localForceFrame(def,p,phase,d.local_forces);
++    birthLife(emitter,sample);localForceFrame(def,p,phase,d.local_forces);
+    }
+-   return {born:time,ordinal,phase,lifespan:birthLife(emitter,phase)};
+-  });
++  }
+   emitters.set(emitter,{births,bones});
+  }
+  clips.set(clip,emitters);return emitters;
+@@ -257,22 +288,33 @@ export function sourceParticleQuads(def:SourceEffectDefinition,request:SourceEff
+  for(const {p:emitter,index}of emitters){let emitted=0,parentLocal:THREE.Matrix4|undefined,localScale:number|undefined,lastParent:THREE.Matrix4|undefined,lastBorn:number|undefined,lastClip:SourcePhase['clip']|undefined,lastSeconds:number|undefined,scaleParent:THREE.Matrix4|undefined,gravityParent:THREE.Matrix4|undefined,gravityAxis:THREE.Vector3|undefined,gravityScale=1;const flags=number(emitter,'flags',phaseNow),additional=number(emitter,'additional_flags',phaseNow),worldSpace=!!(additional&8)||!!number(emitter,'world_space',phaseNow),type=number(emitter,'particle_type',phaseNow),max=number(emitter,'emit_max',phaseNow,Infinity);
+   const plan=stationary?.plan.get(emitter);
+   let samples=stationary?.samples.get(index);if(stationary&&!samples){samples=[];stationary.samples.set(index,samples);}
+-  const births=plan?.births??activeBirths(def,emitter,request.age,!!request.loop,request.seed,request.clip,phases,decorationFraction>=1||decorationEmitters&&!decorationEmitters.has(index%1000)?particleLifetimeBound(def,emitter):Infinity);
+-  for(const birth of births){if(birth.born>request.age+1e-8&&plan)break;const age=request.age-birth.born,phase=birth.phase,seed=(request.seed^Math.imul(index+1,7919)^Math.imul(birth.ordinal+1,104729))>>>0,random=(i:number)=>sourceRandom(seed,i);
+-   const lifespan=plan?(birth as ScheduledParticle).lifespan:birthLife(emitter,phase),life=(additional&2)||lifespan.randomized?randRange(lifespan.normal,lifespan.random,random(18)):lifespan.normal;if(life<=0||age<0||age>=life||request.stopAt!==undefined&&birth.born>request.stopAt)continue;
+-   if(emitted>=max)break;emitted++;if(decorationFraction<1&&(!decorationEmitters||decorationEmitters.has(index%1000))&&emitted>1&&births.length>3&&sourceRandom(seed,997)>=decorationFraction)continue;const t=age/life;
+-   const born=samples?(samples[birth.ordinal]??=particleBirth(def,emitter,phase,seed)):cache?cache.get(def,request,index,birth,()=>particleBirth(def,emitter,phase,seed)):particleBirth(def,emitter,phase,seed),{p,d,initial}=born,s=scratch??=particleScratch(),direction=s.velocity.copy(born.direction);
++  const decorative=decorationFraction<1&&(!decorationEmitters||decorationEmitters.has(index%1000));
++  const maxLife=Math.max(.01,Math.min(sourceLife(def),decorative?Infinity:particleLifetimeBound(def,emitter)));
++  const windows=plan?[{births:plan.births,first:0,end:plan.births.length,offset:0,cycle:0}]:
++   activeEmissionWindows(phases,request.age,!!request.loop,maxLife,clip=>particleSchedule(emitter,clip));
++  // Medium's authored thinning uses the entire original birth window, including
++  // particles whose individual life has elapsed or whose channel has stopped.
++  const thin=decorative&&windows.reduce((n,w)=>n+w.end-w.first,0)>3;
++  emission:for(const window of windows)for(let i=window.first;i<window.end;i++){
++   const birth=window.births[i],birthTime=plan?birth.time:window.offset+birth.time,ordinal=birth.ordinal+window.cycle*104729;
++   if(birthTime>request.age+1e-8||request.stopAt!==undefined&&birthTime>request.stopAt)break;
++   const age=request.age-birthTime,phase=birth.sample.phase,seed=(request.seed^Math.imul(index+1,7919)^Math.imul(ordinal+1,104729))>>>0,random=(i:number)=>sourceRandom(seed,i);
++   const lifespan=birthLife(emitter,birth.sample),life=(additional&2)||lifespan.randomized?randRange(lifespan.normal,lifespan.random,random(18)):lifespan.normal;
++   if(life<=0||age<0||age>=life)continue;
++   if(emitted>=max)break emission;
++   emitted++;if(thin&&emitted>1&&sourceRandom(seed,997)>=decorationFraction)continue;const t=age/life;
++   const born=samples?(samples[ordinal]??=particleBirth(def,emitter,phase,seed)):cache?cache.get(def,request,emitter,birth,window.cycle,seed):particleBirth(def,emitter,phase,seed),{p,d,initial}=born,s=scratch??=particleScratch(),direction=s.velocity.copy(born.direction);
+    // Emitter bones orient the launch, not gravity. Express world-up in the
+    // emitter frame before integrating; tilted spark bones must still fall down.
+    let parent:THREE.Matrix4;
+    const fixed=stationary&&plan&&worldSpace?stationaryParent(stationary,plan.bones.get(phase.seconds)!):undefined;
+    if(fixed&&type===0&&d.linearBillboard&&!(flags&(2|0x20000))&&typeof emitter.additional_flags!=='object'){
+-    const quad=sampleLinearBillboard(born,fixed,phaseNow,index,birth.born,age,t,seed,additional,camera,s);
++    const quad=sampleLinearBillboard(born,fixed,phaseNow,index,birthTime,age,t,seed,additional,camera,s);
+     if(quad)result.push(quad);continue;
+    }
+    if(fixed){parent=fixed.matrix;gravityAxis=fixed.gravityAxis;gravityParent=parent;gravityScale=stationary!.gravityScale;}
+-   else if(worldSpace){if(lastParent&&lastBorn===birth.born&&lastClip===phase.clip&&lastSeconds===phase.seconds)parent=lastParent;
+-    else{const placement=sourcePlacement(def,request.placement,birth.born);if(d.gravity)gravityScale=s.parentScale.setFromMatrixColumn(placement,2).length();parent=placement.multiply(boneMatrices(def,phase)[p.bone]??new THREE.Matrix4());lastParent=parent;lastBorn=birth.born;lastClip=phase.clip;lastSeconds=phase.seconds;}}
++   else if(worldSpace){if(lastParent&&lastBorn===birthTime&&lastClip===phase.clip&&lastSeconds===phase.seconds)parent=lastParent;
++    else{const placement=sourcePlacement(def,request.placement,birthTime);if(d.gravity)gravityScale=s.parentScale.setFromMatrixColumn(placement,2).length();parent=placement.multiply(boneMatrices(def,phase)[p.bone]??new THREE.Matrix4());lastParent=parent;lastBorn=birthTime;lastClip=phase.clip;lastSeconds=phase.seconds;}}
+    else {const placement=nowPlacement??=sourcePlacement(def,request.placement,request.age);parent=parentLocal??(parentLocal=placement.clone().multiply((nowBones??=boneMatrices(def,phaseNow))[p.bone]??new THREE.Matrix4()));if(d.gravity)gravityScale=s.parentScale.setFromMatrixColumn(placement,2).length();}
+    if(d.gravity&&parent!==gravityParent){gravityAxis=new THREE.Vector3(0,gravityScale,0).applyMatrix3(s.linear.setFromMatrix4(parent).invert());gravityParent=parent;}
+    const speedA=d.emit_speed,speed=((additional&1)||d.emit_speed_randomize?randRange(speedA,d.emit_speed_random,random(19)):speedA)+dynamicVariation(d.variation.speed,age,seed),velocity=direction.multiplyScalar(speed);
+@@ -307,7 +349,7 @@ export function sourceParticleQuads(def:SourceEffectDefinition,request:SourceEff
+    if(type===5||type===6)at.y=ground(at)+.03;
+    const matrix=(reuse?.matrix??new THREE.Matrix4()).compose(at,orient(at,along,camera,type,angle,parent,s),s.scale.set(width,length,1));
+    const uv=particleUv(d,t,seed,reuse?.uv);
+-   const quad=reuse??{materialReference:p.material_reference_index,emitter:index,born:birth.born,matrix,color,uv,phase:phaseNow};
++   const quad=reuse??{materialReference:p.material_reference_index,emitter:index,born:birthTime,matrix,color,uv,phase:phaseNow};
+    quad.phase=phaseNow;if(stationary)born.quad=quad;result.push(quad);
+   }
+  }
+diff --git a/src/render/effects/source/timeline.ts b/src/render/effects/source/timeline.ts
+index 38ab172c..7f343197 100644
+--- a/src/render/effects/source/timeline.ts
++++ b/src/render/effects/source/timeline.ts
+@@ -88,11 +88,38 @@ export function particleLifetimeBound(def:SourceEffectDefinition,p:SourceEmitter
+  // Extreme numbers or nonstandard clip durations fall back to the old algorithm.
+  const result=known&&bound<Number.MAX_VALUE/4&&def.materialProfile.clips.every(c=>c.duration>=.001)?bound+Math.max(1e-9,bound*Number.EPSILON*32):Infinity;emitters.set(p,result);return result;
+ }
++export interface EmissionWindow<T> {births:readonly T[];first:number;end:number;offset:number;cycle:number;clip:SourceClip}
++/** Keep the native cycle order and filter the sorted schedule with the same
++ * floating-point additions as the birth and expiry tests used by the sampler. */
++export function activeEmissionWindows<T extends Birth>(phases:readonly SourcePhase[],age:number,loop:boolean,maxLife:number,schedule:(clip:SourceClip)=>readonly T[]){
++ const result:EmissionWindow<T>[]=[];
++ for(const phase of phases){
++  const births=schedule(phase.clip);
++  if(!births.length)continue;
++  const previousCycles=loop&&phase.cycle>0?Math.min(phase.cycle,Math.ceil(maxLife/Math.max(.001,phase.clip.duration))):0;
++  for(let cycle=phase.cycle-previousCycles;cycle<=phase.cycle;cycle++){
++   const offset=phase.offset-(phase.cycle-cycle)*phase.clip.duration;
++   if(offset+births[0].time>age+1e-8||age-(offset+births[births.length-1].time)>maxLife)continue;
++   let first=0,end=births.length;
++   if(age-(offset+births[0].time)>maxLife){
++    let high=end;
++    while(first<high){const mid=first+Math.floor((high-first)/2);if(age-(offset+births[mid].time)>maxLife)first=mid+1;else high=mid;}
++   }
++   if(offset+births[end-1].time>age+1e-8){
++    let low=first;
++    while(low<end){const mid=low+Math.floor((end-low)/2);if(offset+births[mid].time>age+1e-8)end=mid;else low=mid+1;}
++   }
++   if(first<end)result.push({births,first,end,offset,cycle,clip:phase.clip});
++  }
++ }
++ return result;
++}
+ export function activeBirths(def:SourceEffectDefinition,p:SourceEmitter,age:number,loop:boolean,seed:number,preferred?:string,phases=sourcePhases(def,age,loop,seed,preferred),particleBound=Infinity):{born:number;ordinal:number;phase:SourcePhase}[]{
+  const maxLife=Math.max(.01,Math.min(sourceLife(def),particleBound)),active:{born:number;ordinal:number;phase:SourcePhase}[]=[];
+- for(const phase of phases){const previousCycles=loop&&phase.cycle>0?Math.min(phase.cycle,Math.ceil(maxLife/Math.max(.001,phase.clip.duration))):0;
+-  for(let cycle=phase.cycle-previousCycles;cycle<=phase.cycle;cycle++){const offset=phase.offset-(phase.cycle-cycle)*phase.clip.duration;
+-   for(const birth of emissionSchedule(p,phase.clip)){const born=offset+birth.time;if(born>age+1e-8||age-born>maxLife)continue;active.push({born,ordinal:birth.ordinal+cycle*104729,phase:{clip:phase.clip,seconds:birth.time,offset,cycle}});}
++ for(const w of activeEmissionWindows(phases,age,loop,maxLife,clip=>emissionSchedule(p,clip))){
++  for(let i=w.first;i<w.end;i++){
++   const b=w.births[i];
++   active.push({born:w.offset+b.time,ordinal:b.ordinal+w.cycle*104729,phase:{clip:w.clip,seconds:b.time,offset:w.offset,cycle:w.cycle}});
+   }
+  }
+  return active;

@@ -1,5 +1,5 @@
 /** Loaded with page.evaluate after the existing QA release binder. Read-only Stage 18 diagnosis. */
-export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixedTicks = []} = {}) {
+export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixedTicks = [], fixedStepTiming = false, gpuPasses = false} = {}) {
   const {qaWorld: w, qaView: v, qaReady: ready} = window;
   const driver = window.qaDriver ?? window.qaPairDriver;
   if (!w || !v || !ready || !driver) throw Error('Bind the release world, view, readiness and fixed stepper first');
@@ -7,6 +7,13 @@ export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixed
   if (w.stage !== 17 || w.phase !== 'reward' || !w.expedition.bio) throw Error('Expected the imported Stage 17 bio intermission');
 
   const gl = v.renderer.getContext(), detailed = mode === 'split';
+  const samplePasses = detailed && gpuPasses;
+  const passOrder = ['whole', 'renderPass', 'bloom', 'output'];
+  const composerPasses = samplePasses ? v.heroComposer?.passes : undefined;
+  if (samplePasses && !(composerPasses?.length === 4 && composerPasses[0]?.isRenderPass &&
+      composerPasses[1] === v.refraction && composerPasses[2]?.renderTargetBright && composerPasses[3]?.isOutputPass)) {
+    throw Error('Unexpected composer layout for Stage 18 GPU pass measurements');
+  }
   const timer = detailed && gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const restore = [], rows = [], pending = [], phases = [];
   const gpu = {attempts: 0, valid: 0, busy: 0, adaptive: 0, disjoint: 0, incomplete: 0, failed: 0};
@@ -31,19 +38,68 @@ export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixed
     return true;
   }
 
+  function discardPending(status) {
+    gpu.disjoint += pending.length;
+    for (const {query, row} of pending.splice(0)) {
+      if (row.passGpu) row.passGpu.status = status;
+      gl.deleteQuery(query);
+    }
+  }
+
   function drain() {
     if (!pending.length) return;
-    if (gl.isContextLost() || gl.getParameter(timer.GPU_DISJOINT_EXT)) {
-      gpu.disjoint += pending.length;
-      for (const {query} of pending.splice(0)) gl.deleteQuery(query);
+    const lost = gl.isContextLost();
+    if (lost || gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+      discardPending(lost ? 'contextLost' : 'disjoint');
       return;
     }
     while (pending.length && gl.getQueryParameter(pending[0].query, gl.QUERY_RESULT_AVAILABLE)) {
       const {query, row} = pending.shift();
-      const result = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+      const ns = gl.getQueryParameter(query, gl.QUERY_RESULT);
       gl.deleteQuery(query);
-      if (Number.isFinite(result) && result >= 0) { row.gpuMs = result; gpu.valid++; }
-      else gpu.failed++;
+      if (Number.isFinite(ns) && ns >= 0) {
+        const ms = ns / 1e6;
+        if (row.passGpu) Object.assign(row.passGpu, {status:'valid', ms});
+        if (!row.passGpu || row.passGpu.target === 'whole') row.gpuMs = ms;
+        gpu.valid++;
+      } else {
+        if (row.passGpu) row.passGpu.status = 'failed';
+        gpu.failed++;
+      }
+    }
+  }
+
+  function measurePass(row, key, fn, self, args) {
+    const observation = row.passGpu;
+    let query;
+    if (observation.target === key && observation.status === 'scheduled') {
+      gpu.attempts++;
+      if (!timer) observation.status = 'unsupported';
+      else if (v.dynamicResolution) {
+        observation.status = 'adaptive'; gpu.adaptive++; row.adaptiveGpu = v.adaptiveQuality;
+      } else if (gl.isContextLost()) { observation.status = 'contextLost'; discardPending('contextLost'); }
+      else if (pending.length >= 8) { observation.status = 'queueFull'; gpu.busy++; }
+      else if (gl.getQuery(timer.TIME_ELAPSED_EXT, gl.CURRENT_QUERY)) { observation.status = 'existingQuery'; gpu.busy++; }
+      else if (gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+        observation.status = 'disjoint'; gpu.disjoint++; discardPending('disjoint');
+      }
+      else if ((query = gl.createQuery())) {
+        gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+        observation.status = 'pending';
+      } else { observation.status = 'failed'; gpu.failed++; }
+    }
+    const start = performance.now();
+    try { return fn.apply(self, args); }
+    finally {
+      row.passCpuMs[key] = (row.passCpuMs[key] ?? 0) + (performance.now() - start);
+      if (query) {
+        if (gl.isContextLost()) {
+          observation.status = 'contextLost'; gl.deleteQuery(query); discardPending('contextLost');
+        } else {
+          gl.endQuery(timer.TIME_ELAPSED_EXT);
+          pending.push({query,row});
+        }
+      }
     }
   }
 
@@ -87,7 +143,22 @@ export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixed
     timingHooks.organic = timed(v.nonHeroEffects?.bio, 'render', 'organicMs');
     timingHooks.nativeFx = timed(v.sourceCombatEffects, 'render', 'nativeFxMs');
     timingHooks.lowDanger = timed(v.lowDanger, 'render', 'lowDangerMs');
-    wrap(v, 'renderScene', (fn, self, args) => {
+    if (samplePasses) {
+      let displayed;
+      for (const [index, key] of [[0,'renderPass'],[2,'bloom'],[3,'output']]) {
+        wrap(composerPasses[index], 'render', (fn,self,args) =>
+          displayed ? measurePass(displayed,key,fn,self,args) : fn.apply(self,args));
+      }
+      wrap(v, 'renderScene', (fn,self,args) => {
+        const previous = displayed;
+        displayed = args[0] === false ? undefined : active;
+        try { return displayed ? measurePass(displayed,'whole',fn,self,args) : fn.apply(self,args); }
+        finally {
+          if (displayed) displayed.submitMs = displayed.passCpuMs.whole;
+          displayed = previous;
+        }
+      });
+    } else wrap(v, 'renderScene', (fn, self, args) => {
       if (!active || args[0] === false) return fn.apply(self, args);
       const started = performance.now();
       let query;
@@ -109,10 +180,10 @@ export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixed
     });
   }
 
-  if (detailed || remainingTicks.size) wrap(w, 'step', (fn, self, args) => {
-    const measure = detailed && within(), before = w.tick;
+  if (detailed || fixedStepTiming || remainingTicks.size) wrap(w, 'step', (fn, self, args) => {
+    const measure = (detailed || fixedStepTiming) && within(), before = w.tick;
     const start = measure ? performance.now() : 0;
-    if (measure && frame % 13 === 0) fixedMethods = work.methods;
+    if (detailed && measure && frame % 13 === 0) fixedMethods = work.methods;
     try { return fn.apply(self, args); }
     finally {
       fixedMethods = undefined;
@@ -163,7 +234,7 @@ export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixed
     if (!firstFriendlyHit && playable()) {
       for (const event of w.visualEvents) if (event.serial > inputEventSerial && event.kind === 'hit' &&
         event.hitSourceId !== undefined && w.body(event.hitSourceId)?.owner === 'terran') {
-        firstFriendlyHit = {observedTick: w.tick, at: event.time, serial: event.serial};
+        firstFriendlyHit = {observedTick: w.tick, at: event.time, serial: event.serial, source:event.hitSourceId,target:event.targetId??event.entityId};
         break;
       }
     }
@@ -171,10 +242,18 @@ export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixed
     const stamp = document.timeline.currentTime;
     if (detailed) drain();
     const row = {tick: w.tick, seconds: w.stageElapsed, stamp, steps: driver.lastSteps, debtMs: driver.accumulator * 1000,
-      discardedSeconds: driver.discardedBacklogSeconds, ...detailed && {fixed: work}};
+      discardedSeconds: driver.discardedBacklogSeconds, ...(detailed || fixedStepTiming) && {fixed: work}};
     work = resetWork();
     if (previous && Number.isFinite(stamp) && stamp > previous.stamp) previous.nextRafMs = stamp - previous.stamp;
-    if (detailed && frame % 13 === 0) { active = row; row.query = frame % 26 === 0; if (v.gpu) bindBodyProbes(); }
+    if (detailed && frame % 13 === 0) {
+      active = row;
+      row.query = samplePasses || frame % 26 === 0;
+      if (samplePasses) {
+        row.passCpuMs = {whole:null, renderPass:null, bloom:null, output:null};
+        row.passGpu = {target:passOrder[(frame / 13) % passOrder.length], status:'scheduled'};
+      }
+      if (v.gpu) bindBodyProbes();
+    }
     const started = detailed ? performance.now() : 0;
     try { return fn.apply(self, args); }
     finally {
@@ -182,6 +261,10 @@ export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixed
       row.draws = v.displayedFrame.calls;
       row.triangles = v.displayedFrame.triangles;
       if (active) {
+        if (row.passGpu?.status === 'scheduled') {
+          const index = {renderPass:0,bloom:2,output:3}[row.passGpu.target];
+          row.passGpu.status = composerPasses[index]?.enabled === false ? 'disabled' : 'notCalled';
+        }
         row.entities = w.entities.size;
         row.foes = 0;
         for (const entity of w.entities.values()) if (entity.hp > 0 && entity.owner === 'zerg') row.foes++;
@@ -199,14 +282,31 @@ export function installBioMobileWindow({mode = 'clean', from = 2, to = 26, fixed
 
   window.qaBioMobileWindow = {
     get done() { return w.stage > 18 || w.stage === 18 && (w.stageElapsed >= to || w.phase !== 'battle'); },
+    recent(start, end) {
+      const measured = rows.filter(row => row.seconds >= start && row.seconds < end && row.nextRafMs > 0);
+      const frames = measured.map(row => row.nextRafMs).sort((a,b) => a-b);
+      if (!frames.length) return null;
+      const at = p => frames[Math.ceil(frames.length*p)-1];
+      return {start,end,n:frames.length,p50:at(.5),p95:at(.95),p99:at(.99),max:frames.at(-1),
+        over52:frames.filter(ms=>ms>52).length,over100:frames.filter(ms=>ms>100).length};
+    },
     finish() {
       if (closed) throw Error('Already stopped bio mobile probe');
       closed = true;
       for (const undo of restore.reverse()) undo();
       if (detailed) drain();
       gpu.incomplete = pending.length;
-      for (const {query} of pending.splice(0)) gl.deleteQuery(query);
+      for (const {query,row} of pending.splice(0)) {
+        if (row.passGpu) row.passGpu.status = 'incomplete';
+        gl.deleteQuery(query);
+      }
+      const byTarget = {};
+      if (samplePasses) for (const {passGpu} of rows) if (passGpu) {
+        const counts = byTarget[passGpu.target] ??= {};
+        counts[passGpu.status] = (counts[passGpu.status] ?? 0) + 1;
+      }
       return {mode, from, to, rows, phases, timingHooks, firstFriendlyHit, checkpoints, missedCheckpoints: [...remainingTicks],
+        ...(samplePasses && {passTiming:{stride:13,order:passOrder,byTarget}}),
         endedAt: {stage: w.stage, phase: w.phase, tick: w.tick, seconds: w.stageElapsed}, timerSupported: !!timer, gpu};
     },
   };

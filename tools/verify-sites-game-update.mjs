@@ -24,8 +24,9 @@ let previous;
 if (mode === 'resume') {
   previous = JSON.parse(await fs.readFile(identity,'utf8'));
   assert.equal(previous.origin, origin);
-} else if (mode === 'record-seed') {
+} else if (mode === 'record-seed' || (mode === 'seed' && process.argv.includes('--retry-seed'))) {
   assert((await fs.stat(profile)).isDirectory(), 'Expected the existing pre-update QA profile');
+  if(mode==='seed') await assert.rejects(fs.access(identity),{code:'ENOENT'});
 } else {
   await fs.mkdir(profile); // Refuse an existing profile for a newly generated test account.
 }
@@ -135,9 +136,10 @@ const progress = setInterval(() => {
 },30000);
 async function verifyPublicGame() {
   await context.addInitScript({content:'globalThis.__name ??= (value) => value;'});
-  if (mode === 'seed' || mode === 'fresh' || localFault) await context.addInitScript(() => {
+  if (mode === 'seed' || mode === 'fresh' || localFault) await context.addInitScript(testOrigin => {
+    if(window!==window.top || location.origin!==testOrigin)return;
     localStorage.setItem('sc2.graphics.v1',JSON.stringify({version:1,preset:'low',tier:'low',texture:'low'}));
-  });
+  },origin);
   const release = await publicRelease();
   assert.equal(release.appBuildId,expectedApp);
   console.log('Public release',release.appBuildId.slice(0,12),release.runSchema,mode);

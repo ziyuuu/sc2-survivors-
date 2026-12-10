@@ -1,5 +1,5 @@
 /** Formal Page QA. Put native call hooks on diagnostic/witness samples only. */
-export function installSourceStreamWindow({stage, mode, variant, ticks = [2280, 2337, 2339, 2410, 2500]}) {
+export function installSourceStreamWindow({stage, mode, variant, ticks = [2280, 2337, 2339, 2410, 2500], fixedStepTiming = false}) {
   const {qaView: view, qaWorld: world, qaReady: ready} = window;
   const driver = window.qaDriver ?? window.qaPairDriver;
   const player = view.sourceCombatEffects.player, renderer = view.renderer, gl = renderer.getContext();
@@ -18,6 +18,28 @@ export function installSourceStreamWindow({stage, mode, variant, ticks = [2280, 
     !document.hidden && !world.paused && !world.interfacePaused && !world.requiresPlayerDecision &&
     !world.specialStages.active && !view.assetsPending && !view.entryPreparation;
   const within = () => stage === 12 || world.stageElapsed >= 25 && world.stageElapsed < 90;
+
+  const gameplay = [], checkpointTicks = new Set([2028,2100,2210,2339,2399,2460]);
+  let firstHit, stepMs = 0, steps = 0;
+  if (fixedStepTiming) {
+    wrap(world,'step',(fn,self,args) => {
+      if (!playable()) return fn.apply(self,args);
+      const before=world.tick, serial=world.visualSerial, start=performance.now();
+      const result=fn.apply(self,args);
+      stepMs+=performance.now()-start;steps+=world.tick-before;
+      if (!firstHit && world.visualSerial>serial) {
+        const event=world.visualEvents.find(e=>e.serial>serial && e.kind==='hit' && world.body(e.hitSourceId)?.owner==='terran');
+        if (event) firstHit={tick:world.tick,serial:event.serial,source:event.hitSourceId,target:event.targetId??event.entityId};
+      }
+      if (checkpointTicks.delete(world.tick)) {
+        const camera=view.cameraController.report();
+        gameplay.push({tick:world.tick,rng:world.rngState,shots:world.stats.shots,kills:world.stats.kills,healed:world.stats.healed,
+          units:[...world.entities.values()].map(u=>[u.id,u.hp,u.shield,u.x,u.z,u.facing,u.attackTarget,u.pendingTarget,u.shotSequence,u.action]),
+          camera:[camera.projection,camera.cameraMode,camera.orientation,camera.requestedPitchDegrees,camera.pitchDegrees,camera.effectiveZoom,camera.target]});
+      }
+      return result;
+    },restore);
+  }
 
   function register() {
     for (const [key, batch] of player.batches) {
@@ -110,6 +132,7 @@ export function installSourceStreamWindow({stage, mode, variant, ticks = [2280, 
     const row = {tick, seconds: world.stageElapsed, stamp, steps: driver.lastSteps,
       debtMs: driver.accumulator * 1000, droppedSeconds: driver.discardedBacklogSeconds, sample,
       batches: [], playerEnd: 0};
+    if (fixedStepTiming) {row.fixed={stepMs,steps};stepMs=0;steps=0;}
     if (previous && stamp > previous.stamp) previous.intervalMs = stamp - previous.stamp;
     const undo = [];
     if (sample) {
@@ -139,7 +162,8 @@ export function installSourceStreamWindow({stage, mode, variant, ticks = [2280, 
       if (closed) throw Error('Already finished SourceDrawBatch diagnostic');
       closed = true;
       for (const revert of restore.reverse()) revert();
-      return {stage, mode, variant, rows, witnesses: await Promise.all(witnesses), contextLost: gl.isContextLost()};
+      return {stage, mode, variant, rows, witnesses: await Promise.all(witnesses), contextLost: gl.isContextLost(),
+        ...(fixedStepTiming ? {gameplay,firstHit} : {})};
     },
   };
 }

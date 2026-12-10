@@ -95,17 +95,21 @@ export function watchShopDeparture() {
  };
 }
 
-/** One real fixed step and one real rendered frame per input interval. Visual witness only. */
-export function watchFixedGrowthWitness(targetTicks = [2336, 2337, 2338, 2339, 2340]) {
+/** One real fixed step and one real rendered frame per input interval. Visual witness only.
+ * @param {number[] | {stage: number, ticks: number[], inspectSource?: boolean, inspectMaterials?: boolean}} selection */
+export function watchFixedGrowthWitness(selection = [2336, 2337, 2338, 2339, 2340]) {
  const {qaView: view, qaWorld: world, qaDriver: driver, qaReady: ready} = window;
- if (world.stage !== 12 || world.tick !== 2016 || !world.paused || ready.state.kind) throw Error('Expected paused dense save');
- const targets = [...targetTicks], {renderer} = view, gl = renderer.getContext();
+ const settings = Array.isArray(selection) ? {stage:12, ticks:selection} : selection;
+ if (settings.stage === 18) {
+  if (world.stage !== 17 || world.tick !== 99000 || world.phase !== 'reward' || ready.state.kind) throw Error('Expected the stage 17 departure shop');
+ } else if (world.stage !== 12 || world.tick !== 2016 || !world.paused || ready.state.kind) throw Error('Expected paused dense save');
+ const targets = [...settings.ticks], {renderer} = view, gl = renderer.getContext();
  const ownAdvance = Object.getOwnPropertyDescriptor(driver, 'advance'), ownRender = Object.getOwnPropertyDescriptor(view, 'render');
  const advance = driver.advance, render = view.render, frames = [];
  let resolve;
  window.qaGrowthWitness = new Promise(done => {resolve = done;});
- const timeout = setTimeout(() => finish('timeout'), 90000);
- const active = () => world.phase === 'battle' && world.stage === 12 && !world.paused && !ready.state.kind;
+ const timeout = setTimeout(() => finish('timeout'), settings.stage === 18 ? 150000 : 90000);
+ const active = () => world.phase === 'battle' && world.stage === settings.stage && !world.paused && !ready.state.kind;
  const digest = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
  const compress = async bytes => {
   const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
@@ -134,6 +138,34 @@ export function watchFixedGrowthWitness(targetTicks = [2336, 2337, 2338, 2339, 2
    const camera = {position: view.camera.position.toArray(), quaternion: view.camera.quaternion.toArray(), projection: view.camera.projectionMatrix.toArray()};
    const data = {tick, width, height, drawCalls: view.displayedFrame.calls, triangles: view.displayedFrame.triangles,
     spikeCount: mesh?.count, spikeColourSlots: mesh?.instanceColor?.count ?? 0, camera, contextLost: gl.isContextLost()};
+   if (settings.inspectSource) {
+    const player = view.sourceCombatEffects.player;
+    data.source = {counts:{...player.counts}, models:[...player.modelCounts].map(([model,counts]) => ({model,...counts}))};
+   }
+   if (settings.inspectMaterials) {
+    const buffers = new Set(), widths = {}, activeWidths = {};
+    let bytes = 0, activeTables = 0, activeSlots = 0, maxUsedSlots = 0;
+    for (const batch of view.gpu.values()) {
+     for (const surface of batch.materialSurfaces) {
+      const {data, width, height} = surface.texture.image;
+      if (!(data instanceof Float32Array) || data.length !== width * height * 4 || batch.count > width) {
+       throw Error('Invalid live unit material table');
+      }
+      if (!buffers.has(data.buffer)) {
+       buffers.add(data.buffer);
+       widths[width] = (widths[width] ?? 0) + 1;
+       bytes += data.buffer.byteLength;
+      }
+      if (batch.count > 0) {
+       activeTables++;
+       activeSlots += batch.count;
+       maxUsedSlots = Math.max(maxUsedSlots, batch.count);
+       activeWidths[width] = (activeWidths[width] ?? 0) + 1;
+      }
+     }
+    }
+    data.materialTables = {tableBuffers:buffers.size, bytes, widths, activeTables, activeSlots, maxUsedSlots, activeWidths};
+   }
    frames.push(Promise.all([digest(rgba), digest(state), compress(rgba)]).then(([pixels, snapshot, rgbaGzip]) => ({...data, pixels, snapshot, rgbaGzip})));
   }
   if (targets.length === 0) finish('complete');

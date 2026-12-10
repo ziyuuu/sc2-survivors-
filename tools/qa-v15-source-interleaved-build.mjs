@@ -3,22 +3,42 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { PROVENANCE_FILE, verifyCompressedProvenance } from './compressed-resource-provenance.mjs';
 
-const [mode, sourceArg, originalArg, packedArg, app] = process.argv.slice(2);
+const [mode, sourceArg, originalArg, packedArg, app, variant] = process.argv.slice(2);
 assert.ok(['verify', 'build'].includes(mode) && sourceArg && originalArg && packedArg && /^[a-f\d]{64}$/.test(app),
-  'Use verify|build <frozen source root> <official original directory> <official packed public> <full official app SHA>');
+  'Use verify|build <frozen source root> <official original directory> <official packed public> <full official app SHA> [--fixed-step-cpu|--material-128]');
+const variants = {
+  source: {
+    patch:'v15-source-draw-interleaved.patch', prefix:'v15-source-interleaved-ab-',
+    paths:['src/render/effects/source/draw-batch.ts','src/render/units/instance-updates.ts'],
+  },
+  '--fixed-step-cpu': {
+    patch:'v22-mobile-fixed-step-cpu.patch', prefix:'fixed-step-cpu-',
+    paths:['src/simulation/combat/expedition-combat.ts','src/simulation/combat/hero-ground-auras.ts',
+      'src/simulation/combat/terran-hero-passives.ts','src/simulation/world.ts'],
+  },
+  '--material-128': {
+    patch:'v22-material-table-128.patch', prefix:'material-table-128-',
+    paths:['src/render/materials/unit-material-batch.ts','src/render/units/animated-batch.ts'],
+  },
+};
+assert.ok(Object.hasOwn(variants,variant ?? 'source'));
+const variantFiles = variants[variant ?? 'source'];
+const fixedStep = variant === '--fixed-step-cpu';
+const material128 = variant === '--material-128';
 const workspace = fileURLToPath(new URL('../', import.meta.url));
 const [source, original, packed] = await Promise.all([sourceArg, originalArg, packedArg].map(p => fs.realpath(p)));
 const read = (dir, name) => fs.readFile(path.join(dir, name));
 const json = async (dir, name) => JSON.parse(await read(dir, name));
 const sha = value => createHash('sha256').update(value).digest('hex');
 const exec = promisify(execFile);
-const patch = fileURLToPath(new URL('./fixtures/v15-source-draw-interleaved.patch', import.meta.url));
-const patchedPaths = ['src/render/effects/source/draw-batch.ts', 'src/render/units/instance-updates.ts'];
+const patch = fileURLToPath(new URL('./fixtures/'+variantFiles.patch, import.meta.url));
+const patchedPaths = variantFiles.paths;
 const [a, packedA] = await Promise.all([original, packed].map(root => json(root, 'web-release.json')));
 assert.deepEqual([a.appBuildId, packedA.appBuildId, a.runSchema, packedA.runSchema], [app, app, 32, 32]);
 assert.ok(!a.packedWorker && packedA.packedWorker && packedA.sourceWebRelease === a.release);
@@ -41,7 +61,27 @@ for (const [html, release] of [[aHtml, a], [packedHtml, packedA]]) {
 assert.equal(sha(await read(packed, requiredPackedFiles[0])), packedA.packedWorkerSha256);
 assert.equal(sha(await read(packed, requiredPackedFiles[1])), packedA.compressedEntrySha256);
 assert.ok((await read(packed, moduleEntry(packedHtml))).includes(path.basename(requiredPackedFiles[1])));
-await exec('git', ['apply', '--check', patch], { cwd: source, windowsHide: true });
+if (material128) {
+  const parent = await fs.realpath(tmpdir());
+  const checkRoot = await fs.mkdtemp(path.join(parent, 'v22-material-patch-'));
+  try {
+    for (const name of patchedPaths) {
+      const { stdout } = await exec('git', ['show', 'e7402492:' + name], { cwd: workspace, windowsHide: true, encoding: 'buffer' });
+      await fs.mkdir(path.dirname(path.join(checkRoot, name)), { recursive: true });
+      await fs.writeFile(path.join(checkRoot, name), stdout);
+    }
+    await exec('git', ['apply', '--no-index', '--check', patch], { cwd: checkRoot, windowsHide: true, env: { ...process.env, GIT_CEILING_DIRECTORIES: parent } });
+  } finally {
+    const target = await fs.realpath(checkRoot);
+    assert.equal(path.dirname(target), parent);
+    assert.ok(/^v22-material-patch-[a-zA-Z0-9]+$/.test(path.basename(target)));
+    await fs.rm(target, { recursive: true });
+  }
+} else if (fixedStep) {
+  await exec('git', ['apply', '--no-index', '--check', patch], { cwd: source, windowsHide: true, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(source) } });
+} else {
+  await exec('git', ['apply', '--check', patch], { cwd: source, windowsHide: true });
+}
 const checks = { source, original, packed, app, originalRelease: a.release, packedRelease: packedA.release,
   patchSha256: sha(await fs.readFile(patch)) };
 if (mode === 'verify') {
@@ -49,7 +89,8 @@ if (mode === 'verify') {
   process.exit(0);
 }
 
-const work = await fs.mkdtemp(path.join(workspace, 'reports/local/v15-source-interleaved-ab-'));
+const workParent = fixedStep || material128 ? path.dirname(source) : path.join(workspace,'reports/local');
+const work = await fs.mkdtemp(path.join(workParent,variantFiles.prefix));
 console.log(JSON.stringify({ work }));
 const tree = path.join(work, 'frozen-source');
 const rawA = path.join(work, 'app-A-proof');
@@ -68,7 +109,34 @@ const sourceItems = ['index.html', 'vite.config.ts', 'package.json', 'package-lo
 for (const item of sourceItems) {
   const dst = path.join(tree, item);
   await fs.mkdir(path.dirname(dst), { recursive: true });
+  if (material128 && item === 'src') {
+    // Keep exact checkout bytes (including mixed newlines in the opening HTML) where
+    // they encode the frozen blob. Exclude later files and restore edited source from Git.
+    const {stdout} = await exec('git',['ls-tree','-rz','e7402492','--','src'],{cwd:workspace,windowsHide:true});
+    const gitHash = bytes => createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+    for (const entry of stdout.split('\0').filter(Boolean)) {
+      const match = /^(?:100644|100755) blob ([a-f0-9]{40})\t(src\/.+)$/.exec(entry);
+      assert.ok(match, 'Unexpected frozen source entry');
+      const [,object,name] = match;
+      let bytes = await read(source,name).catch(err => {if (err.code !== 'ENOENT') throw err;});
+      if (!bytes || (gitHash(bytes) !== object && gitHash(Buffer.from(bytes.toString('latin1').replace(/\r\n/g,'\n'),'latin1')) !== object)) {
+        bytes = (await exec('git',['cat-file','blob',object],{cwd:workspace,windowsHide:true,encoding:'buffer',maxBuffer:32*1024*1024})).stdout;
+        assert.equal(gitHash(bytes),object);
+      }
+      await fs.mkdir(path.dirname(path.join(tree,name)),{recursive:true});
+      await fs.writeFile(path.join(tree,name),bytes);
+    }
+    const derived = 'src/assets/runtime.generated.ts';
+    await fs.copyFile(path.join(source,derived),path.join(tree,derived));
+    continue;
+  }
   await fs.cp(path.join(source, item), dst, { recursive: true, errorOnExist: true, force: false });
+}
+if (fixedStep) {
+  for (const file of ['src/render/effects/source/particles.ts', 'src/render/effects/source/timeline.ts']) {
+    const { stdout } = await exec('git', ['show', `e7402492:${file}`], { cwd: workspace, windowsHide: true, encoding: 'buffer' });
+    await fs.writeFile(path.join(tree, file), stdout);
+  }
 }
 assert.equal(sha(await read(tree, 'package-lock.json')), sha(await read(workspace, 'package-lock.json')), 'Installed QA workspace dependency lock differs from source');
 await fs.access(path.join(tree, 'src/ui/presentation/opening.generated.html'));
