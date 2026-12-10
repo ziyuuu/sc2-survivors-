@@ -18,6 +18,15 @@ import {launchProtossChildAttack} from '../src/simulation/combat/hero-attack-upg
 import {tickWeaponAreas} from '../src/simulation/combat/weapon-patterns';
 const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 const world=()=>{const w=new World({sandbox:true,waves:false,terrain:false,obstacles:[],seed:619});w.start();w.entities.clear();w.anchor.x=w.anchor.z=0;w.anchorStoppedFor=1;return w;};
+test('fire checks respect maximum range and the minimum siege range',()=>{
+ const w=world(),u=w.addUnit('marine','terran',0,0),b=w.addUnit('roach','zerg',20,0);
+ const candidate=process.env.SC2_QA_FIXED_STEP_CANDIDATE==='1';
+ const allowed=w.targetAllowed.bind(w);let queries=0;w.targetAllowed=(a,target)=>{queries++;return allowed(a,target);};
+ assert.equal(w.canFireAt(u,b),false);if(candidate)assert.equal(queries,0);
+ const before=queries;b.x=2;assert.equal(w.canFireAt(u,b),true);assert.equal(queries-before,1);
+ const tank=w.addUnit('tank','terran',0,0);tank.mode='siege';b.x=.01;queries=0;
+ assert.equal(w.canFireAt(tank,b),false);if(candidate)assert.equal(queries,0);
+});
 test('AC-01 tail retains movement after anchor arrival, including a target in firing range',()=>{
  const w=world(),u=w.addUnit('marine','terran',-6,0),enemy=w.addUnit('roach','zerg',-6,3);enemy.stoppedUntil=100;w.hash.rebuild(w.entities.values());
  w.issueMove({x:4,z:0});w.anchor.x=4;w.order!.arrived=true;const deadline=u.nextShotAt;

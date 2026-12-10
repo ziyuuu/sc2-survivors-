@@ -2,11 +2,19 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {protossFixture,protossElite,target} from './helpers/protoss-elites';
 import {World} from '../src/simulation/world';import {HEROES,type HeroId} from '../src/data/heroes';import {ELITES,type EliteId} from '../src/data/elites';
 import {compositeHeroBuff,compositeHeroDebuff,compositeEliteBuff,compositeEliteDebuff,teamProtection,teamHealingFactor,recordTeamTransfusion,teamWeaponLeech,teamEntryBarrier,tickTeamAuras,absorbTeamBarrier} from '../src/simulation/combat/team-auras';
-import {groundHeroBuff,refreshGroundHeroBuffs} from '../src/simulation/combat/hero-ground-auras';
+import {groundHeroBuff,refreshGroundHeroBuffs,rememberGroundHeroBuff} from '../src/simulation/combat/hero-ground-auras';
 import {heroAura} from '../src/simulation/combat/terran-hero-passives';import {tickZergEliteState,zergEliteQueenAbility} from '../src/simulation/combat/zerg-elite-runtime';
 import {initializeCarrierSubsystem,ownedInterceptors} from '../src/simulation/combat/carriers';
 import {expeditionWeaponBonuses} from '../src/simulation/combat/expedition-combat';
 const near=(a:number,b:number,t=1e-5)=>assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
+test('one aura membership check observes the current ground hero and its death immediately',()=>{
+ const w=protossFixture(),u=w.addUnit('marine','terran',0,0),queen=hero(w,'kerrigan');
+ const candidate=process.env.SC2_QA_FIXED_STEP_CANDIDATE==='1';
+ const lookup=w.heroEntity.bind(w);let calls=0;
+ w.heroEntity=id=>{if(id==='kerrigan')calls++;return lookup(id);};
+ rememberGroundHeroBuff(w,u);assert.ok(w.heroAuraMembership.get(u.id));if(candidate)assert.equal(calls,1);
+ queen.hp=0;calls=0;rememberGroundHeroBuff(w,u);assert.equal(w.heroAuraMembership.has(u.id),false);if(candidate)assert.equal(calls,1);
+});
 function hero(w:World,id:HeroId,x=0){const u=w.addUnit(HEROES[id].baseFamily,'terran',x,0);u.heroId=id;w.heroes.set(id,{id,rank:1,entityId:u.id,skillReady:0,revivePaid:false,awaitingSpawn:false});w.refreshStats(u,true);return u;}
 function elite(w:World,id:EliteId,x=0){const u=w.addUnit(ELITES[id].family,'terran',x,0);u.eliteId=id;w.refreshStats(u,true);return u;}
 

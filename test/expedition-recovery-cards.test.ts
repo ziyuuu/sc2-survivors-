@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {World} from '../src/simulation/world';
 import {SOURCE_ABILITIES} from '../src/data/expansion-units';
 import {draftContext} from '../src/simulation/expedition-economy';
+import {evolutionState} from '../src/simulation/combat/evolution-state';
 import {sourceDetails,tickExpeditionRecovery,tickAutoAbilities} from '../src/simulation/combat/expedition-combat';
 const world=()=>{const w=new World({sandbox:true,waves:false,terrain:false,obstacles:[]});w.start();w.entities.clear();return w;};
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
@@ -24,4 +25,28 @@ test('native shield recovery card restores only shields once, and a non-regenera
 test('Queen recovery card scales its separate transfusion and passive regeneration each once',()=>{
  const w=world(),q=w.addUnit('queen','terran',0,0),p=w.addUnit('roach','terran',1,0);w.expedition!.cardTotals['recovery.queen']=.4;w.refreshStats(q);q.hp=50;q.energy=100;p.maxHp=1000;p.hp=1;
  tickExpeditionRecovery(w,q,1);close(q.hp-50,sourceDetails('queen').lifeRegen*1.4*1.4);tickAutoAbilities(w,q);close(p.hp-1,SOURCE_ABILITIES.transfusion.instantHealing*1.4);
+});
+
+test('natural healing keeps full and zero-rate pools stable while wounded reapers recover',()=>{
+ const w=world(),full=w.addUnit('reaper','terran',0,0),wounded=w.addUnit('marine','terran',1,0);
+ w.time=25;wounded.hp-=10;const oldHp=wounded.hp;
+ const calls:string[]=[];
+ class ObservedNumbers extends Map<string,number>{
+  override get(key:string){if(key.startsWith('drop-speed:'))calls.push(key);return super.get(key);}
+ }
+ w.starship.numbers=new ObservedNumbers(w.starship.numbers);
+ tickExpeditionRecovery(w,full,1);tickExpeditionRecovery(w,wounded,1);
+ assert.equal(full.hp,full.maxHp);assert.equal(wounded.hp,oldHp);
+ if(process.env.SC2_QA_FIXED_STEP_CANDIDATE==='1')assert.equal(calls.length,0,'Resolving equipment for zero effective HP is redundant');
+ full.hp-=10;full.lastDamagedAt=0;const before=full.hp;
+ tickExpeditionRecovery(w,full,1);close(full.hp-before,2.8);
+});
+
+test('natural regeneration at full HP can send evolution overflow to another wounded family member',()=>{
+ const w=new World({race:'zerg',sandbox:true,waves:false,terrain:false,obstacles:[]});w.start();w.entities.clear();
+ w.expedition.familySlots=['roach'];w.expedition.evolution=evolutionState();w.expedition.evolution.ranks['EVO-G09']=1;
+ const donor=w.addFamilyMember('roach',{x:0,z:0}),patient=w.addFamilyMember('roach',{x:1,z:0});
+ w.time=20;donor.hp=donor.maxHp;patient.hp-=20;
+ const before=patient.hp,counted=w.stats.healed;tickExpeditionRecovery(w,donor,1);
+ assert.equal(donor.hp,donor.maxHp);assert.ok(patient.hp>before);close(w.stats.healed-counted,patient.hp-before);
 });

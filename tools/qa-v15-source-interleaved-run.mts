@@ -26,7 +26,8 @@ function replace(anchor: string, next: string) {
 }
 
 // Send a single serializable browser function. The release application bundle is not rewritten.
-const install = `await page.evaluate((${installSourceStreamWindow.toString()}), ${JSON.stringify({ stage, mode, variant })});`;
+const fixedStepTiming = stage === 12 && mode === 'clean' && process.env.SC2_QA_FIXED_STEP_TIMING === '1';
+const install = `await page.evaluate((${installSourceStreamWindow.toString()}), ${JSON.stringify({ stage, mode, variant, fixedStepTiming })});`;
 const finish = `const sourceStream = await page.evaluate(() => (window as any).qaSourceStream.finish());
  assert.ok(!sourceStream.contextLost && (sourceStream.rows.length > 30 || ${mode === 'witness'} && sourceStream.witnesses.length === 5));
  await fs.writeFile(path.join(out,'source-stream.json'), JSON.stringify(sourceStream));`;
@@ -54,6 +55,7 @@ if (stage === 12) {
     await page.locator('.pause-actions [data-action=pause]:visible').first().click({timeout:8000});
     ${wait}
     ${finish}
+    ${fixedStepTiming ? "await page.screenshot({path:path.join(out,'after-window.png'),timeout:8000});" : ''}
     assert.deepEqual(pageErrors,[]);
     mark('capture finished');return;
   }

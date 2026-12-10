@@ -173,7 +173,7 @@ function summarize({rows, ...reading}: Reading) {
 
 async function playOnce() {
  const {chromium} = await import('@playwright/test');
- const out = path.resolve('reports/local', 'v15-frame-tail-' + Date.now());
+ const out = path.resolve(process.env.SC2_QA_RUN_DIR ?? 'reports/local', 'v15-frame-tail-' + Date.now());
  const profile = path.join(out, 'chrome-profile');
  console.log(JSON.stringify({mode, output: out}));
  await fs.mkdir(path.dirname(out), {recursive: true});
@@ -280,7 +280,8 @@ async function playOnce() {
   if (mode === '--growth-witness') {
    mark('fixed-step visual witness outside performance samples');
    const depthTicks=process.env.SC2_QA_DEPTH_WITNESS==='1'?[2337,2562,2566,2640,2645]:undefined;
-   await page.evaluate(watchFixedGrowthWitness,depthTicks);
+   const targets=process.env.SC2_QA_WEAPON_WITNESS==='1'?{stage:12,ticks:[2280,2337,2339,2410,2500],inspectSource:true,inspectMaterials:process.env.SC2_QA_MATERIAL_WITNESS==='1'}:depthTicks;
+   await page.evaluate(watchFixedGrowthWitness,targets);
    await page.locator('.pause-actions [data-action=pause]:visible').first().click({timeout: 8000});
    witness = await page.evaluate(() => (window as any).qaGrowthWitness);
    assert.ok(witness?.reason === 'complete' && witness.frames.length === 5 && witness.frames.every(row => !row.contextLost), JSON.stringify(witness));
