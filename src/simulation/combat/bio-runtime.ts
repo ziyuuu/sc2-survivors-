@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import type {BioId} from '../../data/terran-bio';
 import type {Body,Entity,Point} from '../types';
 import type {World} from '../world';
@@ -56,7 +57,8 @@ export function bioStats(w:World,u:Entity,fill:boolean){
  const ratio=u.maxHp?u.hp/u.maxHp:1;
  const hp=(giant?[.2,.35,.5][giant-1]:0)+value(w,'BIO-P01',.4,.65,.9)+(c?.survival??0)*value(w,'BIO-P02',.02,.03,.04)+(c?.kills??0)*.01;
  const attack=(giant?[.1,.18,.25][giant-1]:0)+(c?.survival??0)*value(w,'BIO-P02',.015,.02,.025)+(c?.kills??0)*.005+(c?.low?value(w,'BIO-B06',.1,.15,.2):0);
- bioBody(u).hpFactor=1+hp*p;u.maxHp*=1+hp*p;u.hp=fill?u.maxHp:ratio*u.maxHp;
+ const hpFactor=1+hp*(u.heroId?combatOrangeValue(w.expedition.build,'BIO-O01'):1);
+ bioBody(u).hpFactor=hpFactor;u.maxHp*=hpFactor;u.hp=fill?u.maxHp:ratio*u.maxHp;
  u.weaponDamage*=1+p*attack;
  const transientRate=1+(c?.low?p*value(w,'BIO-B06',.15,.22,.30):0)+((c?.shareEnd??0)>w.time?.2:0)+Math.min(4,Math.floor((c?.focus!==undefined?w.time-(c.focusStart??w.time):0)/2))*p*value(w,'BIO-W05',.02,.03,.04);
  bioBody(u).transientRate=transientRate;bioBody(u).stableDamageShare=(1+p*(attack-(c?.low?value(w,'BIO-B06',.1,.15,.2):0)))/(1+p*attack);u.attackPeriod/=transientRate;

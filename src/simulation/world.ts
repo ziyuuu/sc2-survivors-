@@ -226,6 +226,8 @@ const HERO_SPLASH:Partial<Record<HeroId,{center:'source'|'target';radius:number;
 };
 
 export class World extends RunState {
+ // Only observed inside one advancing battle step, before the clocks are committed.
+ private orangeContactThisStep:boolean|undefined;
  /** Presentation leases are ephemeral and never serialize into RunState. */
  private readonly interfacePauses=new Set<symbol>();
  acquireInterfacePause(){const token=Symbol('interface');this.interfacePauses.add(token);this.input={x:0,z:0};this.changed();let held=true;return ()=>{if(!held)return;held=false;this.interfacePauses.delete(token);this.input={x:0,z:0};this.changed();};}
@@ -392,6 +394,7 @@ export class World extends RunState {
   }
   const build=data.state.expedition.build;
   const migratedBranch=build?lockEarnedBuildBranch(build):false;
+  if(build)restoreOrangeCombatTicks(build);
   this.arrivalVersion++;clearUnitArrivals(this);Object.assign(this,fresh,data.state);this.selectedRace=data.config.race;this.statuses=statuses;this.enemySpecials=specials;this.autoWaves=data.autoWaves;
   if(migrateLegacyExperience(this)){
    this.ambientBacklog=this.ambientBacklog.filter((b,i)=>{
@@ -1070,7 +1073,9 @@ export class World extends RunState {
     b.traitShield=shield*friendly.maxHp;b.cooldowns.traitShieldEnd=this.time+3;b.cooldowns.aberrationShield=this.time+20-2*((state.ranks[state.digestion.find(d=>d.family==='aberration')?.source==='N04'?'EVO-N04':'EVO-N01']??1)-1);this.visual('barrier-start',friendly);
    }
   }
-  if(target.owner!==sourceOwner&&!forced&&!transferred&&'velocity' in target)recordZergSixHit(this,target as Entity,settledLife);armedFortDamage(this,target,settledLife);if(settledLife>0&&'unitType'in target)recordArmedDamageProc(this,target as Entity);this.stats.damage+=settledLife;preventDiagnosticDeath(this,target,before,total);if(!shared)settledLife=Math.max(0,before-target.hp);this.recordCombatDamage(target,sourceOwner,sourceId,settledLife,beforeShield-('shield' in target?Number(target.shield??0):0),Math.max(0,total-before));const burnExecute=sourceOwner==='terran'&&target.owner==='zerg'&&armorPenetration>=1&&!forced&&equipmentTrueDamageReceived(this,target,settledLife);if(sourceOwner!==target.owner)zergEffectiveDamage(this,sourceId,Math.max(0,settledLife));
+  if(target.owner!==sourceOwner&&!forced&&!transferred&&'velocity' in target)recordZergSixHit(this,target as Entity,settledLife);armedFortDamage(this,target,settledLife);if(settledLife>0&&'unitType'in target)recordArmedDamageProc(this,target as Entity);this.stats.damage+=settledLife;preventDiagnosticDeath(this,target,before,total);if(!shared)settledLife=Math.max(0,before-target.hp);const shieldLoss=beforeShield-('shield' in target?Number(target.shield??0):0);
+  if(this.orangeContactThisStep===false&&!forced&&!transferred&&(settledLife>0||shieldLoss>0)&&orangeCombatHit(this,target,sourceOwner,actualSource))this.orangeContactThisStep=true;
+  this.recordCombatDamage(target,sourceOwner,sourceId,settledLife,shieldLoss,Math.max(0,total-before));const burnExecute=sourceOwner==='terran'&&target.owner==='zerg'&&armorPenetration>=1&&!forced&&equipmentTrueDamageReceived(this,target,settledLife);if(sourceOwner!==target.owner)zergEffectiveDamage(this,sourceId,Math.max(0,settledLife));
   if(sourceOwner!==target.owner&&attacker&&(settledLife>0||beforeShield>('shield'in target?Number(target.shield??0):0)))this.starship.numbers.set('last-dealt:'+attacker.id,this.time);if(ordinaryWeapon&&attacker&&sourceOwner!==target.owner){teamWeaponLeech(this,attacker,Math.max(0,settledLife));equipmentWeaponLeech(this,attacker,Math.max(0,settledLife));}if(friendly&&!forced)equipmentDamageTaken(this,friendly,Math.max(0,settledLife)+Math.max(0,beforeShield-('shield'in target?Number(target.shield??0):0)));
   if(friendly&&!forced&&!transferred)protossEliteAfterDamage(this,friendly,beforeShield);
   if(friendly)zergEliteAfterDamage(this,friendly,attacker,Math.max(0,settledLife),forced,transferred);
@@ -1563,7 +1568,9 @@ export class World extends RunState {
  castTactical(point?:Point){if(specialMovementOnly(this))return false;return castTactical(this,point);}
  commitStrategicStrike(point:Point){if(specialMovementOnly(this))return false;return commitStrategic(this,point);}
  airlift(){if(specialMovementOnly(this))return false;return prepareTransfer(this,defaultTalentTransferTarget(this));}
- step(){if(this.phase!=='battle'||this.paused||this.requiresPlayerDecision)return;if(specialBeforeStep(this))return;if(this.expedition.bossLootQueue.length)this.atomicMutation(()=>settlePendingLoot(this));const dt=TUNING.step;this.tick++;this.time=this.tick*dt;this.stageElapsed+=dt;this.statuses.tick(this.time,(status,amount,owner)=>{const target=this.entities.get(status.target);if(target&&target.hp>0&&!target.heldBy&&(funRelation(this,this.entities.get(status.source),target,owner,status.source)??target.owner!==owner))this.hit(target,amount,[],1,owner,0,1,status.source,false,false,0,false,false,false,{dot:true});});
+ step(){if(this.phase!=='battle'||this.paused||this.requiresPlayerDecision)return;if(specialBeforeStep(this))return;if(this.expedition.bossLootQueue.length)this.atomicMutation(()=>settlePendingLoot(this));const dt=TUNING.step;this.tick++;this.time=this.tick*dt;this.stageElapsed+=dt;
+  this.orangeContactThisStep=initialOrangeContact(this);
+  this.statuses.tick(this.time,(status,amount,owner)=>{const target=this.entities.get(status.target);if(target&&target.hp>0&&!target.heldBy&&(funRelation(this,this.entities.get(status.source),target,owner,status.source)??target.owner!==owner))this.hit(target,amount,[],1,owner,0,1,status.source,false,false,0,false,false,false,{dot:true});});
   if(this.talentTransferPlan&&this.time+1e-8>=this.talentTransferPlan.readyAt)finishTransfer(this);
   if(this.endless&&this.runId){
    const minutes=completedEndlessMinutes(this.endlessElapsed);
@@ -1606,7 +1613,10 @@ export class World extends RunState {
   if(!this.specialStages.active){if(!guided(this)){tickFieldPickups(this);tickSpecialEntrance(this);}if(this.specialStages.active)return;}
   for(const fx of this.effects){if(fx.kind==='bile'&&fx.until<=this.time){const receipt={...fx.end,id:fx.source,hp:0,maxHp:0,armor:0,unitRadius:0,flying:false,owner:fx.owner,attributes:[],unitType:'ravager' as const};this.visual('bile-impact',this.entities.get(fx.source)?{...receipt,...this.entities.get(fx.source),x:fx.end.x,z:fx.end.z}:receipt);this.hash.query(fx.end,fx.radius+3,b=>{if(!b.flying&&b.hp>0&&distance(b,fx.end)<=fx.radius+b.unitRadius)this.hit(b,fx.damage??BILE.damage,[],1,fx.owner,0,1,fx.source,false,false,0,false,false,false,{direct:false,outer:distance(b,fx.end)>fx.radius*.5,areaRoot:this.expedition.unity?'bile/'+fx.source+'/'+fx.until:undefined});});}}
   this.effects=this.effects.filter(f=>f.until>this.time);
-  if(!this.specialStages.active){if(!guided(this)){tickMissions(this);tickEncounters(this);tickQueenInjection(this);}this.updatePods();tickArmedCarrierCrew(this);admitZergEncounters(this,'experience',Math.min(4,8-sixBorn));}if(this.requiresPlayerDecision)return;
+  if(!this.specialStages.active){if(!guided(this)){tickMissions(this);tickEncounters(this);tickQueenInjection(this);}this.updatePods();tickArmedCarrierCrew(this);admitZergEncounters(this,'experience',Math.min(4,8-sixBorn));}
+  if(this.orangeContactThisStep&&!this.missions.fleet.ceasefire)advanceOrangeCombatClocks(this);
+  this.orangeContactThisStep=undefined;
+  if(this.requiresPlayerDecision)return;
   // Collection may pay out or promote a bounty member, but cannot change equipped pickup radius.
   const pickupRadius=this.pickups.length?2**this.talent('battlefield_cleaner')*(1+equipmentValue(this,'pickup_radius')):0;
   this.pickups=this.pickups.filter(p=>{const d=distance(p,this.anchor);if(guidedPickup(this,'resource')&&d<2*pickupRadius&&(!this.terrain||this.terrain.walkLine(p,this.anchor,0))){collectEquipmentResource(this,p);return false;}if(guidedPickup(this,'resource')&&d<6*pickupRadius&&(!this.terrain||this.terrain.walkLine(p,this.anchor,0))){p.x+=(this.anchor.x-p.x)*dt*4;p.z+=(this.anchor.z-p.z)*dt*4;}return true;});
@@ -1622,7 +1632,8 @@ export class World extends RunState {
  advance(seconds:number){const n=Math.round(seconds/TUNING.step);for(let i=0;i<n;i++)this.step();}
 }
 import {withSpecialTicket} from './special-stages/tickets';
-import {prepareBuildChoices,lockEarnedBuildBranch} from './progression/build-progress';
+import {advanceOrangeCombatClocks,initialOrangeContact,orangeCombatHit} from './combat/orange-combat-growth';
+import {prepareBuildChoices,lockEarnedBuildBranch,restoreOrangeCombatTicks} from './progression/build-progress';
 import {buildRuntimeReady,clearArmedStage,claimBuildChoice,deferBuildChoice,pendingBuildChoice,prepareArmedChoices,armedFortDestroyed} from './combat/armed-support';
 import {availableNewBodies,doomsdayBodyLimit,reconcileMechanicalSeats} from './combat/doomsday-roster';
 import {launchDoomsdaySalvo,clearDoomsdayBattle,beginDoomsdayRound,doomsdayAimFactor,doomsdayDirectPacket,doomsdayNativeHit,tickDoomsdayPreheat,pruneDoomsdayRounds} from './combat/doomsday-combat';

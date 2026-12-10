@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import {unityValue} from './unity-state';
 import {isProtossHero as unityProtossHero} from '../../data/protoss-heroes';
 
@@ -28,7 +29,10 @@ const boss=(b:Body)=>'enemyTier' in b&&['boss','lord'].includes(String(b.enemyTi
 export function teamRange(w:World,a:Entity,b:Body,r:number|null){return !a.heldBy&&!b.heldBy&&(!(a.mission?.holdout&&b.owner===a.owner)||w.entities.get(b.id)?.mission?.taskId===a.mission?.taskId)&&a.hp>0&&b.hp>0&&(r===null||Math.hypot(a.x-b.x,a.z-b.z)<=r+b.unitRadius&&w.hasAttackLine(a,b));}
 export function compositeHeroInRange(w:World,id:HeroId,b:Body){const r=heroes[id];return !!r&&nativeEquipmentHeroSources(w,id).some(a=>teamRange(w,a,b,r.radius)&&(r.kind==='buff'||b.owner!==a.owner&&!b.attributes.includes('Structure')&&w.visibleTo(b,a.owner)));}
 function heroRecipient(id:string,u:Entity){return ['kerrigan','niadra','hots_leviathan'].includes(id)?biological(u):id==='fenix'?mechanical(u):['artanis','purifier_flagship'].includes(id)?nativeShieldBody(u):true;}
-export function compositeHeroBuff(w:World,u:Entity){const result=emptyTeamStats();const organic=w.expedition?.bio?.ranks['BIO-O02'],companion=organic&&u.bio?.role&&u.bio.role!=='cocoon';if(!permanentTeamBody(u)&&!companion)return result;for(const [id,r]of heroRules){const queen=id==='kerrigan'&&organic;if(r.kind!=='buff'||companion&&!queen||!(queen&&(companion||w.expedition.bio?.ranks['BIO-B04']&&mechanical(u))||heroRecipient(id,u))||!compositeHeroInRange(w,id as HeroId,u))continue;for(const key of teamStatKeys)result[key]+=(r.stats[key]??0)*(queen?(companion? .75:1.5):1)*(unityProtossHero(id as HeroId)?1+unityValue(w,'P04','auraStrengthPct')*.01:1);}return result;}
+export function compositeHeroBuff(w:World,u:Entity){const result=emptyTeamStats();const organic=w.expedition?.bio?.ranks['BIO-O02'],companion=organic&&u.bio?.role&&u.bio.role!=='cocoon';if(!permanentTeamBody(u)&&!companion)return result;for(const [id,r]of heroRules){const queen=id==='kerrigan'&&organic;if(r.kind!=='buff'||companion&&!queen||!(queen&&(companion||w.expedition.bio?.ranks['BIO-B04']&&mechanical(u))||heroRecipient(id,u))||!compositeHeroInRange(w,id as HeroId,u))continue;for(const key of teamStatKeys){
+  const amount=queen&&key==='damage'?combatOrangeValue(w.expedition.build,'BIO-O02'):(r.stats[key]??0)*(queen?1.5:1);
+  result[key]+=amount*(companion?0.5:1)*(unityProtossHero(id as HeroId)?1+unityValue(w,'P04','auraStrengthPct')*.01:1);
+ }}return result;}
 export function compositeHeroDebuff(w:World,b:Body,key:'weaponSuppression'|'attackSlow'|'moveSlow'|'armorReduction'|'defenseReduction'|'vulnerability'|'healingSuppression'){
  if(b.owner!=='zerg'||b.hp<=0||b.attributes.includes('Structure'))return 0;let n=0;for(const[id,r]of heroRules)if(r.kind==='debuff'&&compositeHeroInRange(w,id as HeroId,b)){const value=(r.stats[key]??0)*(unityProtossHero(id as HeroId)?1+unityValue(w,'P04','auraStrengthPct')*.01:1);n=key==='vulnerability'?n+value:Math.max(n,value);}return n;
 }

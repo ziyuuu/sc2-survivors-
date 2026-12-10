@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import {SWARM_PHYSICAL_WEAPONS} from '../../data/zerg-swarm';
 import {isExperience} from '../zerg-encounters';
 import {distance} from '../movement/steering';
@@ -49,7 +50,7 @@ export function onSwarmResolvedHit(w:World,target:Entity,hit:SwarmAttackOrigin){
   }
   if(!other)return 0;
   s.attackChecks[hit.source]={round:hit.round,next:w.time+1};
-  if(swarmRoll(s,'spores')<chance(tier(blue,[.2,.3,.4]),orange?.15:0))applySwarmSpore(w,other,target);
+  if(swarmRoll(s,'spores')<chance(tier(blue,[.2,.3,.4]),orange?combatOrangeValue(w.expedition.build,'ZSW-O03'):0))applySwarmSpore(w,other,target);
  }else{
   s.attackChecks[hit.source]={round:hit.round,next:w.time+1};
   if(swarmRoll(s,'spores')<chance(white?tier(white,[.15,.2,.25]):.15,orange?.15:0))applySwarmSpore(w,target);

@@ -171,7 +171,10 @@ export function refreshExpeditionStats(w:World,u:Entity,fill=false){if(w.expedit
   };
  }
  if(!friendly&&u.nativeStatScale){const scale=u.nativeStatScale;u.maxHp=d.maxHp*scale.hp;u.hp=fill?u.maxHp:Math.max(0,u.maxHp-lost);u.weaponDamage=d.attackDamage*scale.damage;u.attackPeriod=d.attackPeriod*scale.period;u.moveSpeed=d.movementSpeed*scale.move;u.armor=d.armor+scale.armor;}
- bioStats(w,u,fill);applyDoomsdayStats(w,u);if(u.plagueQueen&&w.expedition.plague){const s=w.expedition.plague;u.maxHp*=plagueParam(s,'O01','hp');u.hp=u.maxHp*(fill?1:hpFraction);u.weaponDamage*=plagueParam(s,'O01','attack');}
+ bioStats(w,u,fill);applyDoomsdayStats(w,u);
+ // The ordinary tank's intermediate life cap can be smaller than a wounded fortress's deficit.
+ if(friendly&&u.doomsday?.special==='M-O03')preserveTeamWounds(u,oldPools,u.teamAuraFactors!,fill);
+ if(u.plagueQueen&&w.expedition.plague){const s=w.expedition.plague;u.maxHp*=plagueParam(s,'O01','hp');u.hp=u.maxHp*(fill?1:hpFraction);u.weaponDamage*=plagueParam(s,'O01','attack');}
  if(activeArc){arcStats(w,u);if(u.arcForm==='ascendant')u.energy=fill||oldForm!==u.arcForm?75:Math.min(125,oldEnergy);u.hp=u.maxHp*(fill?1:hpFraction);u.shield=(u.maxShield??0)*(fill?1:shieldFraction);}
  applyEquipmentStats(w,u,fill);refreshDoomsdayPools(w,u);
  u.weaponDamage*=lurkerDamageFactor(u);if(friendly&&!u.heroId&&u.unitType==='lurker'&&u.nativeMode==='lurker_burrowed')u.moveSpeed*=PLAYER_LURKER.burrowMove;

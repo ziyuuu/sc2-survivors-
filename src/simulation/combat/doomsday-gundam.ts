@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import type {World} from '../world';
 import type {Entity} from '../types';
 import {DOOMSDAY_CARD_BY_ID} from '../../data/terran-doomsday';
@@ -62,7 +63,7 @@ function transferLegacyWeapons(w:World, state:DoomsdayState, host:Entity, unit:E
 export function recordGundamDeath(w:World, unit:Entity) {
  const grant = w.expedition.doomsday?.gundam;
  if (!grant?.member || !sameMechanicalMember(grant.member,unit)) return;
- w.expedition.doomsday!.gundam = {returnAt:(unit.deadAt ?? w.time) + returnSeconds};
+ w.expedition.doomsday!.gundam = {returnAt:(unit.deadAt ?? w.time) + combatOrangeValue(w.expedition.build,'M-O02')};
 }
 
 /** The first grant and subsequent lives share one durable receipt, outside production. */

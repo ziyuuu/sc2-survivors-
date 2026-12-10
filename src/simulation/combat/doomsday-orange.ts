@@ -1,3 +1,4 @@
+import {combatOrangeTier,combatOrangeValue,ORANGE_COMBAT_GROWTH} from '../../data/orange-combat-growth';
 import {SC2_UNITS,SIEGE} from '../../data/sc2-units';
 import {DOOMSDAY_CARD_BY_ID as C} from '../../data/terran-doomsday';
 import {scheduleDoomsdaySword,tickDoomsdaySwords} from './doomsday-melee';
@@ -24,14 +25,18 @@ export function applyDoomsdayOrangeStats(w:World,u:Entity){
  const kind=giantKind(u);if(!kind)return;
  const base=giantBaseline(kind),ordinary=w.growth(u),native=kind==='thor'?SC2_UNITS.thor:u.mode==='siege'?{...SC2_UNITS.tank,attackDamage:SIEGE.damage,attackPeriod:SIEGE.period}:SC2_UNITS.tank;
  const hpFactor=u.maxHp/(native.maxHp*PLAYER_COMBAT_FACTOR*ordinary.health),damageFactor=u.weaponDamage/(native.attackDamage*PLAYER_COMBAT_FACTOR*ordinary.damage),speedFactor=(native.attackPeriod/PLAYER_COMBAT_FACTOR/ordinary.attackSpeed)/u.attackPeriod,lost=u.maxHp-u.hp,polar=w.expedition.doomsday?.ranks['M-N03']?1.3:1;
- u.maxHp=base.hp*2.5*hpFactor*polar;u.hp=Math.max(0,u.maxHp-lost);
+ u.maxHp=base.hp*(kind==='tank'?combatOrangeValue(w.expedition.build,'M-O03'):2.5)*hpFactor*polar;u.hp=Math.max(0,u.maxHp-lost);
  if(kind==='thor'){u.weaponDamage=base.dps*2.2*9*.5/9*damageFactor*polar;u.attackPeriod=1/speedFactor;}
  else if(u.mode==='siege'){u.weaponDamage=base.damage*2.2*damageFactor*polar;u.attackPeriod=base.period/speedFactor;}
  doomsdayCombat(u).visualScale=kind==='thor'?C['M-O02'].params.scale:C['M-O03'].params.scale;
 }
 export function refreshHeroArmor(w:World,u:Entity){
- if(!armoredDriver(w,u))return;const s=doomsdayCombat(u),max=u.maxHp*.25;
- s.heroArmor={max,remaining:s.heroArmor?Math.min(max,s.heroArmor.remaining):max};s.visualScale=1.2;
+ if(!armoredDriver(w,u))return;
+ const s=doomsdayCombat(u),old=s.heroArmor,stage=combatOrangeTier(w.expedition.build?.orangeCombatTicks?.['M-O01']);
+ const capacities=ORANGE_COMBAT_GROWTH['M-O01'].values,rate=capacities[stage-1],max=u.maxHp*rate;
+ const newCapacity=old?u.maxHp*Math.max(0,rate-capacities[(old.maturity??1)-1]):0;
+ s.heroArmor={max,remaining:old?Math.min(max,old.remaining+newCapacity):max,...(stage>1?{maturity:stage}:{})};
+ s.visualScale=1.2;
  u.attributes=u.attributes.filter(a=>a!=='Biological');if(!u.attributes.includes('Mechanical'))u.attributes.push('Mechanical');
 }
 export function absorbHeroArmor(w:World,u:Entity,amount:number,sourceId?:number){const shield=u.doomsday?.heroArmor;if(!shield||amount<=0)return amount;const n=Math.min(amount,shield.remaining);shield.remaining-=n;if(n)w.visual(shield.remaining?'shield-hit':'shield-break',u,u,undefined,undefined,{shieldDamage:n,hitSourceId:sourceId,doomsdayEffect:'hero-armor'});return amount-n;}

@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import {rankStats} from '../../data/ranks';
 import {eliteStats} from '../../data/elites';
 import {SC2_UNITS,type UnitType} from '../../data/sc2-units';
@@ -142,7 +143,7 @@ export function bioJungleGrowth(w:World,u:Entity){
  const one=u.eliteId?eliteStats(u.eliteId,1):{...rankStats(1),movement:1},rank=u.rank;
  const base=u.eliteId?eliteStats(u.eliteId,5):{...rankStats(rank),movement:1};
  const extra=u.eliteId?Math.max(0,rank-5):0,dps=base.damage*base.attackSpeed*(1+extra*.08),hp=base.health*(1+extra*.1);
- return {...base,rank,health:one.health+(hp-one.health)*1.5,armor:base.armor*(1+extra*.05),damage:(one.damage*one.attackSpeed+(dps-one.damage*one.attackSpeed)*1.5)/base.attackSpeed};
+ return {...base,rank,health:one.health+(hp-one.health)*combatOrangeValue(w.expedition.build,'BIO-O03'),armor:base.armor*(1+extra*.05),damage:(one.damage*one.attackSpeed+(dps-one.damage*one.attackSpeed)*1.5)/base.attackSpeed};
 }
 export function reconcileBio(w:World){
  if(level(w,'BIO-O03')){

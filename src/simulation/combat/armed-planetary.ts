@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import {armedTargetAllowed} from './armed-targets';
 import {ARMED_CARD_BY_ID as C} from '../../data/terran-armed-support';
 import {armedRank} from '../progression/build-progress';
@@ -21,7 +22,7 @@ const angleDelta=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export function tickArmedPlanetary(w:World){const a=w.expedition.support.armed;if(!a)return;const p=C.O03.params;
  for(const d of a.deployments){if(d.cardId!=='O03'||d.phase!=='active'||w.tick>=d.endTick)continue;const fort=w.fortifications.get(d.id);if(!fort||fort.hp<=0)continue;
   const target=[...w.entities.values()].filter(e=>armedTargetAllowed(w,e)&&!e.flying&&w.visibleTo(e,'terran')&&Math.hypot(e.x-fort.x,e.z-fort.z)<=p.range+e.unitRadius&&clearLine(fort,e,.1,w.obstacles,w.terrain)).sort((a,b)=>Math.hypot(a.x-fort.x,a.z-fort.z)-Math.hypot(b.x-fort.x,b.z-fort.z)||a.id-b.id)[0];
-  if(target&&w.time+1e-8>=fort.nextActionAt){fort.nextActionAt=w.time+p.gap/60;fort.lastShotTick=w.tick;fort.facing=Math.atan2(target.x-fort.x,target.z-fort.z);equipmentPresentation(w,'fort-shot',fort,target,'planetary',undefined,true);hitFrom(w,'armed.O03',target,equipmentCardDamage(w,p.damage),[],1,'terran',0);w.stats.shots++;}
+  if(target&&w.time+1e-8>=fort.nextActionAt){fort.nextActionAt=w.time+p.gap/60;fort.lastShotTick=w.tick;fort.facing=Math.atan2(target.x-fort.x,target.z-fort.z);equipmentPresentation(w,'fort-shot',fort,target,'planetary',undefined,true);hitFrom(w,'armed.O03',target,equipmentCardDamage(w,combatOrangeValue(w.expedition.build,'O03')),[],1,'terran',0);w.stats.shots++;}
   if(target&&!d.sweep&&(d.charges??0)>0&&w.tick>=(d.pierceReadyTick??0)&&garrison(w,d)){
    d.charges!--;d.pierceReadyTick=w.tick+p.pierceCd*60;
    const angle=Math.atan2(target.x-fort.x,target.z-fort.z)-p.sweepAngle/2,pulses=Math.round(p.sweepTime/p.sweepGap);

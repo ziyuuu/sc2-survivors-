@@ -1,3 +1,4 @@
+import {isCombatOrange,ORANGE_MAX_TICKS,type OrangeCombatTicks} from '../../data/orange-combat-growth';
 import {ARC_CARDS,ARC_BY_ID,isArcId,type ArcId} from '../../data/protoss-archaeology';
 import {arcPrerequisite} from './archaeology-acquisition';
 import {UNITY_CARDS,UNITY_BY_ID,isUnityId,type UnityId} from '../../data/protoss-unity';
@@ -18,7 +19,7 @@ export type ArmedId=ArmedCard['id'];
 export type BuildCardId=ArmedId|DoomsdayId|BioId|ZswCardId|EvolutionId|PlagueId|PsionicId|UnityId|ArcId;
 export type BuildBranch='armed'|'doomsday'|'bio'|'zerg-swarm'|'zerg-evolution'|'zerg-plague'|'protoss-psionic'|'protoss-unity'|'protoss-archaeology';
 export interface BuildMilestone {id:string;branch:BuildBranch;at:number;offers:BuildCardId[];claimed:BuildCardId|null;deferredWindow?:number}
-export interface BuildProgress {counts:Partial<Record<BuildBranch,number>>;main:BuildBranch|null;milestones:BuildMilestone[];orangeAt?:number;orange:BuildCardId|null;extraOrange?:BuildMilestone[]}
+export interface BuildProgress {counts:Partial<Record<BuildBranch,number>>;main:BuildBranch|null;milestones:BuildMilestone[];orangeAt?:number;orange:BuildCardId|null;extraOrange?:BuildMilestone[];orangeCombatTicks?:OrangeCombatTicks}
 export interface ArmedPurchaseReceipt {offerId:string;cardId:ArmedId;rank:number;progress:number}
 export const newBuildProgress=():BuildProgress=>({counts:{},main:null,milestones:[],orange:null});
 export function buildCard(id:BuildCardId){return isArcId(id)?ARC_BY_ID[id]:isUnityId(id)?UNITY_BY_ID[id]:isPsionicId(id)?PSIONIC_BY_ID[id]:isPlagueId(id)?PLAGUE_BY_ID[id]:isEvoId(id)?EVOLUTION_BY_ID[id]:isZswId(id)?ZERG_SWARM_BY_ID[id]:isBioId(id)?BIO_BY_ID[id]:isDoomsdayId(id)?DOOMSDAY_CARD_BY_ID[id]:ARMED_CARD_BY_ID[id];}
@@ -38,6 +39,25 @@ const terranBranch=(branch:BuildBranch)=>branch==='armed'||branch==='doomsday'||
 export function buildOrangeClaims(b:BuildProgress|undefined):BuildCardId[]{
  if(!b?.orange)return [];
  return [b.orange,...(b.extraOrange??[]).flatMap(m=>m.claimed?[m.claimed]:[])];
+}
+/** A claim made on an older version has no recorded elapsed combat time. */
+export function restoreOrangeCombatTicks(b:BuildProgress){
+ for(const id of buildOrangeClaims(b))if(isCombatOrange(id))(b.orangeCombatTicks??={})[id]??=0;
+}
+function validateOrangeCombatTicks(b:BuildProgress){
+ const clocks=b.orangeCombatTicks;
+ if(clocks===undefined)return;
+ const owned=buildOrangeClaims(b).filter(isCombatOrange);
+ if(!clocks||typeof clocks!=='object'||Array.isArray(clocks)||!owned.length)throw Error('橙卡交战计时无效');
+ // Older versions preserve tracked clocks when they append later claims. Every recorded key must match that owned prefix.
+ const recorded=Object.keys(clocks).length;
+ if(recorded>owned.length)throw Error('橙卡交战计时无效');
+ let previous=ORANGE_MAX_TICKS;
+ for(let i=0;i<recorded;i++){
+  const id=owned[i],ticks=Object.hasOwn(clocks,id)?clocks[id]:undefined;
+  if(typeof ticks!=='number'||!Number.isSafeInteger(ticks)||ticks<0||ticks>previous)throw Error('橙卡交战计时无效');
+  previous=ticks;
+ }
 }
 export function isBuildOrangeMilestone(b:BuildProgress,m:BuildMilestone){
  return m.at===b.orangeAt||m.id===extraOrangeId(m.branch,m.at);
@@ -208,6 +228,7 @@ export function validateBuildProgress(b:BuildProgress|undefined,support?:ShopSup
  const ultimate=b.milestones.find(m=>m.at===b.orangeAt);
  if(ultimate&&ultimate.claimed!==b.orange)throw Error('橙色节点回执无效');
  validateExtraOrange(b);
+ validateOrangeCombatTicks(b);
  for(const {claimed:id} of b.extraOrange??[]){
   if(!id)continue;
   const rank=isArcId(id)?arc?.ranks[id]:isUnityId(id)?unity?.ranks[id]:isPsionicId(id)?psionic?.ranks[id]:isPlagueId(id)?plague?.ranks[id]:

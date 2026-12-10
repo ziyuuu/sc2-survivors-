@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../data/orange-combat-growth';
 import {ancientArrival} from './combat/archaeology-defense';
 import {memberArrived} from './combat/unity-roster';
 
@@ -68,6 +69,10 @@ export function cancelTacticalPlan(w:World,f:FamilyId,expectedRevision:number){c
 function reconcileTacticalPlans(w:World){const s=w.expedition;
  for(const [f,plan] of Object.entries(s.tacticalPlans) as [FamilyId,TacticalPlan][])if(!validTacticalTarget(w,f,plan))cancelTacticalPlan(w,f,w.revision);
 }
+function sixthFamilyTime(w:World,f:UnitType,purpose:DeliveryPassenger['purpose']){
+ return purpose==='body'&&w.expedition.familySlots[5]===f&&swarmRank(w.expedition.zergSwarm,'O02')
+  ?combatOrangeValue(w.expedition.build,'ZSW-O02'):1;
+}
 export function productionQuote(w:World,f:UnitType,purpose:DeliveryPassenger['purpose']='body'){
  if(f==='evolution_queen'||f==='evolution_xenomorph'){const stage=w.expedition.evolution?maturity(w.expedition.evolution,f==='evolution_queen'?'O01':'O03'):1;return {seconds:(f==='evolution_queen'?100:70)-10*stage,baseSeconds:(f==='evolution_queen'?100:70)-10*stage,minerals:0,gas:0};}
  const recipe=productionRecipe(f),s=w.expedition;
@@ -79,7 +84,7 @@ export function productionQuote(w:World,f:UnitType,purpose:DeliveryPassenger['pu
  const factor=Math.max(0,1-.1*w.talent('permanent_discount')-discount);
  const amount=(base:number)=>!free&&base?Math.max(1,Math.ceil(base*factor)):0;
  const baseSeconds=f==='baneling'?PLAYER_BANELING.productionSeconds:recipe.productionTime;
- const seconds=baseSeconds*(1-Math.min(.25,s.cardTotals['production.'+f]??0))*swarmProductionFactor(s.zergSwarm);
+ const seconds=baseSeconds*(1-Math.min(.25,s.cardTotals['production.'+f]??0))*swarmProductionFactor(s.zergSwarm)*sixthFamilyTime(w,f,purpose);
  return {minerals:amount(recipe.mineralCost),gas:amount(recipe.gasCost),seconds,baseSeconds};
 }
 export function updateExpeditionProduction(w:World,dt:number,automatic=true){const s=w.expedition!;
@@ -109,13 +114,14 @@ export function updateExpeditionProduction(w:World,dt:number,automatic=true){con
   for(let i=0;i<p.outputs.length;i++){const at=(p.cursor+i)%p.outputs.length,f=p.outputs[at],line=familyLine(f);if(p.enabledFamilies?.[f]===false||!canProduce(b,p,f,w.stage)||!availableFamily(w,f))continue;
    const eligible=facilities;if(!eligible.length)continue;
    const waiting=waitingReservations(w,f),normalCapacity=f==='evolution_queen'||f==='evolution_xenomorph'?w.familyMemberCap(f)-w.familySeatCount(f)-waiting:s.familySlots.includes(f)?w.availableCapacity(f):w.familyMemberCap(f)-waiting,plan=s.tacticalPlans[f],ticket=normalCapacity<=0&&!!plan?.enabled&&validTacticalTarget(w,f,plan),feed=normalCapacity<=0&&!ticket&&!!s.evolution?.ranks['EVO-N02']&&!s.evolution.feedOff[f]&&f!=='evolution_queen'&&w.familySeatCount(f)===3&&!w.pendingElites.some(id=>id.startsWith(f+'.'))&&!s.ledger.some(j=>j.family===f&&j.state!=='settled'),capacity=feed?1:ticket?5-plan!.bank-tacticalReservations(w,f):normalCapacity;
-   const width=f==='zergling'?2:1,quote=productionQuote(w,f),bodySeats=availableNewBodies(w,f),seats:{purpose:DeliveryPassenger['purpose'];quote:ReturnType<typeof productionQuote>}[]=[];let minerals=0,gas=0;
+   // This common duration excludes the sixth-family body discount. Each paid seat applies it below.
+   const width=f==='zergling'?2:1,quote=productionQuote(w,f,'rankTraining'),bodySeats=availableNewBodies(w,f),seats:{purpose:DeliveryPassenger['purpose'];quote:ReturnType<typeof productionQuote>}[]=[];let minerals=0,gas=0;
    for(let seat=0;seat<Math.min(guidedProductionQuota(w,p.id),capacity,eligible.length,(f==='evolution_queen'||f==='evolution_xenomorph')?1:Infinity);seat++){const purpose:DeliveryPassenger['purpose']=feed?'evolution-feed':ticket?'tacticalProgress':seat<bodySeats?'body':'rankTraining',price=productionQuote(w,f,purpose);if(minerals+price.minerals*width>w.wallet.minerals+1e-8||gas+price.gas*width>w.wallet.gas+1e-8)break;seats.push({purpose,quote:price});minerals+=price.minerals*width;gas+=price.gas*width;}const count=seats.length;if(!count)continue;
    const participants=eligible.slice(0,count),id=w.nextJob++;w.wallet.minerals-=minerals;w.wallet.gas-=gas;w.economyTotals.production.minerals+=minerals;w.economyTotals.production.gas+=gas;
    const passengers:DeliveryPassenger[]=[];
    for(let seat=0;seat<count;seat++)for(let half=0;half<(ticket?1:width);half++)passengers.push({paid:{minerals:seats[seat].quote.minerals*(ticket?width:1),gas:seats[seat].quote.gas*(ticket?width:1)},status:'waiting',entityId:null,purpose:seats[seat].purpose,...(!ticket&&width===2?{pairId:`paid:${id}:${seat}`,pairHalf:half as 0|1}:{}),...(ticket?{targetEntityId:plan!.targetEntityId,targetGeneration:plan!.targetGeneration,tacticalTierAtOrder:w.entities.get(plan!.targetEntityId)?.tacticalTier??0,direction:plan!.direction}:{})});
    const seconds=guidedTrainingSeconds(w,armedOrderSeconds(w,quote.seconds,quote.baseSeconds));
-   const workFactors=seats.map((seat,i)=>seat.purpose==='evolution-feed'?1:doomsdayOrderFactor(w,f,seat.purpose,i)),factors=[...new Set(workFactors)];
+   const workFactors=seats.map((seat,i)=>seat.purpose==='evolution-feed'?1:doomsdayOrderFactor(w,f,seat.purpose,i)*sixthFamilyTime(w,f,seat.purpose)),factors=[...new Set(workFactors)];
    for(const [groupIndex,factor] of factors.entries()){
     const indexes=seats.flatMap((seat,i)=>workFactors[i]===factor?[i]:[]),jobId=groupIndex?w.nextJob++:id;
     s.ledger.push({id:jobId,producerId:p.id,family:f,line,facilityIds:indexes.map(i=>participants[i].id),remaining:seconds*factor,state:'training',podId:null,passengers:passengers.filter((_,i)=>indexes.includes(Math.floor(i/(ticket?1:width))))});

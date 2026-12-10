@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import {armedProcChance} from './armed-procs';
 import {ARMED_CARD_BY_ID as C} from '../../data/terran-armed-support';
 import {HEROES,HERO_IDS_BY_RACE,type HeroId} from '../../data/heroes';
@@ -32,7 +33,7 @@ function beginCounterattack(w:World){const a=w.expedition.support.armed!,c=a.cou
  return true;
 }
 function spawnCounterHero(w:World){const a=w.expedition.support.armed!,c=a.counter!,activation=c.activation!,p=C.O01.params;if(!activation.heroPending)return;const h=HEROES[activation.hero],position=w.freePosition(h.baseFamily,w.anchor);if(!position)return;activation.heroPending=false;
- const u=w.addUnit(h.baseFamily,'terran',position.x,position.z,p.heroRank);u.heroId=activation.hero;u.modelKey=h.model;u.temporary=true;u.temporaryKind='armed';u.temporaryUntil=w.time+p.heroLife;u.armed={cardId:'O01',castId:activation.id,deploymentId:u.id,hpFactor:1};refreshExpeditionHero(w,u,true);c.temporaryHero={id:activation.hero,rank:p.heroRank,entityId:u.id,skillReady:w.time,revivePaid:false,awaitingSpawn:false};grantArmedShield(w,u,'O01',Math.max(p.shieldMin,u.maxHp*p.shield),w.tick+p.shieldLife*60);w.visual('pod-open',u);
+ const u=w.addUnit(h.baseFamily,'terran',position.x,position.z,p.heroRank);u.heroId=activation.hero;u.modelKey=h.model;u.temporary=true;u.temporaryKind='armed';u.temporaryUntil=w.time+p.heroLife;u.armed={cardId:'O01',castId:activation.id,deploymentId:u.id,hpFactor:1};refreshExpeditionHero(w,u,true);c.temporaryHero={id:activation.hero,rank:p.heroRank,entityId:u.id,skillReady:w.time,revivePaid:false,awaitingSpawn:false};grantArmedShield(w,u,'O01',Math.max(p.shieldMin,u.maxHp*p.shield),w.tick+combatOrangeValue(w.expedition.build,'O01')*60);w.visual('pod-open',u);
 }
 export function tickArmedCounterattack(w:World){const a=w.expedition.support.armed,c=a?.counter;if(!a||!c||!armedRank(w.expedition.support,'O01'))return;const activation=c.activation,p=C.O01.params;
  if(activation&&activation.stageKey===armedStageKey(w)&&!activation.finished&&w.tick>=activation.startedTick+p.finishTick){
@@ -42,7 +43,7 @@ export function tickArmedCounterattack(w:World){const a=w.expedition.support.arm
    const source={...enemy,id:0,unitType:'thor' as const,heroId:undefined,eliteId:undefined,owner:'terran' as const,race:'terran' as const,team:'player' as const,x:w.anchor.x+(snapshot.id%3-1)*2,z:w.anchor.z,flying:false,rank:5,mode:'tank' as const};w.visual('attack',source,enemy,activation.id);w.hit(enemy,1e100,[],1,'terran',0,1,0);w.visual('projectile-impact',source,enemy,activation.id,undefined,{supportSound:'thor-ground'});
   }
   let refilled=0;for(const loss of activation.losses){if(refilled>=p.refill||!w.expedition.familySlots.includes(loss.family)||armedFormalFree(w,loss.family)<=0)continue;const position=w.freePosition(loss.family,w.anchor);if(!position)continue;w.addFamilyMember(loss.family,position,loss.rank);refilled++;}
-  for(const u of w.allies())if(!u.summonKind)grantArmedShield(w,u,'O01',Math.max(p.shieldMin,u.maxHp*p.shield),w.tick+p.shieldLife*60);
+  for(const u of w.allies())if(!u.summonKind)grantArmedShield(w,u,'O01',Math.max(p.shieldMin,u.maxHp*p.shield),w.tick+combatOrangeValue(w.expedition.build,'O01')*60);
  }
  if(activation?.stageKey===armedStageKey(w))spawnCounterHero(w);
  const record=c.temporaryHero,u=record?.entityId? w.entities.get(record.entityId):undefined;if(record&&u?.hp&&u.heroId===record.id&&u.armed?.cardId==='O01')castEquipmentHero(w,u,record);

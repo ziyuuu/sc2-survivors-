@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import {armedTargetAllowed} from './armed-targets';
 import {ARMED_CARD_BY_ID as C} from '../../data/terran-armed-support';
 import {SC2_UNITS} from '../../data/sc2-units';
@@ -23,7 +24,7 @@ export function prepareArmedFleet(w:World,id:'B06'|'O02',stageKey:string,find:(o
  for(const [index,r]of rows.entries()){const radius=SC2_UNITS[r.family].unitRadius*TUNING.unitScale,side=(index%2?1:-1)*(3+Math.floor(index/2)),along=SC2_UNITS[r.family].flying?4.5:id==='O02'?1:-1,origin={x:w.anchor.x+f.z*side+f.x*along,z:w.anchor.z-f.x*side+f.z*along},point=SC2_UNITS[r.family].flying?airPoint(w,r.family,origin,deployments):find(origin,undefined,radius,points);if(!point)return null;points.push(point);const tick=w.tick+r.arrival;
   deployments.push({id:w.nextId+index,castId:a.nextCast,cardId:id,slot:index,stageKey,point,createdTick:w.tick,landTick:tick,openTick:tick,doorOpened:false,endTick:Number.MAX_SAFE_INTEGER,phase:'falling',passengers:[{family:r.family,rank:r.rank,formal:false,exitTick:tick,lifeTicks:r.life*60,entityId:null,cancelled:false,eliteId:r.elite}],impactDone:false,hp:1,maxHp:1,armor:0,radius,rank:1});
  }
- const shots:ArmedShot[]=id==='O02'?C.O02.params.shots.map((tick,index)=>({tick:w.tick+tick,point:{x:foes[0].x+f.x*index*.7,z:foes[0].z+f.z*index*.7},damage:equipmentCardDamage(w,C.O02.params.damage),radius:C.O02.params.radius,kind:'siege'})):[];
+ const shots:ArmedShot[]=id==='O02'?C.O02.params.shots.map((tick,index)=>({tick:w.tick+tick,point:{x:foes[0].x+f.x*index*.7,z:foes[0].z+f.z*index*.7},damage:equipmentCardDamage(w,combatOrangeValue(w.expedition.build,'O02')),radius:C.O02.params.radius,kind:'siege'})):[];
  return {deployments,shots,seconds:id==='B06'?C.B06.params.cd*(boost?C.N02.params.cdFactor:1):C.O02.params.cd,reserveExtra:extra};
 }
 
