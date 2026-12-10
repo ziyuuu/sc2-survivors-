@@ -1,3 +1,4 @@
+import {isCombatOrange} from '../../data/orange-combat-growth';
 import {isArcId} from '../../data/protoss-archaeology';
 import {isUnityId} from '../../data/protoss-unity';
 import {applyArc} from '../progression/archaeology-acquisition';
@@ -95,6 +96,7 @@ export function claimBuildChoice(w:World,milestoneId:string,revision:number,id:B
  else {const a=s.support.armed??=newArmedSupport();if(armedRank(s.support,id))a.nodeReserves[id]=(a.nodeReserves[id]??0)+1;else a.ranks[id]=1;}
  m.claimed=id;
  if(m.at===b.orangeAt)b.orange=id;
+ if(isCombatOrange(id))(b.orangeCombatTicks??={})[id]=0;
  if(b.main===null){b.main=m.branch;b.milestones=b.milestones.filter(other=>other.branch===b.main);}
  scheduleOrangeChoice(b);
  reconcileMechanicalSeats(w,true,previousRanks);s.shopRevision++;prepareBuildChoices(s,w.random,id=>buildRuntimeReady(w,id));w.changed();return true;

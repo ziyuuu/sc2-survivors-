@@ -1,3 +1,4 @@
+import {combatOrangeValue} from '../../data/orange-combat-growth';
 import {HEROES} from '../../data/heroes';
 import type {Entity} from '../types';
 import type {World} from '../world';
@@ -36,6 +37,6 @@ export function tickSwarmHero(w:World){
  const u=w.addUnit(data.baseFamily,'terran',point.x,point.z,record.rank);
  u.heroId=id;u.modelKey=data.model;u.slot=10000+u.id;u.swarmHeroTwin=true;
  t.body=u.id;syncSwarmHeroProgress(w,u);refreshExpeditionHero(w,u,true);
- if(t.next!==undefined){u.hp=u.maxHp*.5;u.energy=Math.min(t.energy??0,u.maxEnergy);}
+ if(t.next!==undefined){u.hp=u.maxHp*combatOrangeValue(w.expedition.build,'ZSW-O01');u.energy=Math.min(t.energy??0,u.maxEnergy);}
  t.body=u.id;t.next=undefined;w.visual('hero-revive',u);
 }

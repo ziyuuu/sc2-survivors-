@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
 import test from 'node:test';
+import {pathToFileURL} from 'node:url';
 import {DOMParser,type Element} from '@xmldom/xmldom';
 import {RunSession} from '../src/app/run-session';
 import {campaignTerrain,chooseCampaignMap} from '../src/data/campaign-map';
@@ -575,11 +577,13 @@ test('orange follow-up: an older third purple held until ten points sets orange 
  assert.equal(roundtrip(copy).expedition.build?.orange,'O01');
 });
 
-function legacyBio34(waves=false){
+function legacyBio34(waves=false,withTerranHero=false){
  const w=shop('terran',null,waves,17);
+ if(withTerranHero)assert.ok(w.acquireHero('raynor'));
  advanceBranch(w,'bio',12);
  claim(w,'bio',12,'orange','BIO-O02');
  const old=w.captureRun(),b=old.state.expedition.build!,bio=old.state.expedition.bio!;
+ delete b.orangeCombatTicks; // This historical archive predates the four new combat clocks.
  const nodes=BIO_CARDS.filter(c=>c.purchase==='node').map(c=>c.id);
  for(const at of [15,18,21,24,27,30,33]){
   const chosen=nodes.find(id=>!bio.ranks[id])??nodes.find(id=>(bio.nodeReserves[id]??0)<2)!;
@@ -604,9 +608,39 @@ function legacyBio34(waves=false){
  return {w,old};
 }
 
-test('orange follow-up: a complete 34-point BIO history keeps every paid and purple receipt and backfills two oranges',()=>{
- const fixturePath=process.env.SC2_QA_BIO_LEGACY_ORANGE_ARCHIVE;
- const {w,old}=legacyBio34(!!fixturePath);
+async function reopenInV22(sourceRoot:string,current:World){
+ const moduleUrl=(file:string)=>pathToFileURL(resolve(sourceRoot,'src',file)).href;
+ const {World:OldWorld}=await import(moduleUrl('simulation/world.ts')) as typeof import('../src/simulation/world');
+ const {RunSession:OldSession}=await import(moduleUrl('app/run-session.ts')) as typeof import('../src/app/run-session');
+ const {readArchive:oldRead}=await import(moduleUrl('persistence/archive.ts')) as typeof import('../src/persistence/archive');
+ const old=new OldWorld({race:'terran',seed:1209,waves:false,terrain:false,obstacles:[],equipmentAccount:newEquipmentAccount(1209)});
+ const session=new OldSession(old,null,{run:null,savedAt:0,notice:''});
+ const mixed=current.captureRun();
+ mixed.state.expedition.build!.orangeCombatTicks={'BIO-O02':450};
+ const preview=session.prepareLoad(archive(current,mixed));
+ assert.ok(session.commitLoad(preview.id,'ready','ready'),session.message);
+ for(const [i,id] of (['BIO-O01','BIO-O03'] as const).entries()){
+  assert.ok(old.claimBuildChoice('bio:orange:'+(15+3*i),old.expedition.shopRevision,id));
+  const returned=session.exportJSON();
+  const before=oldRead(returned).bundle.run!.state.expedition.build!;
+  assert.deepEqual({...before.orangeCombatTicks},{'BIO-O02':450});
+  const live=newWorld('terran'),updated=new RunSession(live,null,{run:null,savedAt:0,notice:''});
+  const load=updated.prepareLoad(returned);
+  assert.ok(updated.commitLoad(load.id,'ready','ready'),updated.message);
+  assert.deepEqual(live.expedition.build!.orangeCombatTicks,
+   i===0?{'BIO-O02':450,'BIO-O01':0}:{'BIO-O02':450,'BIO-O01':0,'BIO-O03':0});
+  assert.deepEqual(buildOrangeClaims(live.expedition.build),['BIO-O02','BIO-O01','BIO-O03'].slice(0,i+2));
+  assert.deepEqual(live.expedition.build!.milestones,structuredClone(before.milestones));
+  assert.deepEqual(old.expedition.bio!.purchases,live.expedition.bio!.purchases);
+  assert.equal(live.heroes.get('kerrigan')?.entityId,old.heroes.get('kerrigan')?.entityId);
+  console.log('v22 orange return',JSON.stringify({claimed:id,oldClocks:before.orangeCombatTicks,newClocks:live.expedition.build!.orangeCombatTicks}));
+ }
+}
+
+test('orange follow-up: a complete 34-point BIO history keeps every paid and purple receipt and backfills two oranges',async()=>{
+ const growthFixture=process.env.SC2_QA_BIO_GROWTH_ARCHIVE;
+ const fixturePath=growthFixture??process.env.SC2_QA_BIO_LEGACY_ORANGE_ARCHIVE;
+ const {w,old}=legacyBio34(!!fixturePath,!!growthFixture);
  const oldBuild=old.state.expedition.build!,oldBio=old.state.expedition.bio!;
  const raw=archive(w,old);
  const live=newWorld('terran');
@@ -618,6 +652,8 @@ test('orange follow-up: a complete 34-point BIO history keeps every paid and pur
  assert.ok(queen&&queen.entityId!==null);
  assert.deepEqual(buildOrangeClaims(live.expedition.build),['BIO-O02']);
  assert.deepEqual(pendingBuildChoice(live)?.offers,['BIO-O01','BIO-O03']);
+ assert.deepEqual(live.expedition.build?.orangeCombatTicks,{'BIO-O02':0});
+ if(process.env.SC2_QA_V22_ORANGE_SOURCE)await reopenInV22(process.env.SC2_QA_V22_ORANGE_SOURCE,live);
  assert.deepEqual(live.expedition.build?.milestones,oldBuild.milestones);
  assert.deepEqual([...restore(w,raw).entities.keys()],originalBodies);
  const liveBefore=archive(live);

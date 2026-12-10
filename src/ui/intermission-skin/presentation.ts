@@ -1,3 +1,4 @@
+import {orangeProgress} from '../presentation/orange-combat-growth';
 import type {World} from '../../simulation/world';
 import {armedRank} from '../../simulation/progression/build-progress';
 import type {ExpeditionReward} from '../../simulation/progression/expedition-drafts';
@@ -40,6 +41,8 @@ export function objectIndex(c:CardView){
 }
 /** Presentation reads the existing quote; it never recalculates prices or redirects effects. */
 export function cardPresentation(w:World,c:CardView,r?:ExpeditionReward){
+ const orange=orangeProgress(w,c);
+ if(orange)return {current:orange.current,gain:'',simple:orange.simple,detail:c.detail+'\n'+orange.detail,equipment:null};
  if(c.bioId||c.zergSwarmId)return {current:'',gain:'',simple:c.stat,detail:c.detail,equipment:null};
  if(c.doomsdayId){const rank=w.expedition.doomsday?.ranks[c.doomsdayId]??0;return {current:rank?rank+'级':'',gain:'',simple:c.stat,detail:c.detail,equipment:null};}
  if(c.armedId){const rank=armedRank(w.expedition.support,c.armedId);return {current:rank?rank+'级':'',gain:'',simple:c.stat,detail:c.detail,equipment:null};}

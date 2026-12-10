@@ -39,7 +39,7 @@ export interface DoomsdayCombat {
  mechanized?:boolean;
  polarized?:boolean;
  channel?:'air'|'ground';
- heroArmor?:{max:number;remaining:number};
+ heroArmor?:{max:number;remaining:number;maturity?:1|2|3};
  giant?:{nextReadyTick:number;lastFireTick:number;rounds:number;cannons:number;pendingCannon:boolean;cannonReadyTick?:number;cannonPayload?:DoomsdayPayload;pendingNuke?:{tick:number;point:Point;payload:DoomsdayPayload}};
  dual?:{air:{nextReadyTick:number;target:number|null};ground:{nextReadyTick:number;target:number|null}};
  nanoArmorUntilTick?:number;nanoAmmo?:boolean;airPairUntilTick?:number;
@@ -168,7 +168,7 @@ export function validateDoomsdayCombat(s:DoomsdayCombat|undefined){
  for(const key of ['mechanized','polarized','nanoAmmo'] as const)if(s[key]!==undefined&&typeof s[key]!=='boolean')throw Error('机械成员标志无效');
  for(const key of ['nanoArmorUntilTick','airPairUntilTick','turretReadyTick','tankRounds'] as const)if(s[key]!==undefined&&!counter(s[key]))throw Error('机械成员时钟无效');
  if(s.channel!==undefined&&!['air','ground'].includes(s.channel)||s.special!==undefined&&!specialFamilies[s.special]||s.capacitor!==undefined&&!finite(s.capacitor,0,.2))throw Error('机械成员武器状态无效');
- if(s.heroArmor&&(!finite(s.heroArmor.max,0)||!finite(s.heroArmor.remaining,0,s.heroArmor.max)))throw Error('英雄装甲盾无效');
+ if(s.heroArmor&&(!finite(s.heroArmor.max,0)||!finite(s.heroArmor.remaining,0,s.heroArmor.max)||s.heroArmor.maturity!==undefined&&![1,2,3].includes(s.heroArmor.maturity)))throw Error('英雄装甲盾无效');
  if(s.dual)for(const key of ['air','ground'] as const){const c=s.dual[key];if(!c||!counter(c.nextReadyTick)||c.target!==null&&!counter(c.target,1))throw Error('双模武器时钟无效');}
  if(s.giant){const g=s.giant;if(!counter(g.nextReadyTick)||!counter(g.lastFireTick)||!counter(g.rounds)||!counter(g.cannons,0,2)||typeof g.pendingCannon!=='boolean'||g.cannonReadyTick!==undefined&&!counter(g.cannonReadyTick)||g.pendingCannon&&(!g.cannonPayload||g.cannonReadyTick===undefined))throw Error('巨械排程无效');if(g.cannonPayload)validateDoomsdayPayload(g.cannonPayload);if(g.pendingNuke){if(!counter(g.pendingNuke.tick)||!point(g.pendingNuke.point))throw Error('机载小核排程无效');validateDoomsdayPayload(g.pendingNuke.payload);}}
  if(s.station&&(!point(s.station.origin)||!counter(s.station.rounds,0,3)))throw Error('阵地供弹计数无效');

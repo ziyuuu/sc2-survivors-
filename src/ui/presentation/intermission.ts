@@ -37,6 +37,7 @@ import {renderProductionWindow} from '../hud/expedition-panel';
 import {rewardOwnership,rankLabel} from '../unit-identity';
 import {paintedArt} from './painted-art';
 import {button,image,glyph,money,esc,modal} from './reference-primitives';
+import {withOrangeGrowth} from './orange-combat-growth';
 import {referenceCard,referenceCardArt,referenceCardDetail,type CardView} from './reference-card';
 import {gameText,NATIVE_ABILITIES} from './game-copy';
 import {MenuHistory} from './navigation';
@@ -144,7 +145,7 @@ export function catalogueCards(w:World):readonly CatalogueCard[]{if(catalogueDef
  for(const c of DOOMSDAY_CARDS)result.push({id:'terran:doomsday.'+c.id,doomsdayId:c.id,race:'terran',group:'support',rarity:c.quality,name:c.name,kicker:c.purchase==='node'?'末日兵器 · 紫色节点':c.purchase==='orange'?'末日兵器 · 橙色节点':c.quality==='purple'?'末日兵器 · 普通紫卡':'末日兵器',flavour:'',stat:DOOMSDAY_BRIEF[c.id],detail:DOOMSDAY_DETAIL[c.id],icon:'tech.attack',art:'support',minerals:c.price[0],gas:c.price[1],free:c.purchase==='node'||c.purchase==='orange'});
  for(const c of ARMED_CARDS)result.push({id:'terran:armed.'+c.id,armedId:c.id,race:'terran',group:'support',rarity:c.quality,name:c.name,kicker:c.id.startsWith('N')?'武装支援 · 紫色节点':c.id.startsWith('O')?'武装支援 · 橙色节点':c.quality==='purple'?'武装支援 · 普通紫卡':'武装支援',flavour:'',stat:c.brief,detail:armedDetail(c)+(c.purchase==='node'?`\n紫节点免费三选一，率先达到 ${ARMED_RULES.nodeEvery} 点的分支锁定为主分支。`:c.purchase==='orange'?'\n领满三个紫节点后，主分支每再积 3 点可免费领一种橙卡，直到集齐三种。':''),icon:'tech.attack',art:'support',minerals:c.price[0],gas:c.price[1],free:c.purchase==='node'||c.purchase==='orange'});
  for(const c of result){const id=c.id.slice(c.id.indexOf(':')+1),meta=c.group==='elite'?null:CARD_PRESENTATION.find(p=>p.race===c.race&&(c.group==='hero'?p.heroId===id&&p.rank===1:c.group==='ordinary'?p.subtype==='unlock'&&p.family===c.identity:p.sourceId===id));if(meta){c.flavour=gameText(meta.flavour);c.kicker=gameText(meta.kicker);c.art=meta.art;c.icon=meta.icon;}if(c.group==='hero')c.kicker='英雄';c.stat=gameText(c.stat);c.detail=gameText(c.detail);}
- catalogueDefinitionCache=result;return result;
+ catalogueDefinitionCache=result.map(withOrangeGrowth);return catalogueDefinitionCache;
 }
 const countPages=()=>((typeof document==='undefined'?1280:document.querySelector('#game-root')?.clientWidth??1280)>900?6:3);
 function library(w:World,nav:IntermissionNavigation){const all=catalogueCards(w).filter(c=>(nav.race==='all'||c.race===nav.race)&&(nav.filter==='all'||c.group===nav.filter)&&(nav.quality==='all'||c.rarity===nav.quality)&&(!nav.query||(c.name+c.kicker+c.detail).includes(nav.query))),size=countPages(),pages=Math.max(1,Math.ceil(all.length/size)),page=Math.min(nav.page,pages-1);
